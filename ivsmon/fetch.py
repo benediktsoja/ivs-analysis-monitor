@@ -13,17 +13,21 @@ import requests
 
 log = logging.getLogger(__name__)
 
-HREF = re.compile(r'href="([^"?#]+)"', re.I)
+HREF = re.compile(r"""href=["']?([^"' >?#]+)""", re.I)
 USER_AGENT = "IVSAcoMonitor (+https://github.com/benediktsoja/IVSACoMonitor)"
 
 
-def list_directory(session: requests.Session, url: str, pattern: str) -> list[str]:
-    """File names in an HTML directory listing that match `pattern`."""
-    resp = session.get(url, timeout=60)
+def list_links(session: requests.Session, page: str, pattern: str) -> list[str]:
+    """Absolute URLs of the files linked from `page` whose link matches `pattern`.
+
+    `page` can be an HTML directory index or any page that links the files (ccivs blocks
+    directory listings but links every product from its results pages).
+    """
+    resp = session.get(page, timeout=60)
     resp.raise_for_status()
     rx = re.compile(pattern)
-    names = {unquote(h.rsplit("/", 1)[-1]) for h in HREF.findall(resp.text) if not h.endswith("/")}
-    return sorted(n for n in names if rx.search(n))
+    urls = {urljoin(page, h) for h in HREF.findall(resp.text) if not h.endswith("/") and rx.search(h)}
+    return sorted(urls)
 
 
 def _get(session: requests.Session, url: str, retries: int = 3) -> requests.Response:
@@ -39,11 +43,12 @@ def _get(session: requests.Session, url: str, retries: int = 3) -> requests.Resp
     raise AssertionError("unreachable")
 
 
-def mirror(name: str, url: str, pattern: str, dest: Path) -> list[Path]:
-    """Download new or changed files from `url` into dest/name. Returns the changed files.
+def mirror(name: str, src: dict, dest: Path) -> list[Path]:
+    """Download new or changed files of source `src` into dest/name. Returns changed files.
 
+    `src` has either `index` + `pattern` (files linked from a page) or `files` (URLs).
     A file counts as changed when its Last-Modified/Content-Length differ from the
-    manifest. Files are checked with HEAD first so unchanged files cost one small request.
+    manifest; unchanged files cost one HEAD request.
     """
     target = dest / name
     target.mkdir(parents=True, exist_ok=True)
@@ -53,8 +58,11 @@ def mirror(name: str, url: str, pattern: str, dest: Path) -> list[Path]:
     changed = []
     with requests.Session() as s:
         s.headers["User-Agent"] = USER_AGENT
-        for fname in list_directory(s, url, pattern):
-            furl = urljoin(url, fname)
+        urls = list(src.get("files", []))
+        if "index" in src:
+            urls += list_links(s, src["index"], src["pattern"])
+        for furl in urls:
+            fname = unquote(furl.rsplit("/", 1)[-1])
             head = s.head(furl, timeout=60, allow_redirects=True)
             stamp = f"{head.headers.get('Last-Modified', '')}|{head.headers.get('Content-Length', '')}"
             local = target / fname

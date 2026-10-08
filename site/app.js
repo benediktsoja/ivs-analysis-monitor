@@ -107,7 +107,8 @@
       for (let k = 0; k < s.i.length; k++) {
         const i = s.i[k], m = S.mjd[i];
         if (m < f.from || m >= f.to || !types.has(S.type[i])) continue;
-        pts.push({ mjd: m, code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
+        if (s.v[k] === null) continue;
+        pts.push({ mjd: m, code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k], f: s.f[k] });
       }
       let st = summarize(pts.map((p) => p.v), pts.map((p) => p.e));
       let kept = pts;
@@ -126,7 +127,7 @@
 
   function renderTable(rows, unit, f) {
     const items = rows.filter((r) => r.st).map((r) => {
-      const medsig = median(r.pts.map((p) => p.e));
+      const medsig = median(r.pts.map((p) => p.f));
       return { ...r.st, name: r.ac.name, key: r.ac.key, medsig, ratio: r.st.wrms / medsig, dropped: r.dropped };
     });
     items.sort((a, b) => {
@@ -217,9 +218,9 @@
       traces.push({
         type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
         x: r.pts.map((p) => mjdToDate(p.mjd)), y: r.pts.map((p) => p.v),
-        error_y: { type: "data", array: r.pts.map((p) => p.e), color: css("--series-soft"), thickness: 1, width: 0 },
+        error_y: { type: "data", array: r.pts.map((p) => p.f), color: css("--series-soft"), thickness: 1, width: 0 },
         marker: { color, size: 6 },
-        customdata: r.pts.map((p) => [p.code.toUpperCase(), p.type, p.e]),
+        customdata: r.pts.map((p) => [p.code.toUpperCase(), p.type, p.f]),
         hovertemplate: `<b>%{y:+.1f} ${unit}</b> ± %{customdata[2]:.1f}<br>%{customdata[0]} (%{customdata[1]})<br>%{x|%Y-%m-%d}<extra>${r.ac.name}</extra>`,
       });
       annotations.push({

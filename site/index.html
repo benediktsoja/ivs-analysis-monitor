@@ -68,8 +68,9 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="note">Offset: weighted mean (weights 1/σ²); σ: its formal error; RMS: plain RMS of the
-        residuals; WRMS: weighted RMS about the offset. WRMS / formal ≫ 1 means formal errors are optimistic.</p>
+      <p class="note">Same definitions as ccivs.bkg.bund.de: weights 1/σ² with σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub>;
+        offset: weighted mean; σ: WRMS/√(N−1); RMS: unweighted RMS about the offset; WRMS: weighted RMS about the offset.
+        Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.</p>
     </section>
 
     <div class="grid2">
@@ -79,7 +80,7 @@
 
     <section class="card">
       <h2>Residual time series</h2>
-      <p class="note">One panel per AC, same scale. Hover a point for session and formal error.</p>
+      <p class="note">One panel per AC, same scale. Error bars and hover: AC formal error.</p>
       <div id="c-series"></div>
     </section>
   </main>

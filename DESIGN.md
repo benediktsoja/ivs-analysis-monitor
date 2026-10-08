@@ -12,19 +12,27 @@ Monitoring of IVS analysis-centre (AC) product quality, for the IVS Analysis Coo
 
 ## Data sources
 
-| Source | Content | Used for |
-|---|---|---|
-| BKG data centre (primary), OPAR (fallback) — `ivsproducts/eoxy/` | per-AC EOP series, nutation as dX/dY (same convention as C04) | EOP vs C04 and vs IVS combined, EOP formal errors |
-| same — `ivsproducts/eops/` | same series, nutation as dψ/dε | fallback only, for ACs without eoxy |
-| same — `ivsproducts/daily_sinex/` | per-session, per-AC SINEX | baseline and station repeatability, position formal errors |
-| IVS master files | session code, type, date, stations | session classification and filtering |
-| IERS 20 C04 | reference EOP | EOP comparison |
-| BKG/DGFI Combination Centre (ccivs.bkg.bund.de) | HTML statistics and plots only (e.g. `?uri=rapid/residuals/xpol`); no files | deep links from our pages; check that our AC − IVS numbers match theirs |
+Checked against the live servers on 2026-10-08.
 
-Access is anonymous over HTTPS/FTP. Downloads are incremental: each file's size and mtime are
-kept in a manifest, and only new or changed files are fetched.
+| Source | Content | Used for | Status |
+|---|---|---|---|
+| ccivs `index.php?uri=results/rapid` → `data/RAPID/COMBI/ivs2025a.eoxy`, `data/RAPID/INDIVIDUAL/<ac>25r1X.eoxy` | combined and per-AC rapid EOP series (R1/R4 since 2002). The per-AC series are computed by the Combination Centre from the AC normal equations, on common a priori values and epochs | AC − IVS and AC − C04 for R1/R4 | **done** |
+| IERS 20 C04 `hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now` | reference EOP | AC − C04 | **done** |
+| ccivs `data/VGOS/RESIDUALS/plotly_<AC>.<param>` | VGOS (VO) AC − combined residuals with sigma, CSV (only about the last 2 years; sign is COMBI − AC) | VO vs IVS | next |
+| OPAR `vlbi/ivsproducts/eops/<ac>YYYYa.eoxy.gz` | eoxy files as submitted by each AC, all session types incl. VO, with the AC's own formal errors | VO vs C04; formal errors as reported by the ACs | next |
+| ccivs `data/newspaper/reports/mail/mail_<date>-<session>.txt` | per-session combination protocol: AC passed / no contribution, weighting factor, variance factor, scale (ppb) | completeness, AC weights, scale monitoring | next |
+| ccivs `index.php?uri=timeliness` | date each AC solution arrived at the data centre | latency | next |
+| OPAR `vlbi/ivsproducts/daily_sinex/` | per-session SINEX per AC | baseline and station repeatability | SINEX milestone |
+| ivscc `sessions/<year>/` | master schedule (session type, stations) | session metadata | as needed |
+
+Not reachable: BKG data centre (`ivs.bkg.bund.de`, connection reset). ccivs rejects plain
+directory listings, so files are found from the links on its results pages.
 
 ## Metrics (computed per session × AC unless noted)
+
+Statistics follow the ccivs definitions exactly (reproduced to 0.01 µas, see
+`tests/test_ccivs.py`): weights 1/(σ²_AC + σ²_ref), offset = weighted mean,
+σ = WRMS/√(N−1), RMS = unweighted RMS about the offset, WRMS = weighted RMS about the offset.
 
 1. **EOP vs C04:** Δxp, Δyp, ΔUT1, ΔdX, ΔdY (plus LOD and rates where given), with C04
    interpolated to the session epoch. Aggregates: mean, WRMS and outlier count over a filter
@@ -74,10 +82,9 @@ GitHub Actions (cron, daily)
 
 ## Open points
 
-- ccivs.bkg.bund.de has no machine-readable files. We compute AC − IVS-combined residuals
-  ourselves from eoxy files (which also lets us filter by session type and time), and link to
-  the matching ccivs `rapid/residuals/<param>` page. Their statistics are the target that the
-  AC − IVS residuals must reproduce. Scraping their HTML: not planned (fragile).
+- The formal errors in the ccivs per-AC series come from the Combination Centre's
+  re-solution of each AC's normal equations, not from the AC's own files (e.g. UAV x-pole
+  median ≈ 1.2 mas). The formal-error metric should also use the AC-submitted eoxy (OPAR).
 - Station discontinuities file for the trend fits (ITRF2020 / VTRF discontinuity list).
 
 ## Milestones

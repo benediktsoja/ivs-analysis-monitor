@@ -4,24 +4,29 @@
   else root.IvsStats = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   function summarize(values, sigmas) {
-    let sw = 0, swv = 0, n = 0, ss = 0;
+    let sw = 0, swv = 0;
     const v = [], w = [];
     for (let k = 0; k < values.length; k++) {
       const x = values[k], s = sigmas[k];
       if (!Number.isFinite(x) || !Number.isFinite(s) || s <= 0) continue;
       const wk = 1 / (s * s);
       v.push(x); w.push(wk);
-      sw += wk; swv += wk * x; ss += x * x; n++;
+      sw += wk; swv += wk * x;
     }
+    const n = v.length;
     if (n === 0) return null;
     const offset = swv / sw;
-    let swr = 0;
-    for (let k = 0; k < n; k++) swr += w[k] * (v[k] - offset) ** 2;
+    let swr = 0, sr = 0;
+    for (let k = 0; k < n; k++) {
+      const r2 = (v[k] - offset) ** 2;
+      swr += w[k] * r2; sr += r2;
+    }
+    const wrms = Math.sqrt(swr / sw);
     return {
       offset,
-      sigma: Math.sqrt(1 / sw),
-      rms: Math.sqrt(ss / n),
-      wrms: Math.sqrt(swr / sw),
+      sigma: n > 1 ? wrms / Math.sqrt(n - 1) : NaN,
+      rms: Math.sqrt(sr / n),
+      wrms,
       n,
     };
   }

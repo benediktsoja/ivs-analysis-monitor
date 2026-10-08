@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from datetime import date
 from pathlib import Path
 
 from . import config as config_mod
@@ -18,7 +19,7 @@ def cmd_fetch(cfg, args) -> int:
     failed = 0
     for name, src in cfg.sources.items():
         try:
-            changed = mirror(name, src["url"], src["pattern"], args.data)
+            changed = mirror(name, src, args.data)
             logging.info("%s: %d new/changed files", name, len(changed))
         except Exception as exc:  # keep going: one unreachable source must not stop the rest
             logging.error("%s: %s", name, exc)
@@ -27,9 +28,28 @@ def cmd_fetch(cfg, args) -> int:
 
 
 def cmd_build(cfg, args) -> int:
-    # The eoxy reader is written against real files once they are reachable (see DESIGN.md).
-    logging.error("build: the eoxy parser is not implemented yet; use `demo` for now")
-    return 2
+    from .parsers import c04 as c04_mod
+    from .parsers import eoxy
+
+    files = sorted((args.data / "ccivs_rapid").glob("*.eoxy"))
+    if not files:
+        logging.error("build: no eoxy files in %s; run `fetch` first", args.data / "ccivs_rapid")
+        return 2
+    start = (cfg.start_date - date(1858, 11, 17)).days
+    records = []
+    for f in files:
+        ac = eoxy.ac_from_filename(f.name)
+        if ac not in cfg.analysis_centres:
+            logging.warning("build: skipping %s (AC %r not in config)", f.name, ac)
+            continue
+        records += [r for r in eoxy.read(f, ac) if r.mjd >= start]
+    c04_path = args.data / "c04" / "eopc04.1962-now"
+    c04 = c04_mod.read(c04_path) if c04_path.exists() else None
+    if c04 is None:
+        logging.warning("build: no C04 file, C04 comparison skipped")
+    path = eop.write(eop.residuals(records, cfg, c04), args.out)
+    logging.info("wrote %s (%d records from %d files)", path, len(records), len(files))
+    return 0
 
 
 def cmd_demo(cfg, args) -> int:

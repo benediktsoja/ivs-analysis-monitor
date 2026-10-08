@@ -6,8 +6,8 @@ start_date: 2020-01-01
 # Session type is derived from the IVS session code (case-insensitive regex on the code,
 # e.g. R11234, R41234, VO5012). First match wins.
 session_types:
-  R1: '^r1\d{4}$'
-  R4: '^r4\d{4}$'
+  R1: '^r1\d{3,4}$'
+  R4: '^r4\d{3,4}$'
   VO: '^vo\d{4}$'
   # INT1: '^i\d{5}$'   # enable together with the eopi source below
 
@@ -26,6 +26,7 @@ analysis_centres:
   uav: UAV
   usno: USNO
   vie: VIE
+  iaa: IAA
   ivs: IVS        # combined solution (pseudo-AC)
 
 combined_ac: ivs
@@ -34,24 +35,21 @@ combined_ac: ivs
 eop_params:
   xpol: {label: x pole, unit: µas, ccivs: xpol}
   ypol: {label: y pole, unit: µas, ccivs: ypol}
-  ut1:  {label: UT1−UTC, unit: µs, ccivs: ut1}
-  dx:   {label: dX, unit: µas, ccivs: dx}
-  dy:   {label: dY, unit: µas, ccivs: dy}
+  ut1:  {label: UT1−UTC, unit: µs, ccivs: dut1}
+  dx:   {label: dX, unit: µas, ccivs: dX}
+  dy:   {label: dY, unit: µas, ccivs: dY}
 
 ccivs_residual_url: 'https://ccivs.bkg.bund.de/index.php?uri=rapid/residuals/{param}'
 
-# Remote directories mirrored incrementally. `pattern` filters the directory listing.
+# Remote sources mirrored incrementally into data/raw/<name>/.
+# Either `index` (a page linking the files) + `pattern` (regex on the link), or `files`.
 sources:
-  eoxy_individual:
-    url: https://ccivs.bkg.bund.de/data/RAPID/INDIVIDUAL/
-    pattern: '\.eoxy$'
-  eoxy_combined:
-    url: https://ccivs.bkg.bund.de/data/RAPID/COMBI/
-    pattern: '\.eoxy$'
+  # Combination Centre rapid series: combined + individual AC solutions (R1/R4) on common
+  # a priori values and epochs. The results page links every current file.
+  ccivs_rapid:
+    index: https://ccivs.bkg.bund.de/index.php?uri=results/rapid
+    pattern: '^/data/RAPID/(COMBI|INDIVIDUAL)/[^/]+\.eoxy$'
   c04:
-    url: https://hpiers.obspm.fr/iers/eop/eopc04/
-    pattern: '^eopc04\.1962-now$'
-  # Fallback / later milestones:
-  # eoxy_bkg:    {url: https://ivs.bkg.bund.de/products/eoxy/,  pattern: '\.eoxy$'}
-  # daily_sinex: {url: https://ivs.bkg.bund.de/products/daily_sinex/, pattern: '\.snx(\.gz)?$'}
-  # eopi:        {url: https://ivs.bkg.bund.de/products/eopi/,  pattern: '\.eopi$'}
+    files: [https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now]
+  # Next: VGOS residuals (ccivs data/VGOS/RESIDUALS/plotly_<AC>.<param>), AC-submitted eoxy
+  # from OPAR (https://ivsopar.obspm.fr/vlbi/ivsproducts/eops/), session protocols, timeliness.

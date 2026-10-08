@@ -31,7 +31,8 @@ def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None) -> dict:
     """Build the site's eop.json payload: per (ac, reference, param) residual series.
 
     References are "C04" (interpolated to the AC epoch) and "IVS" (the combined solution
-    of the same session). Residual sigmas are the AC formal errors alone, as on ccivs.
+    of the same session). As on ccivs, the residual sigma `e` is the AC and reference formal
+    errors added in quadrature; `f` keeps the AC formal error alone.
     """
     recs = [r for r in records if cfg.session_type(r.session)]
     combined = {r.session: r for r in recs if r.ac == cfg.combined_ac}
@@ -44,31 +45,38 @@ def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None) -> dict:
 
     series: dict[tuple, dict] = {}
 
-    def add(ac, ref, param, sess, v, e):
+    def add(ac, ref, param, sess, v, e, f):
         s = series.setdefault((ac, ref, param), {"ac": ac, "ref": ref, "param": param,
-                                                 "i": [], "v": [], "e": []})
+                                                 "i": [], "v": [], "e": [], "f": []})
         s["i"].append(index[sess])
-        s["v"].append(round(float(v) * TO_DISPLAY, 2))
-        s["e"].append(round(float(e) * TO_DISPLAY, 2))
+        for key, x in (("v", v), ("e", e), ("f", f)):
+            s[key].append(round(float(x) * TO_DISPLAY, 2) if np.isfinite(x) else None)
 
-    for r in recs:
+    epochs = np.array([r.mjd for r in recs])
+    c04_ref, c04_err = {}, {}
+    if c04 is not None:  # interpolate once per parameter, vectorised over all records
+        for p in cfg.eop_params:
+            c04_ref[p] = c04.interpolate(epochs, p)
+            c04_err[p] = c04.error(epochs, p)
+
+    for k, r in enumerate(recs):
         for p in cfg.eop_params:
             if p not in r.values or not np.isfinite(r.values[p]):
                 continue
             sig = r.sigmas.get(p, np.nan)
-            if c04 is not None:
-                ref = float(c04.interpolate(r.mjd, p)[0])
-                if np.isfinite(ref):
-                    add(r.ac, "C04", p, r.session, r.values[p] - ref, sig)
+            if c04 is not None and np.isfinite(c04_ref[p][k]):
+                add(r.ac, "C04", p, r.session, r.values[p] - c04_ref[p][k],
+                    np.hypot(sig, c04_err[p][k]), sig)
             comb = combined.get(r.session)
             if r.ac != cfg.combined_ac and comb is not None and p in comb.values:
-                add(r.ac, "IVS", p, r.session, r.values[p] - comb.values[p], sig)
+                add(r.ac, "IVS", p, r.session, r.values[p] - comb.values[p],
+                    np.hypot(sig, comb.sigmas.get(p, np.nan)), sig)
 
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper())} for a in ac_keys],
         "combined_ac": cfg.combined_ac,
-        "session_types": list(cfg.session_types),
+        "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in codes)],
         "params": cfg.eop_params,
         "ccivs_url": cfg.ccivs_residual_url,
         "sessions": {

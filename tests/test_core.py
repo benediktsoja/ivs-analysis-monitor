@@ -19,17 +19,19 @@ SIGMAS = [50.0, 40.0, 60.0, 100.0, 30.0]
 
 def test_summary_definitions():
     s = stats.summarize(VALUES, SIGMAS)
+    v = np.array(VALUES)
     w = 1 / np.array(SIGMAS) ** 2
-    offset = (w * VALUES).sum() / w.sum()
+    offset = (w * v).sum() / w.sum()
+    wrms = math.sqrt((w * (v - offset) ** 2).sum() / w.sum())
     assert s.offset == pytest.approx(offset)
-    assert s.sigma == pytest.approx(math.sqrt(1 / w.sum()))
-    assert s.rms == pytest.approx(math.sqrt(np.mean(np.square(VALUES))))
-    assert s.wrms == pytest.approx(math.sqrt((w * (np.array(VALUES) - offset) ** 2).sum() / w.sum()))
+    assert s.wrms == pytest.approx(wrms)
+    assert s.sigma == pytest.approx(wrms / 2)  # sqrt(n - 1) with n = 5
+    assert s.rms == pytest.approx(math.sqrt(np.mean((v - offset) ** 2)))
     assert s.n == 5
 
 
 def test_summary_ignores_invalid():
-    assert stats.summarize([1.0, np.nan, 3.0], [1.0, 1.0, 0.0]).n == 1
+    assert stats.summarize([1.0, np.nan, 3.0, 4.0], [1.0, 1.0, 0.0, 2.0]).n == 2
     assert stats.summarize([], []) is None
 
 

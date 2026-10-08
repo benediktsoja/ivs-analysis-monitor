@@ -32,6 +32,10 @@ class C04:
             return _lagrange4(self.mjd, y - steps, mjd) + _step_at(self.mjd, steps, mjd)
         return _lagrange4(self.mjd, y, mjd)
 
+    def error(self, mjd, param: str) -> np.ndarray:
+        """Formal error of `param` at `mjd` (linear interpolation of the daily errors)."""
+        return np.interp(np.atleast_1d(np.asarray(mjd, dtype=float)), self.mjd, self.errors[param])
+
 
 def read(path: Path | str) -> C04:
     rows = []
