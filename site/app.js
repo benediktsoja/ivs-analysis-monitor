@@ -19,7 +19,9 @@
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
   function writeHash(state) {
-    history.replaceState(null, "", `#${view}?` + new URLSearchParams(state).toString());
+    try {  // embedded viewers may refuse history changes; the page works without them
+      history.replaceState(null, "", `#${view}?` + new URLSearchParams(state).toString());
+    } catch (e) { /* ignore */ }
   }
   function showView() {
     document.querySelectorAll("[data-view]").forEach((el) => (el.hidden = el.dataset.view !== view));
