@@ -240,7 +240,7 @@
   function renderBaselines(trf, f, h) {
     const acs = acList(trf, f);
     const byKey = new Map(trf.bl.map((s) => [s.ac + "|" + s.bl, s]));
-    // Repeatability per observing system: legacy S/X (R1, R4) and VGOS are fitted separately.
+    // Repeatability per session type (R1, R4, VO): each is evaluated and fitted separately.
     const systems = h.systems().filter((sys) => f.types.some(sys.has));
     const per = new Map(acs.map((a) => [a.key, Object.fromEntries(systems.map((sys) => [sys.key, []]))]));
     for (const sys of systems) {
@@ -290,7 +290,7 @@
     const ivs = per.get(trf.combined_ac);
     const xmax = Math.max(...Object.values(trf.baselines)) * 1.03;
     // Shared scale tied to the typical AC: 2.5 x the median fitted WRMS at the longest baseline
-    // (legacy fits, or VGOS if only VGOS is selected). Points above sit on the top edge.
+    // (fits of the first selected session type). Points above sit on the top edge.
     const scaleSys = systems[0].key;
     const atMax = panels.map((a) => fits.get(a.key)[scaleSys]).filter(Boolean).map((ft) => Math.sqrt(ft.a ** 2 + (ft.b * xmax) ** 2));
     const ymax = atMax.length ? 2.5 * median(atMax) : 50;
@@ -332,7 +332,7 @@
           traces.push({ type: "scatter", mode: "lines", xaxis: "x" + ax, yaxis: "y" + ax, showlegend: false,
             legendgroup: sys.key, x: xs, y: xs.map((L) => Math.sqrt(ft.a ** 2 + (ft.b * L) ** 2)),
             line: { color: sys.color, width: 2 }, hoverinfo: "skip" });
-          labels.push(`${sys.key === "vgos" ? "VGOS" : "S/X"} ${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb`);
+          labels.push(`${sys.name} ${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb`);
         }
         if (off) labels.push(`${off} ▲`);
       }
@@ -362,7 +362,7 @@
     renderBlDetail(trf, f, h, byKey);
   }
 
-  // IVS combined solution only, legacy vs VGOS, independent of the AC selection.
+  // IVS combined solution only, per session type, independent of the AC selection.
   function renderIvsBaselines(trf, f, h, byKey, systems, xmax) {
     const traces = [];
     let ymax = 0;

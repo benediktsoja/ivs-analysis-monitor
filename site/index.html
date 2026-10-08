@@ -143,12 +143,12 @@
         offset: weighted mean; σ: WRMS/√(N−1); RMS: unweighted RMS about the offset; WRMS: weighted RMS about the offset.
         Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.
         ccivs publishes R1/R4 (rapid) and VO (VGOS) in separate tables: select only R1+R4 or only VO to compare.
-        For VO the reference is the IVS VGOS combination. USNO: rapid finals2000A (IERS Rapid Service / Prediction Centre,
-        Bulletin A), R1/R4 only (VO results come from ccivs as differences only). AC − C04: R1/R4 computed here against IERS EOP 20u24 C04;
+        For VO the reference is the IVS VGOS combination. finals2000A: IERS Rapid Service / Prediction Centre, rapid values (no predictions),
+        R1/R4 only (VO results come from ccivs as differences only). AC − C04: R1/R4 computed here against IERS EOP 20u24 C04;
         VO taken from the ccivs VGOS residuals, which use the C04 that ccivs uses.</p>
       <p class="note" data-view="int">UT1−UTC of the AC Intensive solutions (ivsproducts/eopi, newest series version per AC).
-        There is no IVS combination of Intensives: references are IERS EOP 20u24 C04, the USNO rapid finals2000A
-        (Bulletin A, itself largely based on Intensives) and the median of the other ACs for the same session (at least
+        There is no IVS combination of Intensives: references are IERS EOP 20u24 C04, finals2000A
+        (rapid values, itself largely based on Intensives) and the median of the other ACs for the same session (at least
         two). Same statistics as for the 24h sessions; σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub> (median: AC only).</p>
     </section>
 
@@ -241,7 +241,7 @@
         <p class="note">Baseline lengths from each AC session solution (independent of the datum), residuals about
           a linear trend per baseline and AC (fitted 2020 onwards). WRMS in the selected period, baselines with at
           least 5 sessions; with outlier rejection on, sessions beyond 5 robust standard deviations are not used.
-          Legacy S/X (R1, R4) and VGOS (VO) sessions are evaluated and fitted separately:
+          R1, R4 and VO sessions are evaluated and fitted separately:
           WRMS = √(a² + (b·L)²), robust (least absolute deviations). Click a column header to sort.</p>
       </section>
       <section class="card">
@@ -255,8 +255,8 @@
         <div id="c-bl-detail"></div>
       </section>
       <section class="card">
-        <h2>IVS combined solution: VGOS vs legacy S/X</h2>
-        <p class="note">Baseline length repeatability of the IVS combined solution only, VGOS (VO) and legacy S/X (R1, R4)
+        <h2>IVS combined solution: R1, R4 and VO</h2>
+        <p class="note">Baseline length repeatability of the IVS combined solution only, R1, R4 and VO
           sessions fitted separately; uses the period, session and outlier settings above. Click a point for the time series.</p>
         <div id="c-bl-ivs" class="chart chart-tall"></div>
       </section>

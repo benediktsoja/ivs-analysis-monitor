@@ -10,21 +10,45 @@ session_types:
   R4: '^r4\d{3,4}$'
   VO: '^vo\d{4}$'
 
-# Intensive (1 h UT1) programmes, Intensives tab, AC series from ivsproducts/eopi/. INT1 and INT2
-# are the classic programmes; the others are named by their code prefix (rename freely).
+# Intensive (1 h UT1) programmes, Intensives tab, AC series from ivsproducts/eopi/. The type of a
+# session comes from the IVS master schedule (source ivscc_intensives): `intensive_names` maps its
+# type names to the names shown, in this order. Codes not (yet) in the master fall back to the
+# code-prefix patterns of `intensive_types` (Q codes are INT2 or INT3: only the master tells).
+intensive_names:
+  IVS-INT-1: INT1
+  IVS-INT-2: INT2
+  IVS-INT-3: INT3
+  IVS-INT-00: INT00
+  IVS-INT-S: INT-S
+  IVS-INT-8: INT8
+  VGOS-INT-A: VGOS-A
+  VGOS-INT-B: VGOS-B
+  VGOS-INT-C: VGOS-C
+  VGOS-INT-S: VGOS-S
+  VGOS-INT-M: VGOS-M
+  VGOS-INT-G: VGOS-G
+  VGOS-INT-Y: VGOS-Y
+  VGOS-INT-D: VGOS-D
+  VGOS-INT-W: VGOS-W
+  VGOS-INT-TST: VGOS-TST
+  IVS-INT-TST: INT-TST
+  USNO-INT-P: USNO-P
+  USNO-INT-Z: USNO-Z
 intensive_types:
   INT1: '^i\d{5}$'
   INT2: '^q\d{5}$'
-  INT3: '^k\d{5}$'
-  INT-v: '^v\d{5}$'
-  INT-b: '^b\d{5}$'
-  INT-c: '^c\d{5}$'
-  INT-p: '^p(\d{5}|\d{7})$'
-  INT-ii: '^ii\d{4}$'
-  INT-z: '^z\d{5}$'
-  INT-s: '^s\d{5}$'
-  INT-m: '^m\d{5}$'
-  INT-g: '^g\d{5}$'
+  INT00: '^ii\d{4}$'
+  INT-S: '^z\d{5}$'
+  VGOS-A: '^v\d{5}$'
+  VGOS-B: '^b\d{5}$'
+  VGOS-C: '^c\d{5}$'
+  VGOS-S: '^s\d{5}$'
+  VGOS-M: '^m\d{5}$'
+  VGOS-G: '^g\d{5}$'
+  VGOS-Y: '^y\d{5}$'
+  VGOS-D: '^d\d{5}$'
+  USNO-P: '^p(\d{5}|\d{7})$'
+  USNO-Z: '^nz\d{7}$'
 
 # Display names of the analysis centres; file prefixes are matched case-insensitively.
 analysis_centres:
@@ -99,11 +123,17 @@ sources:
     files:
       - https://datacenter.iers.org/data/latestVersion/EOP_20u24_C04_one_file_1962-now.txt
     delay: 1
-  # USNO rapid EOP (IERS Rapid Service / Prediction Centre, Bulletin A): finals2000A.all from the
-  # IERS data centre; rapid values only, predictions are dropped.
+  # finals2000A (IERS Rapid Service / Prediction Centre): finals.all.iau2000 from the IERS data
+  # centre; rapid values only, predictions are dropped.
   finals:
     files:
       - https://datacenter.iers.org/data/latestVersion/finals.all.iau2000.txt
+    delay: 1
+  # IVS master schedules of the Intensives, one page per year (session code -> type).
+  ivscc_intensives:
+    template: 'https://ivscc.gsfc.nasa.gov/sessions/intensive/{year}/'
+    expand: {}
+    years_from: 2020
     delay: 1
   # AC Intensive UT1 series: newest version per AC (file prefix) from OPAR.
   eopi:

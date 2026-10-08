@@ -47,7 +47,7 @@ class Residual:
 
 def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None,
               refs: dict[str, C04] | None = None, type_of=None) -> list[Residual]:
-    """AC − C04 and AC − each series in `refs` (interpolated to the AC epoch, e.g. "USNO":
+    """AC − C04 and AC − each series in `refs` (interpolated to the AC epoch, e.g. "FINALS":
     finals2000A), and AC − IVS (combined, same session). `type_of` selects the sessions
     (default: the monitored 24h types)."""
     type_of = type_of or cfg.session_type

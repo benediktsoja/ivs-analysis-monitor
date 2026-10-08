@@ -73,7 +73,7 @@
   // others continued is flagged instead of left empty.
   function assessBySystem(pts, w, unit, d, h, active) {
     const parts = [];
-    for (const sys of h.systems()) {
+    for (const sys of h.obsSystems()) {
       const sel = pts.filter((p) => sys.has(p.type));
       if (!sel.length) continue;
       const a = assess(sel.filter((p) => p.mjd < w.from), sel.filter((p) => p.mjd >= w.from), unit, d);
@@ -111,7 +111,7 @@
     const S = eopSessions;
     for (let i = 0; i < S.mjd.length; i++) {
       if (S.mjd[i] < from || !f.types.includes(S.type[i])) continue;
-      for (const sys of h.systems()) if (sys.has(S.type[i])) active.add(sys.key);
+      for (const sys of h.obsSystems()) if (sys.has(S.type[i])) active.add(sys.key);
     }
     return { today, now, end, days, from, priorFrom: from - PRIOR_DAYS, active };
   }
@@ -436,7 +436,7 @@
   const MIN_TYPE = 10;
 
   function sessionMetrics(data, ops, trf, f, from, priorFrom, h) {
-    const vgos = h.systems().find((x) => x.key === "vgos");
+    const vgos = h.obsSystems().find((x) => x.key === "vgos");
     const ivs = data.combined_ac;
     const types = new Set(f.types);
     const rows = new Map();  // code -> {code, type, mjd, m: {...}}

@@ -40,8 +40,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] Dashboard: traffic-light status per AC (delivery, combination, latency, variance factor,
       EOP, station and baseline repeatability), per session (R1/R4/VO vs earlier sessions of the
       same type) and per station, recent window vs the two years before
-- [x] USNO finals2000A (rapid, Bulletin A) as a further EOP reference (R1/R4)
-- [x] Intensives page: AC UT1 from ivsproducts/eopi (newest version per AC) vs C04, USNO and the
+- [x] finals2000A (IERS Rapid Service / Prediction Centre, rapid values) as a further EOP reference (R1/R4)
+- [x] Intensives page: AC UT1 from ivsproducts/eopi (newest version per AC) vs C04, finals2000A and the
       median of the other ACs
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 

@@ -1,4 +1,4 @@
-"""USNO finals2000A (IERS Rapid Service / Prediction Centre, Bulletin A) reader.
+"""finals2000A (IERS Rapid Service / Prediction Centre) reader.
 
 Fixed-width format (readme.finals2000A): MJD, then for polar motion, UT1-UTC and the
 celestial pole offsets dX/dY a flag (I = IERS rapid solution, P = prediction) followed by

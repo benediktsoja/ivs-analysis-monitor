@@ -1,4 +1,4 @@
-"""Intensive sessions: AC UT1-UTC vs C04, vs USNO finals (rapid) and vs the median of the other
+"""Intensive sessions: AC UT1-UTC vs C04, vs finals2000A and vs the median of the other
 ACs of the same session (there is no IVS combination of Intensives)."""
 
 from __future__ import annotations
@@ -25,6 +25,15 @@ def newest_files(folder: Path) -> list[Path]:
         if key not in newest or f.name > newest[key].name:
             newest[key] = f
     return sorted(newest.values())
+
+
+def load_master(cfg: Config, folder: Path) -> None:
+    """Session code -> programme from the IVS master schedule pages (cfg.intensive_codes)."""
+    from .parsers import ivscc
+    for f in sorted(folder.glob("*.html")):
+        for code, master in ivscc.session_types(f).items():
+            cfg.intensive_codes[code] = cfg.intensive_names.get(master, master)
+    log.info("intensives: %d sessions in the master schedule", len(cfg.intensive_codes))
 
 
 def load(cfg: Config, folder: Path, min_mjd: float) -> list[eop.EopRecord]:
@@ -59,7 +68,9 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
 
 
 def payload(rows: list[eop.Residual], cfg: Config) -> dict:
-    data = eop.payload(rows, cfg, type_of=cfg.intensive_type, types=cfg.intensive_types)
+    order = cfg.intensive_order()
+    order += sorted({cfg.intensive_type(r.session) for r in rows} - set(order) - {None})
+    data = eop.payload(rows, cfg, type_of=cfg.intensive_type, types=order)
     data["params"] = {"ut1": cfg.eop_params["ut1"]}
     data["combined_ac"] = None
     return data

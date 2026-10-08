@@ -23,6 +23,8 @@ class Config:
     ac_aliases: dict[str, str] = field(default_factory=dict)
     trf: dict = field(default_factory=dict)
     intensive_types: dict[str, re.Pattern] = field(default_factory=dict)
+    intensive_names: dict[str, str] = field(default_factory=dict)
+    intensive_codes: dict[str, str] = field(default_factory=dict)  # from the master schedule, set by build
 
     def session_type(self, code: str) -> str | None:
         """Session type for an IVS session code, or None if the type is not monitored."""
@@ -33,12 +35,18 @@ class Config:
         return None
 
     def intensive_type(self, code: str) -> str | None:
-        """Intensive programme for an IVS session code, or None if not monitored."""
+        """Intensive programme for an IVS session code (master schedule, else code prefix)."""
         code = code.strip().lower()
+        if code in self.intensive_codes:
+            return self.intensive_codes[code]
         for name, pattern in self.intensive_types.items():
             if pattern.match(code):
                 return name
         return None
+
+    def intensive_order(self) -> list[str]:
+        """Programme names in display order."""
+        return list(dict.fromkeys([*self.intensive_names.values(), *self.intensive_types]))
 
     def ac_key(self, name: str) -> str | None:
         """Config key for an AC name in any ccivs spelling ('DGF', 'DGFI-TUM', 'COMBI', ...)."""
@@ -61,4 +69,5 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
         ac_aliases={k.lower(): v.lower() for k, v in raw.get("ac_aliases", {}).items()},
         trf=raw.get("trf", {}),
         intensive_types={k: re.compile(v, re.I) for k, v in raw.get("intensive_types", {}).items()},
+        intensive_names=raw.get("intensive_names", {}),
     )

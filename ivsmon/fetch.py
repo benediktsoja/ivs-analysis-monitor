@@ -6,6 +6,7 @@ A source (config/monitor.yaml) lists its files in one of three ways:
 - ``files``: explicit URLs, or ``{url, name}`` to choose the local file name
 - ``template`` + ``expand``: URL template expanded over the product of the given lists
 
+``years_from`` adds ``{year}`` to a template, from that year to the current one.
 With ``latest_per`` (a regex whose first group is the series key, e.g. the AC prefix of
 ``usn2025b.eopi.gz``) an index source keeps only the newest file name per key.
 
@@ -75,10 +76,14 @@ def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
     for f in src.get("files", []):
         out.append((f["url"], f["name"]) if isinstance(f, dict) else (f, unquote(f.rsplit("/", 1)[-1])))
     if "template" in src:
-        keys = list(src["expand"])
-        for combo in itertools.product(*(src["expand"][k] for k in keys)):
+        expand = dict(src.get("expand") or {})
+        if "years_from" in src:  # {year}: from years_from to the current year
+            expand["year"] = list(range(int(src["years_from"]), date.today().year + 1))
+        keys = list(expand)
+        for combo in itertools.product(*(expand[k] for k in keys)):
             url = src["template"].format(**dict(zip(keys, combo)))
-            out.append((url, unquote(url.rsplit("/", 1)[-1])))
+            name = unquote(url.rstrip("/").rsplit("/", 1)[-1])
+            out.append((url, name + ".html" if url.endswith("/") else name))
     if "index" in src:
         links = _links(client, src["index"], src["pattern"])
         if "latest_per" in src:

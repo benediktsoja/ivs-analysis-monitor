@@ -103,16 +103,17 @@ def cmd_build(cfg, args) -> int:
     for _, fname in _targets(cfg, "finals"):
         path = args.data / "finals" / fname
         if path.exists():
-            refs["USNO"] = finals_mod.read(path)
+            refs["FINALS"] = finals_mod.read(path)
             break
     if not refs:
-        logging.warning("build: no USNO finals file, USNO comparison skipped")
+        logging.warning("build: no finals2000A file, finals2000A comparison skipped")
 
     rows = eop.residuals(records, cfg, c04, refs) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04)
     path = eop.write_json(eop.payload(rows, cfg), args.out, "eop.json")
     logging.info("wrote %s (%d records from %d files, %d residuals)", path, len(records), len(files), len(rows))
 
     from . import intensives
+    intensives.load_master(cfg, args.data / "ivscc_intensives")
     irecs = intensives.load(cfg, args.data / "eopi", start)
     irows = intensives.residuals(irecs, cfg, c04, refs)
     path = eop.write_json(intensives.payload(irows, cfg), args.out, "eopi.json")

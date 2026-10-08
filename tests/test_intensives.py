@@ -1,4 +1,4 @@
-"""USNO finals2000A reader, Intensive (.eopi) readers and references, latest-version selection."""
+"""finals2000A reader, Intensive (.eopi) readers and references, latest-version selection."""
 
 from pathlib import Path
 
@@ -59,5 +59,18 @@ def test_intensive_types():
     cfg = config.load()
     assert cfg.intensive_type("i26279") == "INT1"
     assert cfg.intensive_type("q26277") == "INT2"
-    assert cfg.intensive_type("p2026279") == "INT-p"
+    assert cfg.intensive_type("p2026279") == "USNO-P"
     assert cfg.intensive_type("r11276") is None and cfg.session_type("i26279") is None
+
+
+def test_master_schedule_types():
+    """INT3 shares the Q codes of INT2: only the master schedule tells them apart."""
+    from ivsmon.parsers import ivscc
+    m = ivscc.session_types(DATA / "ivscc_intensive_sample.html")
+    assert set(m.values()) == {"IVS-INT-1", "IVS-INT-2", "IVS-INT-3", "VGOS-INT-A", "USNO-INT-Z"}
+    q3 = next(c for c, t in m.items() if t == "IVS-INT-3")
+    assert q3.startswith("q")
+    cfg = config.load()
+    assert cfg.intensive_type(q3) == "INT2"          # prefix fallback
+    cfg.intensive_codes = {c: cfg.intensive_names[t] for c, t in m.items()}
+    assert cfg.intensive_type(q3) == "INT3"          # master schedule

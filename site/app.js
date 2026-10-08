@@ -33,13 +33,13 @@
   }
 
   // ---- filter controls -------------------------------------------------------
-  // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO; the
-  // Intensives view (no IVS combination) with C04, USNO and the median of the other ACs.
+  // References per view: the 24h EOP view compares with the IVS combination, C04 and finals2000A; the
+  // Intensives view (no IVS combination) with C04, finals2000A and the median of the other ACs.
   const REFS = {
-    eop: [["IVS", "IVS combined"], ["C04", "IERS EOP 20u24 C04"], ["USNO", "USNO finals (rapid)"]],
-    int: [["C04", "IERS EOP 20u24 C04"], ["USNO", "USNO finals (rapid)"], ["MED", "Median of the other ACs"]],
+    eop: [["IVS", "IVS combined"], ["C04", "IERS EOP 20u24 C04"], ["FINALS", "finals2000A"]],
+    int: [["C04", "IERS EOP 20u24 C04"], ["FINALS", "finals2000A"], ["MED", "Median of the other ACs"]],
   };
-  const REF_TITLE = { IVS: "IVS combined", C04: "EOP 20u24 C04", USNO: "USNO finals", MED: "median of the other ACs" };
+  const REF_TITLE = { IVS: "IVS combined", C04: "EOP 20u24 C04", FINALS: "finals2000A", MED: "median of the other ACs" };
   function setRefOptions(v, want) {
     const sel = $("f-ref"), list = REFS[v] || REFS.eop;
     const cur = want || sel.value;
@@ -95,15 +95,20 @@
       const views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? "int" : ""].join(" ").trim();
       chip($("f-acs"), a.key, a.name, acs.includes(a.key), "", views);
     }
-    const all = document.createElement("button");
-    all.type = "button"; all.className = "chip small"; all.textContent = "all / none";
-    all.addEventListener("click", () => {
-      const boxes = [...$("f-acs").querySelectorAll("input")];
-      const on = !boxes.every((b) => b.checked);
-      boxes.forEach((b) => (b.checked = on));
-      render();
-    });
-    $("f-acs").append(all);
+    // "all / none" toggles the chips visible in the current view only.
+    const allNone = (container) => {
+      const all = document.createElement("button");
+      all.type = "button"; all.className = "chip small"; all.textContent = "all / none";
+      all.addEventListener("click", () => {
+        const boxes = [...container.querySelectorAll("label")].filter((l) => !l.hidden).map((l) => l.querySelector("input"));
+        const on = !boxes.every((b) => b.checked);
+        boxes.forEach((b) => (b.checked = on));
+        render();
+      });
+      container.append(all);
+    };
+    allNone($("f-acs"));
+    allNone($("f-types"));
 
     if (state.comp) $("f-comp").value = state.comp;
     if (state.recent) $("f-recent").value = state.recent;
@@ -256,14 +261,39 @@
   }
   const config = { displaylogo: false, responsive: true };
 
-  // Observing systems: legacy S/X (R1, R4, ...) and VGOS (VO). Session plots colour points by
-  // system and show one legend entry per system that appears in the plot.
+  // Observing systems: legacy S/X (R1, R4, ...) and VGOS (VO). The dashboard judges them
+  // separately (their noise levels differ).
   const VGOS_TYPES = new Set(["VO"]);
-  function systems() {
+  function obsSystems() {
     return [
       { key: "legacy", name: "Legacy S/X", color: css("--legacy"), soft: css("--series-soft"), has: (t) => !VGOS_TYPES.has(t) },
       { key: "vgos", name: "VGOS", color: css("--vgos"), soft: css("--vgos-soft"), has: (t) => VGOS_TYPES.has(t) },
     ];
+  }
+  // Plots colour points by session type (R1, R4, VO; Intensive programmes), one fixed colour per
+  // type so a filter never repaints the others. Scatter plots keep three colours apart for
+  // colour-blind readers, so R1, VO and R4 take the first three slots; Intensive programmes take the
+  // eight slots in their configured order and the rest share grey ("other").
+  const SLOT_24 = { R1: 1, VO: 2, R4: 3 };
+  const soft = (hex, a) => {
+    const m = hex.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})` : hex;
+  };
+  function systems() {
+    const group = (key, name, color, has) => ({ key, name, color, soft: soft(color, 0.3), has });
+    if (view === "int") {
+      const types = eopi ? eopi.session_types : [];
+      const own = types.slice(0, 8), rest = new Set(types.slice(8));
+      const out = own.map((t, k) => group(t, t, css(`--c${k + 1}`), (x) => x === t));
+      if (rest.size) out.push(group("other", "other", css("--c-other"), (x) => rest.has(x)));
+      return out;
+    }
+    const types = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
+    let next = 4;
+    return types.map((t) => {
+      const slot = SLOT_24[t] || next++;
+      return group(t, t, slot <= 8 ? css(`--c${slot}`) : css("--c-other"), (x) => x === t);
+    });
   }
   // One trace per system for the points `pts` (typeOf(p) gives the session type); `make(sel, sys)`
   // builds the trace for the selected points. `legend` is a Set shared by the whole plot.
@@ -360,7 +390,7 @@
     f.types = f.types.filter((t) => (view === "int") === intSet.has(t));
     showView();
     $("custom-range").hidden = view === "dash" || f.range !== "custom";
-    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems };
+    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, obsSystems };
     if (view === "ops") {
       if (ops) window.IvsOps.render(ops, f, helpers);
       return;
