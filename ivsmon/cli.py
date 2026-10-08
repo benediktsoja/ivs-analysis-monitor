@@ -106,7 +106,7 @@ def cmd_build(cfg, args) -> int:
             refs["FINALS"] = finals_mod.read(path)
             break
     if not refs:
-        logging.warning("build: no finals2000A file, finals2000A comparison skipped")
+        logging.warning("build: no USNO finals2000A file, USNO finals2000A comparison skipped")
 
     rows = eop.residuals(records, cfg, c04, refs) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04)
     path = eop.write_json(eop.payload(rows, cfg), args.out, "eop.json")

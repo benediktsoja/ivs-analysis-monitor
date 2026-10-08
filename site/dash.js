@@ -137,7 +137,7 @@
         pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
       }
       const a = assessBySystem(pts, w, data.params[p].unit, 1, h, w.active);
-      a.why.unshift(`${data.params[p].label}, ${ac.name} − ${ref === "C04" ? "EOP 20u24 C04" : "IVS combined"}`);
+      a.why.unshift(`${data.params[p].label}, ${ac.name} − ${ref === "C04" ? "IERS 20u24 C04" : "IVS combined"}`);
       a.link = `#eop?param=${p}&ref=${ref}&range=1095`;
       return a;
     });

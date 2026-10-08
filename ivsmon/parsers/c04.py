@@ -1,4 +1,4 @@
-"""IERS EOP 20u24 C04 (eopc04.1962-now, the 20 C04 series aligned to ITRF2020-u2024 since
+"""IERS 20u24 C04 (eopc04.1962-now, the 20 C04 series aligned to ITRF2020-u2024 since
 version 4 of 2026-02-05) reader and interpolation to session epochs."""
 
 from __future__ import annotations

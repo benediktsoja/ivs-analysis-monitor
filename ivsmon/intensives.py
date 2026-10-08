@@ -1,4 +1,4 @@
-"""Intensive sessions: AC UT1-UTC vs C04, vs finals2000A and vs the median of the other
+"""Intensive sessions: AC UT1-UTC vs C04, vs USNO finals2000A and vs the median of the other
 ACs of the same session (there is no IVS combination of Intensives)."""
 
 from __future__ import annotations

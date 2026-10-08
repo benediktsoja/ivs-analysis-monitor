@@ -1,4 +1,4 @@
-"""finals2000A (IERS Rapid Service / Prediction Centre) reader.
+"""USNO finals2000A (IERS Rapid Service / Prediction Centre) reader.
 
 Fixed-width format (readme.finals2000A): MJD, then for polar motion, UT1-UTC and the
 celestial pole offsets dX/dY a flag (I = IERS rapid solution, P = prediction) followed by
@@ -48,7 +48,7 @@ def read(path: Path | str) -> C04:
         vals["dy"].append(_num(line[116:125]) * MAS if rapid_nut else np.nan)
         errs["dy"].append(_num(line[125:134]) * MAS if rapid_nut else np.nan)
     if not mjd:
-        raise ValueError(f"{path}: no finals2000A data lines found")
+        raise ValueError(f"{path}: no USNO finals2000A data lines found")
     order = np.argsort(mjd)
     return C04(
         mjd=np.asarray(mjd)[order],

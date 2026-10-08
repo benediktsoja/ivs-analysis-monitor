@@ -1,4 +1,4 @@
-"""finals2000A reader, Intensive (.eopi) readers and references, latest-version selection."""
+"""USNO finals2000A reader, Intensive (.eopi) readers and references, latest-version selection."""
 
 from pathlib import Path
 

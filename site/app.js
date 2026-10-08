@@ -33,13 +33,13 @@
   }
 
   // ---- filter controls -------------------------------------------------------
-  // References per view: the 24h EOP view compares with the IVS combination, C04 and finals2000A; the
-  // Intensives view (no IVS combination) with C04, finals2000A and the median of the other ACs.
+  // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO finals2000A; the
+  // Intensives view (no IVS combination) with C04, USNO finals2000A and the median of the other ACs.
   const REFS = {
-    eop: [["IVS", "IVS combined"], ["C04", "IERS EOP 20u24 C04"], ["FINALS", "finals2000A"]],
-    int: [["C04", "IERS EOP 20u24 C04"], ["FINALS", "finals2000A"], ["MED", "Median of the other ACs"]],
+    eop: [["IVS", "IVS combined"], ["C04", "IERS 20u24 C04"], ["FINALS", "USNO finals2000A"]],
+    int: [["C04", "IERS 20u24 C04"], ["FINALS", "USNO finals2000A"], ["MED", "Median of the other ACs"]],
   };
-  const REF_TITLE = { IVS: "IVS combined", C04: "EOP 20u24 C04", FINALS: "finals2000A", MED: "median of the other ACs" };
+  const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
   function setRefOptions(v, want) {
     const sel = $("f-ref"), list = REFS[v] || REFS.eop;
     const cur = want || sel.value;
@@ -190,8 +190,12 @@
       }
       let st = summarize(pts.map((p) => p.v), pts.map((p) => p.e));
       let kept = pts;
-      if (f.clip && st && st.n >= 3) {
-        kept = pts.filter((p) => Math.abs(p.v - st.offset) <= 5 * st.wrms);
+      if (f.clip && st && st.n >= 5) {
+        // 5 robust standard deviations (1.4826 MAD) about the median: a cut at k·WRMS would grow
+        // with the very outliers it should remove (e.g. ms-level failed Intensive solutions).
+        const med = median(pts.map((p) => p.v));
+        const rsd = 1.4826 * median(pts.map((p) => Math.abs(p.v - med)));
+        if (rsd > 0) kept = pts.filter((p) => Math.abs(p.v - med) <= 5 * rsd);
         st = summarize(kept.map((p) => p.v), kept.map((p) => p.e));
       }
       out.push({ ac: a, pts: kept, dropped: pts.length - kept.length, st });

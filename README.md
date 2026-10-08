@@ -3,7 +3,7 @@
 Site: https://benediktsoja.github.io/ivs-analysis-monitor/ (after Pages is enabled)
 
 Quality monitoring of IVS analysis-centre (AC) products for the IVS Analysis Coordinator:
-EOP vs IERS EOP 20u24 C04 and vs the IVS combined solution, baseline and station repeatability, and
+EOP vs IERS 20u24 C04 and vs the IVS combined solution, baseline and station repeatability, and
 formal errors, for R1, R4 and VGOS VO sessions. See [DESIGN.md](DESIGN.md).
 
 The site is static (GitHub Pages). A daily GitHub Actions job mirrors new products, computes
@@ -40,8 +40,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] Dashboard: traffic-light status per AC (delivery, combination, latency, variance factor,
       EOP, station and baseline repeatability), per session (R1/R4/VO vs earlier sessions of the
       same type) and per station, recent window vs the two years before
-- [x] finals2000A (IERS Rapid Service / Prediction Centre, rapid values) as a further EOP reference (R1/R4)
-- [x] Intensives page: AC UT1 from ivsproducts/eopi (newest version per AC) vs C04, finals2000A and the
+- [x] USNO finals2000A (IERS Rapid Service / Prediction Centre, rapid values) as a further EOP reference (R1/R4)
+- [x] Intensives page: AC UT1 from ivsproducts/eopi (newest version per AC) vs C04, USNO finals2000A and the
       median of the other ACs
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
