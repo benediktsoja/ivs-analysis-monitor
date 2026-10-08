@@ -98,6 +98,20 @@
           variance factor 1.5×/2× off the earlier median.</p>
       </section>
       <section class="card">
+        <h2>Sessions</h2>
+        <div class="tiles" id="dash-ses-tiles"></div>
+        <div class="table-wrap">
+          <table id="dash-ses" class="dash"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="note">One row per session in the recent window, newest first. Each value is compared with the
+          sessions of the same type (R1, R4, VO) in the two years before: <span class="st-icon">!</span> worse than
+          97.5 % of them, <span class="st-icon">✕</span> worse than all of them; a station outlier is always at least
+          <span class="st-icon">!</span>, two or more <span class="st-icon">✕</span>. ACs: number of AC solutions combined
+          ("pending" before the combination). EOP vs C04, formal errors (not available for VO) and AC agreement use the IVS combined EOP;
+          AC agreement is the spread of the AC solutions about the combination. Baselines and station outliers use
+          the IVS combined SINEX. Hover a cell for the values.</p>
+      </section>
+      <section class="card">
         <h2>Stations (IVS combined solution)</h2>
         <div class="tiles" id="dash-sta-tiles"></div>
         <div class="table-wrap">
@@ -148,14 +162,14 @@
     <div data-view="ops" hidden>
       <section class="card">
         <div class="card-head">
-          <h2>Contribution, weighting and timeliness by AC</h2>
+          <h2 id="ops-title">Contribution, weighting and timeliness by AC</h2>
           <a href="https://ccivs.bkg.bund.de/index.php?uri=more/archive" target="_blank" rel="noopener">Combination protocols on ccivs ↗</a>
         </div>
         <div class="table-wrap">
           <table id="ops-stats">
             <thead><tr>
-              <th data-k="name">AC</th><th data-k="sessions">Sessions</th><th data-k="combined">Combined</th>
-              <th data-k="share">Share</th><th data-k="late">Arrived late</th><th data-k="notcomb">In time, not combined</th><th data-k="noproto">Submitted, not combined (no protocol)</th>
+              <th data-k="name">AC</th><th data-k="sessions" title="Sessions for which the AC submitted a solution">Delivered</th><th data-k="combined">Combined</th>
+              <th data-k="share" title="Delivered sessions as a share of all sessions in the selection">Participation</th><th data-k="late">Arrived late</th><th data-k="notcomb">In time, not combined</th><th data-k="noproto">Submitted, not combined (no protocol)</th>
               <th data-k="lat50">Latency median [d]</th><th data-k="lat90">Latency 90 % [d]</th>
               <th data-k="w">Weight median</th><th data-k="vf">Variance factor median</th>
               <th data-k="sc">Scale mean [ppb]</th><th data-k="scs">Scale std [ppb]</th>
@@ -165,7 +179,8 @@
         </div>
         <p class="note">From the ccivs combination protocols (2023 onwards; earlier R1/R4 sessions from the
           individual series), the ccivs timeliness table (arrival of the SINEX at the data centre, R1/R4 only)
-          and the per-AC scale w.r.t. the a priori TRF. Weight: final weighting factor in the combination.
+          and the per-AC scale w.r.t. the a priori TRF. Delivered: sessions with a solution from the AC (combined, late, not combined or without protocol);
+          participation: delivered as a share of all sessions in the selection. Weight: final weighting factor in the combination.
           Arrived late: the SINEX reached the data centre after the combination was run (protocol creation date).</p>
       </section>
       <section class="card">

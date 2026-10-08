@@ -39,12 +39,12 @@
 
   function num(x) { return x === null || x === undefined ? NaN : x; }
 
-  function renderTable(rows, h) {
+  function renderTable(rows, h, nSessions) {
     const items = rows.map((r) => {
-      const c = r.cells, combined = c.filter((x) => x.st === 1);
+      const c = r.cells, combined = c.filter((x) => x.st === 1), delivered = c.filter((x) => x.st > 0);
       return {
-        name: r.ac.name, sessions: c.length, combined: combined.length,
-        share: c.length ? (100 * combined.length) / c.length : NaN,
+        name: r.ac.name, sessions: delivered.length, combined: combined.length,
+        share: c.length ? (100 * delivered.length) / c.length : NaN,
         late: c.filter((x) => x.st === 2).length,
         notcomb: c.filter((x) => x.st === 3).length,
         noproto: c.filter((x) => x.st === 4).length,
@@ -187,7 +187,8 @@
   function render(ops, f, h) {
     last = [ops, f, h];
     const sel = select(ops, f);
-    renderTable(sel.rows, h);
+    renderTable(sel.rows, h, sel.sessions.length);
+    $("ops-title").textContent = `Contribution, weighting and timeliness by AC · ${sel.sessions.length} sessions`;
     renderMatrix(ops, sel, h);
     renderBox("c-lat", sel.rows, "lat", "days", h, false, 120);  // later arrivals are reprocessing
     renderBox("c-scale", sel.rows, "sc", "ppb", h, true);

@@ -418,6 +418,231 @@
       : "";
   }
 
+
+  // ---- sessions ---------------------------------------------------------------------------------
+  // One row per recent session. Each metric is graded against the sessions of the same type (R1,
+  // R4, VO, ...) in the two years before the window: check beyond their 97.5th percentile, problem
+  // when worse than all of them. "Higher is worse" for every metric (counts are negated).
+  function quant(a, q) {
+    const x = a.filter(Number.isFinite).sort((p, r) => p - r);
+    if (!x.length) return NaN;
+    const pos = (x.length - 1) * q, lo = Math.floor(pos);
+    return x[lo] + (x[Math.min(lo + 1, x.length - 1)] - x[lo]) * (pos - lo);
+  }
+  const MIN_TYPE = 10;
+
+  function sessionMetrics(data, ops, trf, f, from, priorFrom, h) {
+    const vgos = h.systems().find((x) => x.key === "vgos");
+    const ivs = data.combined_ac;
+    const types = new Set(f.types);
+    const rows = new Map();  // code -> {code, type, mjd, m: {...}}
+    const row = (code, type, mjd) => {
+      if (!rows.has(code)) rows.set(code, { code, type, mjd, m: {}, x: {} });
+      return rows.get(code);
+    };
+    const inRange = (m, t) => m >= priorFrom && types.has(t);
+    // Operations: ACs combined, days until the combination.
+    if (ops) {
+      const S = ops.sessions, C = ops.cells, comb = new Map(), deliv = new Map();
+      for (let k = 0; k < C.i.length; k++) {
+        if (C.st[k] > 0) deliv.set(C.i[k], (deliv.get(C.i[k]) || 0) + 1);
+        if (C.st[k] === 1) comb.set(C.i[k], (comb.get(C.i[k]) || 0) + 1);
+      }
+      for (let i = 0; i < S.code.length; i++) {
+        if (!inRange(S.mjd[i], S.type[i])) continue;
+        const r = row(S.code[i], S.type[i], S.mjd[i]);
+        if (S.protocol[i]) {
+          r.m.acs = -(comb.get(i) || 0); r.x.acs = `${comb.get(i) || 0} of ${deliv.get(i) || 0} delivered ACs combined`;
+          if (S.combined_after[i] !== null) { r.m.lat = S.combined_after[i]; r.x.lat = `combined ${S.combined_after[i]} days after the session`; }
+        } else if (deliv.get(i)) r.x.acs = `${deliv.get(i)} ACs delivered, no combination protocol yet`;
+      }
+    }
+    // EOP: IVS combined vs C04 (normalized per type), its formal errors, AC agreement.
+    const S = data.sessions, params = EOP_COLS.filter((p) => data.params[p]);
+    const byType = (vals) => {  // code -> value, normalized per type with prior median / robust scale
+      const out = new Map(), groups = new Map();
+      for (const [i, v] of vals) {
+        const t = S.type[i];
+        if (!groups.has(t)) groups.set(t, []);
+        if (S.mjd[i] < from) groups.get(t).push(v);
+      }
+      const scale = new Map([...groups].map(([t, a]) => {
+        const med = median(a);
+        return [t, { med, rsd: 1.4826 * median(a.map((x) => Math.abs(x - med))) }];
+      }));
+      for (const [i, v] of vals) { const sc = scale.get(S.type[i]); if (sc && sc.rsd > 0) out.set(i, (v - sc.med) / sc.rsd); }
+      return out;
+    };
+    const perParam = { c04: [], sig: [], agree: [] };
+    for (const p of params) {
+      const unit = data.params[p].unit, label = data.params[p].label;
+      const c = data.series.find((x) => x.ac === ivs && x.ref === "C04" && x.param === p);
+      if (c) {
+        const vals = [], sig = new Map(), sigVals = [];
+        for (let k = 0; k < c.i.length; k++) {
+          const i = c.i[k];
+          if (!inRange(S.mjd[i], S.type[i]) || c.v[k] === null) continue;
+          vals.push([i, c.v[k]]);
+          // The IVS formal error alone: C04's own errors jump to mas on some days.
+          // VGOS formal errors are only recovered from the residual sigma (vgos.py): unreliable.
+          if (c.f[k] > 0 && !vgos.has(S.type[i])) sigVals.push([i, c.f[k]]);
+        }
+        perParam.c04.push({ p, label, unit, z: byType(vals), raw: new Map(vals) });
+        // Formal error relative to the type's median (a ratio, not a robust z: always > 0).
+        const med = new Map();
+        for (const t of types) med.set(t, median(sigVals.filter(([i]) => S.type[i] === t && S.mjd[i] < from).map(([, v]) => v)));
+        for (const [i, v] of sigVals) sig.set(i, v / med.get(S.type[i]));
+        perParam.sig.push({ p, label, unit, r: sig, raw: new Map(sigVals) });
+      }
+      // Spread of the AC solutions about the combination (1.4826 MAD across ACs).
+      const acv = new Map();
+      for (const s of data.series) {
+        if (s.ref !== "IVS" || s.param !== p || s.ac === ivs || !f.acs.includes(s.ac)) continue;
+        for (let k = 0; k < s.i.length; k++) {
+          const i = s.i[k];
+          if (!inRange(S.mjd[i], S.type[i]) || s.v[k] === null) continue;
+          if (!acv.has(i)) acv.set(i, []);
+          acv.get(i).push(s.v[k]);
+        }
+      }
+      const spread = [];
+      for (const [i, v] of acv) if (v.length >= 3) { const m = median(v); spread.push([i, 1.4826 * median(v.map((x) => Math.abs(x - m)))]); }
+      const med = new Map();
+      for (const t of types) med.set(t, median(spread.filter(([i]) => S.type[i] === t && S.mjd[i] < from).map(([, v]) => v)));
+      perParam.agree.push({ p, label, unit, r: new Map(spread.map(([i, v]) => [i, v / med.get(S.type[i])])), raw: new Map(spread), n: new Map([...acv].map(([i, v]) => [i, v.length])) });
+    }
+    for (let i = 0; i < S.code.length; i++) {
+      if (!inRange(S.mjd[i], S.type[i])) continue;
+      const r = row(S.code[i], S.type[i], S.mjd[i]);
+      const zs = perParam.c04.filter((q) => q.z.has(i)).map((q) => ({ q, z: q.z.get(i) }));
+      if (zs.length) {
+        const top = zs.reduce((a, b) => (Math.abs(b.z) > Math.abs(a.z) ? b : a));
+        r.m.c04 = Math.abs(top.z);
+        r.t = r.t || {};
+        r.t.c04 = `${top.q.label} ${top.z >= 0 ? "+" : "−"}${Math.abs(top.z).toFixed(1)}`;
+        r.x.c04 = zs.map(({ q, z }) => `${q.label}: ${fmt(q.raw.get(i), 0)} ${q.unit} (${z >= 0 ? "+" : "−"}${Math.abs(z).toFixed(1)} robust σ of the type)`).join("\n");
+      }
+      const sg = perParam.sig.filter((q) => Number.isFinite(q.r.get(i)));
+      if (sg.length) { r.m.sig = median(sg.map((q) => q.r.get(i))); r.x.sig = sg.map((q) => `${q.label}: ${fmt(q.raw.get(i), 1)} ${q.unit} (×${q.r.get(i).toFixed(2)} the type median)`).join("\n"); }
+      const ag = perParam.agree.filter((q) => Number.isFinite(q.r.get(i)));
+      if (ag.length) { r.m.agree = median(ag.map((q) => q.r.get(i))); r.x.agree = ag.map((q) => `${q.label}: AC spread ${fmt(q.raw.get(i), 1)} ${q.unit}, ${q.n.get(i)} ACs (×${q.r.get(i).toFixed(2)} the type median)`).join("\n"); }
+    }
+    // Stations and baselines of the IVS combined solution.
+    if (trf) {
+      const T = trf.sessions, nSta = new Map(), outl = new Map(), blz = new Map();
+      const scaleOf = (s, vKey) => {  // robust scale of the series before the window
+        const v = [];
+        for (let k = 0; k < s.i.length; k++) if (T.mjd[s.i[k]] < from && T.mjd[s.i[k]] >= priorFrom) v.push(s[vKey][k]);
+        if (v.length < MIN_PRIOR) return NaN;
+        const m = median(v);
+        return 1.4826 * median(v.map((x) => Math.abs(x - m)));
+      };
+      for (const s of trf.pos) {
+        if (s.ac !== ivs) continue;
+        const sc = scaleOf(s, "u");
+        for (let k = 0; k < s.i.length; k++) {
+          const i = s.i[k];
+          if (!inRange(T.mjd[i], T.type[i])) continue;
+          nSta.set(i, (nSta.get(i) || 0) + 1);
+          if (sc > 0 && Math.abs(s.u[k]) > 8 * sc) {
+            if (!outl.has(i)) outl.set(i, []);
+            outl.get(i).push(`${trf.stations[s.st] || s.st} Up ${s.u[k] >= 0 ? "+" : ""}${s.u[k].toFixed(0)} mm`);
+          }
+        }
+      }
+      for (const s of trf.bl) {
+        if (s.ac !== ivs) continue;
+        const sc = scaleOf(s, "v");
+        if (!(sc > 0)) continue;
+        for (let k = 0; k < s.i.length; k++) {
+          const i = s.i[k];
+          if (!inRange(T.mjd[i], T.type[i])) continue;
+          if (!blz.has(i)) blz.set(i, []);
+          blz.get(i).push(Math.abs(s.v[k]) / sc);
+        }
+      }
+      for (const [i, n] of nSta) {
+        const r = row(T.code[i], T.type[i], T.mjd[i]);
+        r.m.sta = -n; r.x.sta = `${n} stations in the IVS combined solution`;
+        const o = outl.get(i) || [];
+        r.m.out = o.length; r.x.out = o.length ? "beyond 8 robust σ of the station's series:\n" + o.join("\n") : "no station beyond 8 robust σ in Up";
+        r.t = r.t || {}; r.t.out = o.length ? o.map((x) => x.split(" Up")[0]).join(", ") : "0";
+        const b = blz.get(i);
+        if (b && b.length >= 3) { r.m.bl = median(b); r.x.bl = `median |residual| of ${b.length} baselines: ${median(b).toFixed(2)} robust σ of each baseline`; }
+      }
+    }
+    return [...rows.values()];
+  }
+
+  const SES_COLS = [
+    ["acs", "ACs", "ACs combined", (v) => String(-v)],
+    ["lat", "Combined after", "Days from the session to the combination", (v) => `${v} d`],
+    ["sta", "Stations", "Stations in the IVS combined solution", (v) => String(-v)],
+    ["c04", "EOP vs C04", "IVS combined minus C04, largest parameter in robust σ of the session type", null],
+    ["sig", "Formal errors", "IVS combined EOP formal errors, median over parameters relative to the type median", (v) => `×${v.toFixed(2)}`],
+    ["agree", "AC agreement", "Spread of the AC EOP solutions about the combination, relative to the type median", (v) => `×${v.toFixed(2)}`],
+    ["bl", "Baselines", "Median |residual| of the session's baseline lengths in robust σ of each baseline", (v) => v.toFixed(2)],
+    ["out", "Station outliers", "Stations with an Up residual beyond 8 robust σ of their own series", null],
+  ];
+
+  function renderSessions(data, ops, trf, f, h, end, days) {
+    const from = Math.floor(end) + 1 - days, priorFrom = from - PRIOR_DAYS;
+    const all = sessionMetrics(data, ops, trf, f, from, priorFrom, h);
+    let c04End = -Infinity;
+    for (const x of data.series) if (x.ac === data.combined_ac && x.ref === "C04") for (const i of x.i) c04End = Math.max(c04End, data.sessions.mjd[i]);
+    const prior = all.filter((r) => r.mjd < from), recent = all.filter((r) => r.mjd >= from).sort((p, q) => q.mjd - p.mjd);
+    const ref = new Map();  // type|metric -> {q, max, med, n}
+    for (const t of new Set(all.map((r) => r.type))) {
+      for (const [k] of SES_COLS) {
+        const v = prior.filter((r) => r.type === t).map((r) => r.m[k]).filter(Number.isFinite);
+        ref.set(t + "|" + k, { q: quant(v, 0.975), max: Math.max(...v), med: median(v), n: v.length });
+      }
+    }
+    const counts = new Map();
+    const trs = recent.map((r) => {
+      const cells = SES_COLS.map(([k, , , show]) => {
+        const v = r.m[k], g = ref.get(r.type + "|" + k);
+        const text = r.t && r.t[k] !== undefined ? r.t[k] : Number.isFinite(v) && show ? show(v) : "–";
+        if (!Number.isFinite(v)) {
+          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > c04End ? "no C04 yet" : k === "sig" && r.type === "VO" ? "n/a" : "–";
+          return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : "no data")] };
+        }
+        if (!g || g.n < MIN_TYPE) return { status: "none", text, why: [r.x[k], `only ${g ? g.n : 0} earlier ${r.type} sessions to compare with`] };
+        // Ties at the extremes (e.g. zero outliers) never count as unusual.
+        let status = v > g.max && v > g.med ? "bad" : v > g.q && v > g.med ? "warn" : "good";
+        // A named outlier station is always worth a look.
+        if (k === "out" && v > 0) status = worst([status, v >= 2 ? "bad" : "warn"]);
+        const sh = (x) => (show ? show(x) : x.toFixed(1));
+        return { status, text, why: [r.x[k], `${r.type} sessions before: median ${sh(g.med)}, 97.5 % ${sh(g.q)}, worst ${sh(g.max)} (N ${g.n})`] };
+      });
+      const overall = worst(cells.map((c) => c.status));
+      if (!counts.has(r.type)) counts.set(r.type, {});
+      const ct = counts.get(r.type); ct[overall] = (ct[overall] || 0) + 1;
+      const tr = document.createElement("tr");
+      const td0 = document.createElement("td"); td0.textContent = r.code.toUpperCase();
+      const td1 = document.createElement("td"); td1.textContent = r.type;
+      const td2 = document.createElement("td"); td2.textContent = h.mjdToDate(r.mjd).toISOString().slice(0, 10);
+      const ov = document.createElement("td");
+      cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
+      tr.append(td0, td1, td2, ov);
+      for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      return tr;
+    });
+    table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...SES_COLS.map(([, a, b]) => [a, b])], trs);
+    // Tiles: one per session type.
+    const el = $("dash-ses-tiles");
+    el.replaceChildren();
+    for (const [t, ct] of [...counts].sort()) {
+      const st = worst(Object.keys(ct));
+      const d = document.createElement("div");
+      d.className = "tile st-" + st;
+      const n = Object.values(ct).reduce((p, q) => p + q, 0);
+      d.innerHTML = `<span class="tile-n">${t}</span><span class="tile-l"><span class="st-icon">${ICON[st]}</span> ${n} sessions · ` +
+        `${ct.bad || 0} problem · ${ct.warn || 0} check</span>`;
+      el.append(d);
+    }
+  }
+
   function render(data, ops, trf, f, h) {
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     const eEnd = latest(data.sessions, f);
@@ -435,6 +660,7 @@
       (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
     $("dash-window").classList.toggle("flag", stale);
     renderAcs(data, ops, trf, w, wO, wT, f, h);
+    renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days);
     if (trf) renderStations(trf, wT, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }

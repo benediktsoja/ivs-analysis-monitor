@@ -38,7 +38,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] Stations and Baselines pages from the AC session SINEX files (OPAR), NNT/NNR datum
       w.r.t. ITRF2020-u2024
 - [x] Dashboard: traffic-light status per AC (delivery, combination, latency, variance factor,
-      EOP, station and baseline repeatability) and per station, recent window vs the two years before
+      EOP, station and baseline repeatability), per session (R1/R4/VO vs earlier sessions of the
+      same type) and per station, recent window vs the two years before
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.
