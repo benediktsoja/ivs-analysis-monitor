@@ -352,13 +352,67 @@
       pickBl = { ac: cd[2], key: cd[3], user: true };
       renderBlDetail(trf, f, h, byKey);
     });
-    if (!pickBl || !byKey.has(pickBl.ac + "|" + pickBl.key) || !f.acs.includes(pickBl.ac)) {
+    renderIvsBaselines(trf, f, h, byKey, systems, xmax);
+    if (!pickBl || !byKey.has(pickBl.ac + "|" + pickBl.key) || (!f.acs.includes(pickBl.ac) && pickBl.ac !== trf.combined_ac)) {
       // Default: the IVS combined solution's baseline with the most sessions (else the first AC).
       const a = panels.find((x) => x.key === trf.combined_ac) || panels[0];
       const best = systems.flatMap((sys) => per.get(a.key)[sys.key]).sort((p, q) => q.n - p.n)[0];
       pickBl = best ? { ac: a.key, key: best.bl, user: false } : null;
     }
     renderBlDetail(trf, f, h, byKey);
+  }
+
+  // IVS combined solution only, legacy vs VGOS, independent of the AC selection.
+  function renderIvsBaselines(trf, f, h, byKey, systems, xmax) {
+    const traces = [];
+    let ymax = 0;
+    for (const sys of systems) {
+      const fs = { ...f, types: f.types.filter(sys.has) };
+      const p = [];
+      for (const s of trf.bl) {
+        if (s.ac !== trf.combined_ac) continue;
+        const w = window_(trf, s, fs, "v", "s");
+        if (w.st && w.st.n >= MIN_N) p.push({ bl: s.bl, L: trf.baselines[s.bl], w: w.st.wrms, n: w.st.n });
+      }
+      if (!p.length) continue;
+      const ft = fitAB(p);
+      const fitTxt = ft ? ` · ${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb · ${p.length} baselines` : ` · ${p.length} baselines`;
+      traces.push({ type: "scatter", mode: "markers", name: sys.name + fitTxt, legendgroup: sys.key,
+        x: p.map((q) => q.L), y: p.map((q) => q.w), marker: { color: sys.color, size: 7 },
+        customdata: p.map((q) => [blName(trf, q.bl), q.n, trf.combined_ac, q.bl, q.w]),
+        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{y:.1f} mm</b> · N %{customdata[1]}<extra>IVS ${sys.name}</extra>` });
+      if (ft) {
+        const lmax = Math.max(...p.map((q) => q.L)) * 1.02;
+        const xs = Array.from({ length: 60 }, (_, i) => (lmax * i) / 59);
+        traces.push({ type: "scatter", mode: "lines", legendgroup: sys.key, showlegend: false, hoverinfo: "skip",
+          x: xs, y: xs.map((L) => Math.sqrt(ft.a ** 2 + (ft.b * L) ** 2)), line: { color: sys.color, width: 2.5 } });
+        ymax = Math.max(ymax, 2.5 * Math.sqrt(ft.a ** 2 + (ft.b * lmax) ** 2));
+      }
+    }
+    if (!traces.length) {
+      Plotly.purge("c-bl-ivs");
+      $("c-bl-ivs").textContent = "No IVS combined baselines with 5 or more sessions in this selection.";
+      return;
+    }
+    // points above the scale are shown on the top edge
+    for (const t of traces) {
+      if (t.mode !== "markers" || !ymax) continue;
+      t.marker.symbol = t.y.map((v) => (v > ymax ? "triangle-up" : "circle"));
+      t.y = t.y.map((v) => Math.min(v, ymax * 0.985));
+    }
+    Plotly.react("c-bl-ivs", traces, h.baseLayout({
+      showlegend: true, legend: { ...h.legendTop, x: 0, xanchor: "left" },
+      margin: { l: 56, r: 16, t: 44, b: 44 },
+      xaxis: { title: { text: "baseline length [km]" }, range: [0, xmax], gridcolor: h.css("--grid") },
+      yaxis: { title: { text: "WRMS [mm]" }, range: [0, ymax || undefined], rangemode: "tozero", gridcolor: h.css("--grid") },
+    }), h.config);
+    $("c-bl-ivs").removeAllListeners?.("plotly_click");
+    $("c-bl-ivs").on("plotly_click", (ev) => {
+      const cd = ev.points[0].customdata;
+      if (!cd) return;
+      pickBl = { ac: cd[2], key: cd[3], user: true };
+      renderBlDetail(trf, f, h, byKey);
+    });
   }
 
   function renderBlDetail(trf, f, h, byKey) {

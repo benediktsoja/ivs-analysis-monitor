@@ -66,6 +66,7 @@ select, input[type=date] { font: inherit; padding: 4px 6px; border: 1px solid va
 .card-head a { font-size: 13px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
 .chart { height: 380px; }
+.chart-tall { height: 460px; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
