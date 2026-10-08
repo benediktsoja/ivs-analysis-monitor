@@ -4,6 +4,7 @@ ACs of the same session (there is no IVS combination of Intensives)."""
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -27,13 +28,35 @@ def newest_files(folder: Path) -> list[Path]:
     return sorted(newest.values())
 
 
-def load_master(cfg: Config, folder: Path) -> None:
-    """Session code -> programme from the IVS master schedule pages (cfg.intensive_codes)."""
+def load_master(cfg: Config, folder: Path) -> list[dict]:
+    """Master schedule rows; also sets session code -> programme (cfg.intensive_codes)."""
     from .parsers import ivscc
+    rows = {}
     for f in sorted(folder.glob("*.html")):
-        for code, master in ivscc.session_types(f).items():
-            cfg.intensive_codes[code] = cfg.intensive_names.get(master, master)
-    log.info("intensives: %d sessions in the master schedule", len(cfg.intensive_codes))
+        for r in ivscc.sessions(f):
+            rows[r["code"]] = r
+            cfg.intensive_codes[r["code"]] = cfg.intensive_names.get(r["type"], r["type"])
+    log.info("intensives: %d sessions in the master schedule", len(rows))
+    return sorted(rows.values(), key=lambda r: (r["start"], r["code"]))
+
+
+def master_payload(cfg: Config, rows: list[dict], start_mjd: float) -> dict:
+    """Columnar master schedule for the site (sessions from start_mjd on)."""
+    out = {k: [] for k in ("code", "type", "mjd", "hours", "stations", "removed", "correlator", "analysis", "state", "status")}
+    epoch = datetime(1858, 11, 17)
+    for r in rows:
+        mjd = (r["start"] - epoch).total_seconds() / 86400
+        if mjd < start_mjd:
+            continue
+        st = r["state"]
+        # furthest processing step reached: 0 scheduled/upcoming, 1 observed, 2 correlated, 3 analyzed
+        step = 3 if "analyzed" in st else 2 if "correlated" in st else 1 if "observed" in st else 0
+        for k, v in (("code", r["code"]), ("type", cfg.intensive_names.get(r["type"], r["type"])),
+                     ("mjd", round(mjd, 4)), ("hours", r["hours"]), ("stations", " ".join(r["stations"])),
+                     ("removed", " ".join(r["removed"])), ("correlator", r["correlator"]),
+                     ("analysis", r["analysis"]), ("state", step), ("status", r["status"])):
+            out[k].append(v)
+    return out
 
 
 def load(cfg: Config, folder: Path, min_mjd: float) -> list[eop.EopRecord]:
@@ -67,10 +90,11 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
     return out
 
 
-def payload(rows: list[eop.Residual], cfg: Config) -> dict:
+def payload(rows: list[eop.Residual], cfg: Config, master: dict | None = None) -> dict:
     order = cfg.intensive_order()
     order += sorted({cfg.intensive_type(r.session) for r in rows} - set(order) - {None})
     data = eop.payload(rows, cfg, type_of=cfg.intensive_type, types=order)
     data["params"] = {"ut1": cfg.eop_params["ut1"]}
     data["combined_ac"] = None
+    data["master"] = master
     return data

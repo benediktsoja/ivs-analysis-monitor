@@ -14,7 +14,7 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|bl|int)\??(.*)$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|bl|int|idash|iops)\??(.*)$/);
     if (m) view = m[1];
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
@@ -77,13 +77,13 @@
     $("f-robust").checked = state.robust !== "0";
 
     // Session-type chips: 24h types on the 24h views and the dashboard, programmes on Intensives.
-    const V24 = "dash eop ops sta bl";
+    const V24 = "dash eop ops sta bl", VINT = "idash int iops";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
     const types = state.types ? state.types.split(",") : [...allTypes, ...intTypes];
     for (const t of allTypes) chip($("f-types"), t, t, types.includes(t), "small", V24);
     // Intensive programmes start with INT1 only when no state says otherwise: the others are many and small.
-    for (const t of intTypes) chip($("f-types"), t, t, state.types ? types.includes(t) : t === "INT1" || t === "INT2", "small", "int");
+    for (const t of intTypes) chip($("f-types"), t, t, state.types ? types.includes(t) : t === "INT1" || t === "INT2", "small", VINT);
 
     const allAcs = [...data.acs];
     for (const a of ops ? ops.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
@@ -92,7 +92,7 @@
     const inInt = new Set((eopi ? eopi.acs : []).map((a) => a.key));
     const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
     for (const a of allAcs) {
-      const views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? "int" : ""].join(" ").trim();
+      const views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? VINT : ""].join(" ").trim();
       chip($("f-acs"), a.key, a.name, acs.includes(a.key), "", views);
     }
     // "all / none" toggles the chips visible in the current view only.
@@ -268,6 +268,7 @@
   // Observing systems: legacy S/X (R1, R4, ...) and VGOS (VO). The dashboard judges them
   // separately (their noise levels differ).
   const VGOS_TYPES = new Set(["VO"]);
+  const INT_VIEWS = new Set(["idash", "int", "iops"]);
   function obsSystems() {
     return [
       { key: "legacy", name: "Legacy S/X", color: css("--legacy"), soft: css("--series-soft"), has: (t) => !VGOS_TYPES.has(t) },
@@ -285,7 +286,7 @@
   };
   function systems() {
     const group = (key, name, color, has) => ({ key, name, color, soft: soft(color, 0.3), has });
-    if (view === "int") {
+    if (INT_VIEWS.has(view)) {
       const types = eopi ? eopi.session_types : [];
       const own = types.slice(0, 8), rest = new Set(types.slice(8));
       const out = own.map((t, k) => group(t, t, css(`--c${k + 1}`), (x) => x === t));
@@ -391,12 +392,19 @@
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
     const intSet = new Set(eopi ? eopi.session_types : []);
-    f.types = f.types.filter((t) => (view === "int") === intSet.has(t));
+    f.types = f.types.filter((t) => INT_VIEWS.has(view) === intSet.has(t));
     showView();
-    $("custom-range").hidden = view === "dash" || f.range !== "custom";
+    $("custom-range").hidden = view === "dash" || view === "idash" || f.range !== "custom";
     const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, obsSystems };
     if (view === "ops") {
       if (ops) window.IvsOps.render(ops, f, helpers);
+      return;
+    }
+    if (view === "idash" || view === "iops") {
+      if (!eopi) { document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/eopi.json."; return; }
+      if (!$("f-recent").value) $("f-recent").value = "90";
+      if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers);
+      else window.IvsIops.render(eopi, f, helpers);
       return;
     }
     if (view === "dash") {

@@ -43,6 +43,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] USNO finals2000A (IERS Rapid Service / Prediction Centre, rapid values) as a further EOP reference (R1/R4)
 - [x] Intensives page: AC UT1 from ivsproducts/eopi (newest version per AC) vs C04, USNO finals2000A and the
       median of the other ACs
+- [x] Intensives dashboard and operations page (IVS master schedule: programme, processing state,
+      stations, removed stations; AC solutions per session)
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.

@@ -16,15 +16,20 @@
       <p class="sub">Quality of IVS analysis-centre products — R1, R4, VGOS, Intensives · <span id="generated"></span></p>
     </div>
     <nav class="tabs" aria-label="Pages">
-      <a class="tab active" href="#dash" aria-current="page">Dashboard</a>
       <span class="tab-group" role="group" aria-label="24h sessions">
         <span class="tab-group-label">24h</span>
+        <a class="tab active" href="#dash" aria-current="page">Dashboard</a>
         <a class="tab" href="#eop">EOP</a>
         <a class="tab" href="#bl">Baselines</a>
         <a class="tab" href="#sta">Stations</a>
         <a class="tab" href="#ops">Operations</a>
       </span>
-      <a class="tab" href="#int">Intensives</a>
+      <span class="tab-group" role="group" aria-label="Intensives">
+        <span class="tab-group-label">Intensives</span>
+        <a class="tab" href="#idash">Dashboard</a>
+        <a class="tab" href="#int">UT1</a>
+        <a class="tab" href="#iops">Operations</a>
+      </span>
     </nav>
   </header>
 
@@ -34,7 +39,7 @@
 
   <main>
     <section class="filters" aria-label="Filters">
-      <label data-view="dash">Recent window
+      <label data-view="dash idash">Recent window
         <select id="f-recent">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
@@ -42,7 +47,7 @@
           <option value="180">Last 180 days</option>
         </select>
       </label>
-      <label data-view="eop ops sta bl int">Period
+      <label data-view="eop ops sta bl int iops">Period
         <select id="f-range">
           <option value="90">Last 90 days</option>
           <option value="365">Last 12 months</option>
@@ -52,7 +57,7 @@
           <option value="custom">Custom…</option>
         </select>
       </label>
-      <span id="custom-range" data-view="eop ops sta bl int" hidden>
+      <span id="custom-range" data-view="eop ops sta bl int iops" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
       <label data-view="eop">Parameter <select id="f-param"></select></label>
@@ -97,6 +102,17 @@
           variance factor 1.5×/2× off the earlier median.</p>
       </section>
       <section class="card">
+        <h2>Stations (IVS combined solution)</h2>
+        <div class="tiles" id="dash-sta-tiles"></div>
+        <div class="table-wrap">
+          <table id="dash-sta" class="dash"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="note" id="dash-sta-idle"></p>
+        <p class="note">Position residuals (E/N/U about the linear trend w.r.t. ITRF2020-u2024) and baseline lengths of
+          the IVS combined solution, same rules as above. A jump or a changed antenna shows as an offset or WRMS
+          increase; when most AC solutions flag the station as well, the station changed, not an AC.</p>
+      </section>
+      <section class="card">
         <h2>Sessions</h2>
         <div class="tiles" id="dash-ses-tiles"></div>
         <div class="table-wrap">
@@ -109,17 +125,6 @@
           ("pending" before the combination). EOP vs C04, formal errors (not available for VO) and AC agreement use the IVS combined EOP;
           AC agreement is the spread of the AC solutions about the combination. Baselines and station outliers use
           the IVS combined SINEX. Hover a cell for the values.</p>
-      </section>
-      <section class="card">
-        <h2>Stations (IVS combined solution)</h2>
-        <div class="tiles" id="dash-sta-tiles"></div>
-        <div class="table-wrap">
-          <table id="dash-sta" class="dash"><thead></thead><tbody></tbody></table>
-        </div>
-        <p class="note" id="dash-sta-idle"></p>
-        <p class="note">Position residuals (E/N/U about the linear trend w.r.t. ITRF2020-u2024) and baseline lengths of
-          the IVS combined solution, same rules as above. A jump or a changed antenna shows as an offset or WRMS
-          increase; when most AC solutions flag the station as well, the station changed, not an AC.</p>
       </section>
     </div>
 
@@ -261,12 +266,69 @@
         <div id="c-bl-ivs" class="chart chart-tall"></div>
       </section>
     </div>
+    <div data-view="idash" hidden>
+      <section class="card">
+        <div class="card-head">
+          <h2>Analysis centres (Intensives)</h2>
+          <span class="note" id="idash-window"></span>
+        </div>
+        <div class="tiles" id="idash-ac-tiles"></div>
+        <div class="table-wrap"><table id="idash-acs" class="dash"><thead></thead><tbody></tbody></table></div>
+        <p class="note">Same rules as the 24h dashboard: each cell compares the recent window with the AC's own two years
+          before. Delivery: the latest sessions of the programmes the AC usually analyses that at least two ACs already
+          delivered. UT1 vs C04 / finals2000A / other ACs: robust spread, offset change and latest session of the
+          residuals in units of the earlier WRMS; legacy S/X and VGOS programmes are judged separately.</p>
+      </section>
+      <section class="card">
+        <h2>Programmes</h2>
+        <div class="tiles" id="idash-prog-tiles"></div>
+        <div class="table-wrap"><table id="idash-prog" class="dash"><thead></thead><tbody></tbody></table></div>
+        <p class="note">Per programme in the recent window, from the IVS master schedule and the AC series:
+          sessions held (not cancelled), share correlated and with at least one AC solution, median number of ACs per
+          session, and the spread of the AC UT1 values per session relative to the programme's earlier median.
+          Shares: <span class="st-icon">!</span> 10 points below the earlier share, <span class="st-icon">✕</span> 25.</p>
+      </section>
+      <section class="card">
+        <h2>Sessions</h2>
+        <div class="table-wrap"><table id="idash-ses" class="dash"><thead></thead><tbody></tbody></table></div>
+        <p class="note" id="idash-ses-note"></p>
+      </section>
+    </div>
+
+    <div data-view="iops" hidden>
+      <section class="card">
+        <h2 id="iops-title">Intensive solutions by AC</h2>
+        <div class="table-wrap"><table id="iops-acs"><thead></thead><tbody></tbody></table></div>
+        <p class="note">Delivered: correlated sessions of the selected programmes in the period (IVS master schedule)
+          with a UT1 solution in the AC's newest eopi series. The series files carry no submission
+          times, so there is no latency here. Click a column header to sort.</p>
+      </section>
+      <section class="card">
+        <h2>Programmes</h2>
+        <div class="table-wrap"><table id="iops-prog"><thead></thead><tbody></tbody></table></div>
+        <p class="note">From the IVS master schedule: scheduled sessions in the period, cancelled or failed, observed,
+          correlated and analysed (furthest step reached), with at least one AC solution, and the median number of AC
+          solutions and of stations per session.</p>
+      </section>
+      <section class="card">
+        <h2>Solutions per session</h2>
+        <p class="note">Hover a cell for the session, stations and correlator.</p>
+        <div id="c-iops-matrix"></div>
+      </section>
+      <section class="card">
+        <h2>Stations</h2>
+        <div class="table-wrap"><table id="iops-sta"><thead></thead><tbody></tbody></table></div>
+        <p class="note">Sessions per station in the selected programmes and period; removed: taken out of a scheduled
+          session (master schedule), e.g. for a station problem.</p>
+      </section>
+    </div>
   </main>
 
   <footer>Data: IVS Combination Centre (BKG/DGFI-TUM), IVS data centres (OPAR), IERS 20u24 C04, ITRF2020-u2024 (IGN).
     Source: <a href="https://github.com/benediktsoja/ivs-analysis-monitor">ivs-analysis-monitor</a></footer>
   <script src="ops.js"></script>
   <script src="dash.js"></script>
+  <script src="iops.js"></script>
   <script src="trf.js"></script>
   <script src="app.js"></script>
 </body>

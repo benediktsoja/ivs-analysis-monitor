@@ -669,5 +669,209 @@
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }
 
-  window.IvsDash = { render, _assess: assess };
+
+  // ---- Intensives dashboard ------------------------------------------------------------------
+  const intSystems = () => [
+    { key: "legacy", name: "Legacy S/X", has: (t) => !/^VGOS/.test(t) },
+    { key: "vgos", name: "VGOS", has: (t) => /^VGOS/.test(t) },
+  ];
+  const INT_REFS = [["C04", "UT1 vs C04", "IERS 20u24 C04"], ["FINALS", "UT1 vs finals2000A", "USNO finals2000A"], ["MED", "UT1 vs other ACs", "median of the other ACs"]];
+
+  // Robust spread of the AC values of one session (two ACs: |a − b| / √2).
+  const acSpread = (v) => {
+    if (v.length < 2) return NaN;
+    if (v.length === 2) return Math.abs(v[0] - v[1]) / Math.SQRT2;
+    const m = median(v);
+    return 1.4826 * median(v.map((x) => Math.abs(x - m)));
+  };
+
+  function renderInt(eopi, f, h0) {
+    const h = { ...h0, obsSystems: intSystems };
+    const S = eopi.sessions, M = eopi.master, types = new Set(f.types);
+    const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
+    const end = latest(S, f);
+    const w = windows(f, h, end, S);
+    const acs = eopi.acs.filter((a) => f.acs.includes(a.key));
+    $("idash-window").textContent = `Recent: the last ${w.days} days of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
+      `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
+
+    // Per session: which ACs delivered, AC values vs C04 (for spread and median).
+    const byAc = new Map(acs.map((a) => [a.key, new Set()]));
+    const vals = new Map(), valsF = new Map();  // session index -> [AC − C04], [AC − finals2000A]
+    for (const s of eopi.series) {
+      if (!byAc.has(s.ac)) continue;
+      for (let k = 0; k < s.i.length; k++) {
+        byAc.get(s.ac).add(s.i[k]);
+        const into = s.ref === "C04" ? vals : s.ref === "FINALS" ? valsF : null;
+        if (into && s.v[k] !== null) { if (!into.has(s.i[k])) into.set(s.i[k], []); into.get(s.i[k]).push(s.v[k]); }
+      }
+    }
+    const spreadOf = (si) => {
+      const c = vals.get(si) || [];
+      return c.length >= 2 ? acSpread(c) : acSpread(valsF.get(si) || []);
+    };
+    const nDel = new Map();
+    for (const set of byAc.values()) for (const i of set) nDel.set(i, (nDel.get(i) || 0) + 1);
+
+    // ---- ACs
+    const counts = {};
+    const rows = acs.map((ac) => {
+      const cells = [];
+      // Delivery: sessions of the AC's usual programmes that at least two ACs delivered.
+      const mine = byAc.get(ac.key);
+      const due = [];
+      for (let i = 0; i < S.code.length; i++) {
+        if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now || !types.has(S.type[i]) || (nDel.get(i) || 0) < 2) continue;
+        due.push(i);
+      }
+      const usual = new Set([...types].filter((t) => {
+        const p = due.filter((i) => S.type[i] === t && S.mjd[i] < w.from);
+        return p.length >= MIN_PRIOR && p.filter((i) => mine.has(i)).length / p.length >= 0.5;
+      }));
+      const rec = due.filter((i) => S.mjd[i] >= w.from && usual.has(S.type[i])).sort((p, q) => S.mjd[q] - S.mjd[p]);
+      const pri = due.filter((i) => S.mjd[i] < w.from && usual.has(S.type[i]));
+      if (!usual.size || !rec.length) cells.push({ status: "none", text: usual.size ? "–" : "n/a", why: [usual.size ? "no recent session of its programmes" : "delivers less than half of the sessions of the selected programmes"] });
+      else {
+        let behind = 0;
+        for (const i of rec) { if (mine.has(i)) break; behind++; }
+        const r1 = rec.filter((i) => mine.has(i)).length / rec.length, r0 = pri.length ? pri.filter((i) => mine.has(i)).length / pri.length : NaN;
+        const missed = rec.filter((i) => !mine.has(i));
+        const lastMine = Math.max(...[...mine].map((i) => S.mjd[i]));
+        cells.push({
+          status: behind >= 3 || r1 < r0 - 0.3 ? "bad" : behind >= 1 || r1 < r0 - 0.15 ? "warn" : "good",
+          text: behind === rec.length && Number.isFinite(lastMine) ? `none since ${d(lastMine).slice(0, 7)}` : behind ? `${behind} behind` : `${rec.length - missed.length}/${rec.length}`,
+          why: [`${rec.length - missed.length} of ${rec.length} recent sessions of ${[...usual].join(", ")} that at least two ACs delivered (${Math.round(100 * r0)} % before)`,
+            behind ? "latest not delivered: " + rec.slice(0, behind).map((i) => S.code[i].toUpperCase()).join(", ") : "latest delivered",
+            missed.length ? "missing: " + missed.slice(0, 8).map((i) => S.code[i].toUpperCase()).join(", ") : ""].filter(Boolean),
+          link: "#iops?range=365",
+        });
+      }
+      for (const [ref, , name] of INT_REFS) {
+        const s = eopi.series.find((x) => x.ac === ac.key && x.ref === ref && x.param === "ut1");
+        const pts = [];
+        if (s) for (let k = 0; k < s.i.length; k++) {
+          const i = s.i[k];
+          if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now || !types.has(S.type[i]) || s.v[k] === null) continue;
+          pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
+        }
+        const a = assessBySystem(pts, w, "µs", 1, h, w.active);
+        a.why.unshift(`UT1−UTC, ${ac.name} − ${name}`);
+        a.link = `#int?ref=${ref}&range=1095`;
+        cells.push(a);
+      }
+      const overall = worst(cells.map((c) => c.status));
+      if (overall === "none") return null;
+      counts[overall] = (counts[overall] || 0) + 1;
+      const tr = document.createElement("tr");
+      const name = document.createElement("td"); name.textContent = ac.name;
+      const ov = document.createElement("td");
+      cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
+      tr.append(name, ov);
+      for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      return { tr, rank: RANK[overall], name: ac.name };
+    }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || p.name.localeCompare(q.name));
+    table("idash-acs", [["AC"], ["Status"], ["Delivery", "Recent sessions of the AC's programmes that at least two ACs delivered"],
+      ...INT_REFS.map(([, label, name]) => [label, `AC − ${name}: recent vs earlier residuals`])], rows.map((r) => r.tr));
+    tiles("idash-ac-tiles", counts, "ACs");
+
+    // ---- Programmes (master schedule)
+    const live = (i) => M.status[i] !== "cancelled" && M.status[i] !== "failed";
+    const code2s = new Map(S.code.map((c, i) => [c, i]));
+    const pcounts = {};
+    const progRows = f.types.map((t) => {
+      const idx = [];
+      for (let i = 0; i < M.code.length; i++) if (M.type[i] === t && M.mjd[i] >= w.priorFrom && M.mjd[i] < w.now) idx.push(i);
+      const rec = idx.filter((i) => M.mjd[i] >= w.from), pri = idx.filter((i) => M.mjd[i] < w.from);
+      if (!rec.length) return null;
+      const share = (list, ok) => { const l = list.filter(live); return l.length ? l.filter(ok).length / l.length : NaN; };
+      const corr = (i) => M.state[i] >= 2;
+      const sol = (i) => (nDel.get(code2s.get(M.code[i])) || 0) > 0;
+      const nacs = (list) => median(list.filter(live).map((i) => nDel.get(code2s.get(M.code[i])) || 0).filter((n) => n > 0));
+      const spr = (list) => median(list.map((i) => spreadOf(code2s.get(M.code[i]))).filter(Number.isFinite));
+      const shareCell = (label, ok) => {
+        const s1 = share(rec, ok), s0 = share(pri, ok);
+        if (!Number.isFinite(s1)) return { status: "none", text: "–", why: ["no session held"] };
+        const st = !Number.isFinite(s0) || pri.length < MIN_PRIOR ? "none" : s1 < s0 - 0.25 ? "bad" : s1 < s0 - 0.1 ? "warn" : "good";
+        return { status: st, text: `${Math.round(100 * s1)} %`, why: [`${label}: ${Math.round(100 * s1)} % of the recent sessions held (${Number.isFinite(s0) ? Math.round(100 * s0) + " %" : "–"} before)`] };
+      };
+      const held = rec.filter(live).length, cancelled = rec.length - held;
+      const cells = [
+        { status: "none", text: `${held}` + (cancelled ? ` (+${cancelled} cancelled)` : ""), why: [`${rec.length} scheduled, ${cancelled} cancelled or failed`] },
+        shareCell("correlated", corr), shareCell("with an AC solution", sol),
+      ];
+      const n1 = nacs(rec), n0 = nacs(pri);
+      cells.push(Number.isFinite(n1) ? { status: Number.isFinite(n0) ? (n1 <= n0 - 2 ? "bad" : n1 <= n0 - 1 ? "warn" : "good") : "none", text: fmt(n1, 0),
+        why: [`median ${fmt(n1, 0)} AC solutions per session (${fmt(n0, 0)} before)`] } : { status: "none", text: "–", why: ["no AC solution yet"] });
+      const s1 = spr(rec), s0 = spr(pri), q = s1 / s0;
+      cells.push(Number.isFinite(q) ? { status: q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good", text: `×${q.toFixed(2)}`,
+        why: [`median AC spread per session ${fmt(s1, 1)} µs vs ${fmt(s0, 1)} µs before`] } : { status: "none", text: "–", why: ["fewer than two AC solutions per session"] });
+      const overall = worst(cells.map((c) => c.status));
+      pcounts[overall] = (pcounts[overall] || 0) + 1;
+      const tr = document.createElement("tr");
+      const td0 = document.createElement("td"); td0.textContent = t;
+      const ov = document.createElement("td");
+      cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
+      tr.append(td0, ov);
+      for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      return tr;
+    }).filter(Boolean);
+    table("idash-prog", [["Programme"], ["Status"], ["Sessions", "Held in the recent window (cancelled or failed in brackets)"],
+      ["Correlated"], ["With solution"], ["ACs per session"], ["AC spread", "Median robust spread of the AC UT1 values per session, relative to before"]], progRows);
+    tiles("idash-prog-tiles", pcounts, "programmes");
+
+    // ---- Sessions: flagged ones in the window, plus the latest few
+    const today = w.today;
+    const pri = new Map(), cand = [];
+    for (let i = 0; i < M.code.length; i++) {
+      if (!types.has(M.type[i]) || M.mjd[i] < w.priorFrom || M.mjd[i] > today) continue;
+      const si = code2s.get(M.code[i]);
+      const v = si !== undefined ? vals.get(si) || [] : [];
+      const m = { spread: si !== undefined ? spreadOf(si) : NaN, off: v.length >= 2 ? Math.abs(median(v)) : NaN };
+      if (M.mjd[i] < w.from) {
+        if (!pri.has(M.type[i])) pri.set(M.type[i], { spread: [], off: [] });
+        if (Number.isFinite(m.spread)) pri.get(M.type[i]).spread.push(m.spread);
+        if (Number.isFinite(m.off)) pri.get(M.type[i]).off.push(m.off);
+      } else cand.push({ i, si, v, m });
+    }
+    const pgrade = (x, ref) => (!ref || ref.length < MIN_TYPE || !Number.isFinite(x) ? "none" : x > Math.max(...ref) ? "bad" : x > quant(ref, 0.975) ? "warn" : "good");
+    const sessRows = cand.map(({ i, si, v, m }) => {
+      const p = pri.get(M.type[i]);
+      const age = today - M.mjd[i];
+      const step = ["scheduled", "observed", "correlated", "analysed"][M.state[i]];
+      const proc = M.status[i] === "failed" ? { status: "bad", text: "failed", why: ["failed (master schedule)"] }
+        : M.status[i] === "cancelled" ? { status: "none", text: "cancelled", why: ["cancelled (master schedule)"] }
+        : { status: M.state[i] < 2 && age > 21 ? "warn" : "good", text: step, why: [`${step}, ${Math.round(age)} days after the session` + (M.state[i] < 2 && age > 21 ? ": not correlated after three weeks" : "")] };
+      const n = si !== undefined ? nDel.get(si) || 0 : 0;
+      const nCell = M.status[i] ? { status: "none", text: "–", why: [""] }
+        : n ? { status: "good", text: String(n), why: [`${n} AC solutions`] }
+        : { status: age > 30 && M.state[i] >= 2 ? "warn" : "none", text: age > 30 && M.state[i] >= 2 ? "0" : "pending", why: ["no AC solution yet"] };
+      const sp = { status: pgrade(m.spread, p && p.spread), text: Number.isFinite(m.spread) ? `${m.spread.toFixed(1)} µs` : "–",
+        why: [Number.isFinite(m.spread) ? `robust spread of the AC values; ${M.type[i]} before: median ${fmt(median(p ? p.spread : []), 1)}, 97.5 % ${fmt(quant(p ? p.spread : [], 0.975), 1)} µs` : "fewer than two AC solutions"] };
+      const off = { status: pgrade(m.off, p && p.off), text: Number.isFinite(m.off) ? `${median(v) >= 0 ? "+" : "−"}${m.off.toFixed(1)} µs` : "–",
+        why: [Number.isFinite(m.off) ? `median of the ACs minus C04; ${M.type[i]} before: median |·| ${fmt(median(p ? p.off : []), 1)}, 97.5 % ${fmt(quant(p ? p.off : [], 0.975), 1)} µs` : "no C04 yet or fewer than two AC solutions"] };
+      if (!Number.isFinite(m.off) && n >= 2) off.text = "no C04 yet";
+      const cells = [proc, nCell, sp, off];
+      const overall = worst(cells.map((c) => c.status));
+      return { i, cells, overall };
+    }).sort((p, q) => M.mjd[q.i] - M.mjd[p.i]);
+    const flagged = sessRows.filter((r) => RANK[r.overall] >= RANK.warn);
+    const show = [...new Set([...sessRows.slice(0, 12), ...flagged])].sort((p, q) => M.mjd[q.i] - M.mjd[p.i]);
+    table("idash-ses", [["Session"], ["Programme"], ["Date"], ["Stations"], ["Status"], ["Processing", "Furthest step in the master schedule"],
+      ["ACs", "AC solutions"], ["AC spread", "Spread of the AC UT1 values"], ["Median vs C04", "Median of the AC values minus C04"]],
+    show.map((r) => {
+      const i = r.i, tr = document.createElement("tr");
+      const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
+      tr.append(t(M.code[i].toUpperCase()), t(M.type[i]), t(d(M.mjd[i])), t(M.stations[i] + (M.removed[i] ? ` (−${M.removed[i]})` : "")));
+      const ov = document.createElement("td");
+      cell(ov, { status: r.overall, text: LABEL[r.overall], why: r.cells.filter((c) => c.status === r.overall && r.overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
+      tr.append(ov);
+      for (const c of r.cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      return tr;
+    }));
+    $("idash-ses-note").textContent = `${sessRows.length} sessions in the window: ${flagged.length} flagged (all shown) and the latest 12. ` +
+      `AC spread and median vs C04 are compared with the same programme in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
+      `processing ! when not correlated three weeks after the session; stations in brackets were removed from the schedule.`;
+  }
+
+  window.IvsDash = { render, renderInt, _assess: assess };
 })();

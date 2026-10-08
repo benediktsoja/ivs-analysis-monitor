@@ -14,7 +14,7 @@ Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md
 
 - `pytest` (includes regression tests that reproduce published ccivs statistics).
 - For site changes: `python -m ivsmon build` (or `demo`), serve `site/` and look at the views
-  (`#dash`, `#eop`, `#bl`, `#sta`, `#ops`, `#int`) in light and dark mode.
+  (24h: `#dash`, `#eop`, `#bl`, `#sta`, `#ops`; Intensives: `#idash`, `#int`, `#iops`) in light and dark mode.
 
 ## Notes
 

@@ -113,10 +113,10 @@ def cmd_build(cfg, args) -> int:
     logging.info("wrote %s (%d records from %d files, %d residuals)", path, len(records), len(files), len(rows))
 
     from . import intensives
-    intensives.load_master(cfg, args.data / "ivscc_intensives")
+    master = intensives.load_master(cfg, args.data / "ivscc_intensives")
     irecs = intensives.load(cfg, args.data / "eopi", start)
     irows = intensives.residuals(irecs, cfg, c04, refs)
-    path = eop.write_json(intensives.payload(irows, cfg), args.out, "eopi.json")
+    path = eop.write_json(intensives.payload(irows, cfg, intensives.master_payload(cfg, master, start)), args.out, "eopi.json")
     logging.info("wrote %s (%d intensive solutions, %d residuals)", path, len(irecs), len(irows))
 
     ops_data = ops.build(cfg, args.data / "ccivs_protocols",
