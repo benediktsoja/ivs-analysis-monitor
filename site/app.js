@@ -109,6 +109,8 @@
 
   function currentFilters() {
     const checked = (id) => [...$(id).querySelectorAll("input:checked")].map((i) => i.value);
+    // Links with a period that no longer exists fall back to the default.
+    if (!$("f-range").value) $("f-range").value = "y2026";
     const range = $("f-range").value;
     $("custom-range").hidden = range !== "custom";
     // Relative periods count back from today, as on ccivs.bkg.bund.de.
@@ -117,6 +119,8 @@
     if (range === "custom") {
       if ($("f-from").value) from = dateToMjd(new Date($("f-from").value));
       if ($("f-to").value) to = dateToMjd(new Date($("f-to").value)) + 1;
+    } else if (range.startsWith("y")) {
+      from = dateToMjd(new Date(`${range.slice(1)}-01-01T00:00:00Z`));
     } else if (range !== "all") {
       from = lastMjd - Number(range);
     }
