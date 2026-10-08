@@ -65,7 +65,7 @@
       `latest ${last.code.toUpperCase()}: ${sgn(zl)}× the earlier WRMS`,
     ];
     if (few) why[1] = `recent: only ${recent.length} session(s), judged on the latest`;
-    return { status, ratio: few ? NaN : spread, text, why };
+    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), text, why };
   }
 
   // Assess legacy S/X and VGOS separately (their noise levels differ a lot); the worse one counts.
@@ -94,7 +94,7 @@
     if (!judged.length) return { status: "none", text: parts.map((x) => x.a.text).find((t) => t !== "–") || "–", why: parts.flatMap((x) => [x.sys.name + ": " + x.a.why[0]]) };
     const top = judged.reduce((p, q) => (RANK[q.a.status] > RANK[p.a.status] || (q.a.status === p.a.status && (q.a.ratio || 0) > (p.a.ratio || 0)) ? q : p));
     return {
-      status: top.a.status, ratio: top.a.ratio,
+      status: top.a.status, ratio: top.a.ratio, lastZ: top.a.lastZ,
       text: top.a.text,
       why: parts.flatMap((x) => [`${x.sys.name}:`, ...x.a.why.map((l) => "  " + l)]),
     };
@@ -251,12 +251,16 @@
     const judged = list.filter((x) => x.a.status !== "none");
     if (!judged.length) return { status: "none", text: list.length ? "no recent" : "no SINEX", why: [list.length ? `no ${label} with enough sessions` : "no session SINEX files of this AC"] };
     const ratio = median(judged.map((x) => x.a.ratio).filter(Number.isFinite));
+    // With only one or two recent sessions per series there is no spread: use the latest sessions.
+    const lastZ = median(judged.map((x) => x.a.lastZ).filter(Number.isFinite));
+    const useSpread = Number.isFinite(ratio);
     const bad = judged.filter((x) => x.a.status === "bad"), warn = judged.filter((x) => x.a.status === "warn");
     const share = bad.length / judged.length;
-    const status = worst([grade(ratio, SPREAD), share > 0.3 ? "bad" : share > 0.15 ? "warn" : "good"]);
+    const status = worst([useSpread ? grade(ratio, SPREAD) : grade(lastZ, LAST), share > 0.3 ? "bad" : share > 0.15 ? "warn" : "good"]);
     return {
-      status, ratio, text: Number.isFinite(ratio) ? `×${ratio.toFixed(2)}` : `${bad.length + warn.length}/${judged.length}`,
-      why: [`median recent spread over ${judged.length} ${label}: ${ratio.toFixed(2)}× the earlier WRMS`,
+      status, ratio, text: useSpread ? `×${ratio.toFixed(2)}` : `latest ${fmt(lastZ, 1)}×`,
+      why: [useSpread ? `median recent spread over ${judged.length} ${label}: ${ratio.toFixed(2)}× the earlier WRMS`
+        : `only one or two recent sessions per series: median |latest residual| over ${judged.length} ${label}: ${fmt(lastZ, 1)}× the earlier WRMS`,
         `${bad.length} problem, ${warn.length} check`,
         ...bad.slice(0, 8).map((x) => "✕ " + x.name)],
       link,
