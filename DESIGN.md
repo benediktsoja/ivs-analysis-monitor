@@ -1,4 +1,4 @@
-# IVSAcoMonitor — Design
+# IVS Analysis Monitor — Design
 
 Monitoring of IVS analysis-centre (AC) product quality, for the IVS Analysis Coordinator.
 

@@ -1,4 +1,4 @@
-// IVS AC Monitor: Operations view (contribution, weighting, timeliness, scale) from data/ops.json.
+// IVS Analysis Monitor: Operations view (contribution, weighting, timeliness, scale) from data/ops.json.
 (function () {
   "use strict";
   const { median } = window.IvsStats;

@@ -1,4 +1,4 @@
-# IVSAcoMonitor configuration.
+# IVS Analysis Monitor configuration.
 # Session types, ACs and sources are data: add Intensives or new ACs here, not in code.
 
 start_date: 2020-01-01

@@ -1,4 +1,4 @@
-// IVS AC Monitor. Loads data/eop.json and data/ops.json; shared filters drive the EOP and
+// IVS Analysis Monitor. Loads data/eop.json and data/ops.json; shared filters drive the EOP and
 // Operations views (ops.js). The view and all filters are kept in the URL hash.
 (function () {
   "use strict";
