@@ -1,0 +1,285 @@
+"""Station position and baseline length repeatability from AC session SINEX files.
+
+Pipeline
+1. discover: list the per-AC solution directories on the OPAR data centre and pick, for each
+   (AC, session), one file: the solution version the Combination Centre used (from its
+   protocol) or else the most recently updated version directory.
+2. extract: download each file once, solve it (parsers.sinex) and keep only a small JSON
+   extract (station positions + covariance). Raw SINEX files are deleted again. Each run works
+   within a time budget and continues where the previous run stopped.
+3. analyse: align every solution to ITRF2020-u2024 (SSC positions/velocities + PSD, see
+   parsers.itrf) by a 6-parameter transformation (translation + rotation) over the stations
+   with a valid ITRF2020-u2024 solution - equivalent to a NNT/NNR minimum datum w.r.t.
+   ITRF2020-u2024 - then
+   - station residuals: E/N/U of (position - reference) about a linear trend per station and AC
+   - baseline residuals: length about a linear trend per baseline and AC (datum-free).
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import re
+import time
+from collections import defaultdict
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import requests
+
+from .config import Config
+from .parsers import sinex
+from .parsers.itrf import ITRF, _enu_matrix
+
+log = logging.getLogger(__name__)
+
+OPAR = "https://ivsopar.obspm.fr/vlbi/ivsproducts/daily_sinex/"
+_FILE = re.compile(r"^(\d{8})-([a-z0-9]+)_([a-z]+)(\d{4}[a-z0-9])\.snx(\.gz)?$", re.I)
+_DIR = re.compile(r'href="([a-z]+)(\d{4})([a-z])/".*?(\d{4}-\d\d-\d\d \d\d:\d\d)', re.S)
+MJD0 = date(1858, 11, 17)
+SINGULAR = 100.0      # stations with formal errors > SINGULAR x the solution median are dropped
+MAX_DATUM_DEV = 0.20  # m: datum stations further than this from ITRF2020-u2024 after alignment
+                      #    (or 5x the robust scatter of the others) are removed from the datum
+MAX_DEV = 0.50        # m: positions further off than this are not used at all
+
+
+# ---- 1. discovery ------------------------------------------------------------------------------
+
+def discover(cfg: Config, protocols: dict[str, dict[str, str]], session_ok, start: date,
+             delay: float = 0.3) -> list[dict]:
+    """Candidate files, one per (AC, session).
+
+    `protocols`: session -> {ac key: SINEX file name used in the combination}.
+    `session_ok(code)`: whether the session type is monitored.
+    """
+    s = requests.Session()
+    page = s.get(OPAR, timeout=120).text
+    dirs = []
+    for prefix, year, letter, mtime in _DIR.findall(page):
+        ac = cfg.ac_key(prefix)
+        # skip test/special series (suffix t or s) and versions older than the monitoring period
+        if ac is None or letter in "ts" or int(year) < start.year - 6 or mtime[:4] < str(start.year):
+            continue
+        dirs.append((ac, f"{prefix}{year}{letter}", mtime))
+    best: dict[tuple[str, str], tuple] = {}
+    for ac, d, mtime in dirs:
+        time.sleep(delay)
+        try:
+            listing = s.get(OPAR + d + "/", timeout=120).text
+        except requests.RequestException as exc:
+            log.warning("trf: cannot list %s: %s", d, exc)
+            continue
+        for fname in set(re.findall(r'href="([^"/]+\.snx(?:\.gz)?)"', listing)):
+            m = _FILE.match(fname)
+            if not m or m.group(1) < start.strftime("%Y%m%d") or not session_ok(m.group(2)):
+                continue
+            session = m.group(2).lower()
+            used = protocols.get(session, {}).get(ac, "")
+            rank = (used.startswith(fname.split(".snx")[0]), mtime)
+            key = (ac, session)
+            if key not in best or rank > best[key][0]:
+                best[key] = (rank, {"ac": ac, "session": session, "date": m.group(1),
+                                    "version": d, "file": fname, "url": OPAR + d + "/" + fname})
+    out = [v for _, v in best.values()]
+    log.info("trf: %d candidate files in %d solution directories", len(out), len(dirs))
+    return out
+
+
+# ---- 2. extraction -------------------------------------------------------------------------------
+
+def _extract_name(c: dict) -> str:
+    return f"{c['date']}-{c['session']}_{c['ac']}.json.gz"
+
+
+def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float = 0.2) -> int:
+    """Download and reduce new candidates until the time budget is used. Returns count done."""
+    folder.mkdir(parents=True, exist_ok=True)
+    done_path = folder / ".done.json"
+    done = json.loads(done_path.read_text()) if done_path.exists() else {}
+    todo = [c for c in candidates if done.get(_extract_name(c)) != c["version"]]
+    todo.sort(key=lambda c: c["date"], reverse=True)  # newest first: most useful when budget-limited
+    t0, n = time.monotonic(), 0
+    s = requests.Session()
+    tmp = folder / ".tmp.snx"
+    try:
+        for c in todo:
+            if time.monotonic() - t0 > budget_s:
+                log.info("trf: time budget used, %d files left for the next run", len(todo) - n)
+                break
+            time.sleep(delay)
+            try:
+                r = s.get(c["url"], timeout=180)
+                r.raise_for_status()
+                tmp.write_bytes(r.content)
+                st = sinex.read(tmp)
+            except Exception as exc:  # one bad file must not stop the run
+                log.warning("trf: %s: %s", c["file"], exc)
+                done[_extract_name(c)] = c["version"]
+                n += 1
+                continue
+            data = {
+                **{k: c[k] for k in ("ac", "session", "date", "version", "file")},
+                "method": st.method, "epoch": st.epoch_mjd, "codes": st.codes,
+                "names": st.names, "domes": st.domes,
+                "xyz": np.round(st.xyz, 5).tolist(), "apriori": np.round(st.apriori, 5).tolist(),
+                "cov": st.cov.tolist(), "stats": st.stats,
+            }
+            with gzip.open(folder / _extract_name(c), "wt") as fh:
+                json.dump(data, fh)
+            done[_extract_name(c)] = c["version"]
+            n += 1
+    finally:
+        tmp.unlink(missing_ok=True)
+        done_path.write_text(json.dumps(done))
+    return n
+
+
+def load_extracts(folder: Path) -> list[dict]:
+    out = []
+    for p in sorted(folder.glob("*.json.gz")):
+        with gzip.open(p, "rt") as fh:
+            d = json.load(fh)
+        d["xyz"] = np.array(d["xyz"])
+        d["apriori"] = np.array(d["apriori"])
+        d["cov"] = np.array(d["cov"])
+        out.append(d)
+    return out
+
+
+# ---- 3. analysis ------------------------------------------------------------------------------------
+
+def _design(x: np.ndarray) -> np.ndarray:
+    """(3n, 6) Jacobian of positions w.r.t. translation and small rotation."""
+    n = len(x)
+    G = np.zeros((3 * n, 6))
+    for i, (X, Y, Z) in enumerate(x):
+        G[3 * i:3 * i + 3, :3] = np.eye(3)
+        G[3 * i:3 * i + 3, 3:] = [[0, Z, -Y], [-Z, 0, X], [Y, -X, 0]]
+    return G
+
+
+def align(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum: np.ndarray):
+    """Move a solution onto the reference with translation + rotation estimated over the datum
+    stations (NNT/NNR w.r.t. the reference). Returns aligned positions and covariance."""
+    G = _design(ref)
+    rows = (3 * np.asarray(datum)[:, None] + np.arange(3)).reshape(-1)  # X, Y, Z rows of the datum stations
+    Gd = G[rows]
+    d = (ref - xyz).reshape(-1)[rows]
+    p = np.linalg.lstsq(Gd, d, rcond=None)[0]
+    # S-transformation for the covariance: x' = x + G (Gd^T Gd)^-1 Gd^T (ref_d - x_d)
+    A = np.linalg.pinv(Gd.T @ Gd) @ Gd.T
+    S = np.eye(G.shape[0])
+    S[:, rows] -= G @ A
+    return xyz + (G @ p).reshape(-1, 3), S @ cov @ S.T
+
+
+def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """Residuals about a weighted linear trend."""
+    w = 1 / s**2
+    A = np.vstack([np.ones_like(t), (t - t.mean()) / 365.25]).T
+    coef = np.linalg.lstsq(A * np.sqrt(w)[:, None], v * np.sqrt(w), rcond=None)[0]
+    return v - A @ coef
+
+
+def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5) -> dict:
+    extracts = [d for d in extracts if cfg.session_type(d["session"])]
+    names: dict[str, str] = dict(ref.names)
+    for d in extracts:
+        for c, n in d["names"].items():
+            names[c] = n  # prefer the IVS 8-character names from the SINEX files
+
+    sessions = sorted({(d["session"], d["epoch"]) for d in extracts}, key=lambda s: s[1])
+    sindex, scode, smjd = {}, [], []
+    for code, mjd in sessions:
+        if code not in sindex:
+            sindex[code] = len(scode)
+            scode.append(code)
+            smjd.append(round(mjd, 3))
+
+    pos = defaultdict(list)   # (ac, station) -> [(session idx, mjd, dENU mm, sENU mm)]
+    bl = defaultdict(list)    # (ac, a, b) -> [(session idx, mjd, length m, sigma mm)]
+    skipped = 0
+    for d in extracts:
+        x, C, codes = d["xyz"], d["cov"], d["codes"]
+        sig = np.sqrt(np.abs(np.diag(C))).reshape(-1, 3).max(axis=1)
+        ok = sig < SINGULAR * np.median(sig)  # stations without enough observations come out singular
+        r = [ref.at(c, d["epoch"], d["domes"].get(c)) if ok[i] else None for i, c in enumerate(codes)]
+        datum = [i for i, v in enumerate(r) if v is not None]
+        refx = np.array([v if v is not None else x[i] for i, v in enumerate(r)])
+        aligned = None
+        while len(datum) >= 3:
+            xa, Ca = align(x, C, refx, np.array(datum))
+            dev = np.linalg.norm(xa[datum] - refx[datum], axis=1)
+            med = np.median(dev)
+            limit = min(MAX_DATUM_DEV, max(0.02, med + 5 * 1.4826 * np.median(np.abs(dev - med))))
+            if dev.max() <= limit:
+                aligned = (xa, Ca)
+                break
+            datum.pop(int(np.argmax(dev)))  # drop the worst datum station and align again
+        if aligned:
+            xa, Ca = aligned
+            for i, v in enumerate(r):
+                if v is None or np.linalg.norm(xa[i] - refx[i]) > MAX_DEV:
+                    continue
+                R = _enu_matrix(refx[i])
+                denu = R @ (xa[i] - refx[i]) * 1e3
+                senu = np.sqrt(np.abs(np.diag(R @ Ca[3 * i:3 * i + 3, 3 * i:3 * i + 3] @ R.T))) * 1e3
+                pos[(d["ac"], codes[i])].append((sindex[d["session"]], d["epoch"], denu, senu))
+        else:
+            skipped += 1
+        for i in range(len(codes)):
+            for j in range(i + 1, len(codes)):
+                if not (ok[i] and ok[j]):
+                    continue
+                a, b = sorted((codes[i], codes[j]))
+                v = x[i] - x[j]
+                L = float(np.linalg.norm(v))
+                u = v / L
+                J = np.concatenate([u, -u])
+                idx = [3 * i, 3 * i + 1, 3 * i + 2, 3 * j, 3 * j + 1, 3 * j + 2]
+                sig = float(np.sqrt(abs(J @ C[np.ix_(idx, idx)] @ J))) * 1e3
+                if sig > 0:
+                    bl[(d["ac"], a, b)].append((sindex[d["session"]], d["epoch"], L, sig))
+    if skipped:
+        log.info("trf: %d solutions without 3 consistent ITRF2020-u2024 stations (positions skipped)", skipped)
+
+    r1 = lambda a: [round(float(v), 1) for v in a]
+    pos_series = []
+    for (ac, st), rows in pos.items():
+        if len(rows) < min_sessions:
+            continue
+        t = np.array([r[1] for r in rows])
+        d = np.array([r[2] for r in rows])
+        s = np.array([r[3] for r in rows])
+        res = np.column_stack([_detrend(t, d[:, k], np.maximum(s[:, k], 0.1)) for k in range(3)])
+        pos_series.append({"ac": ac, "st": st, "i": [r[0] for r in rows],
+                           "e": r1(res[:, 0]), "n": r1(res[:, 1]), "u": r1(res[:, 2]),
+                           "se": r1(s[:, 0]), "sn": r1(s[:, 1]), "su": r1(s[:, 2])})
+    bl_series, lengths = [], {}
+    for (ac, a, b), rows in bl.items():
+        if len(rows) < min_sessions:
+            continue
+        t = np.array([r[1] for r in rows])
+        L = np.array([r[2] for r in rows])
+        s = np.array([r[3] for r in rows])
+        res = _detrend(t, (L - L.mean()) * 1e3, np.maximum(s, 0.1))
+        lengths.setdefault(f"{a}-{b}", round(float(L.mean()) / 1e3, 1))
+        bl_series.append({"ac": ac, "bl": f"{a}-{b}", "i": [r[0] for r in rows],
+                          "v": r1(res), "s": r1(s)})
+
+    acs = sorted({d["ac"] for d in extracts}, key=lambda a: (a == cfg.combined_ac, a))
+    return {
+        "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper())} for a in acs],
+        "combined_ac": cfg.combined_ac,
+        "reference": "ITRF2020-u2024 (NNT/NNR)",
+        "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in scode)],
+        "sessions": {"code": scode, "type": [cfg.session_type(c) for c in scode], "mjd": smjd},
+        "stations": {c: names.get(c, c) for c in sorted({s["st"] for s in pos_series} |
+                                                       {x for b in lengths for x in b.split("-")})},
+        "baselines": lengths,
+        "pos": pos_series,
+        "bl": bl_series,
+    }

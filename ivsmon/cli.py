@@ -24,7 +24,37 @@ def cmd_fetch(cfg, args) -> int:
         except Exception as exc:  # keep going: one unreachable source must not stop the rest
             logging.error("%s: %s", name, exc)
             failed += 1
+    if not args.skip_trf:
+        try:
+            _fetch_trf(cfg, args)
+        except Exception as exc:
+            logging.error("trf: %s", exc)
     return 1 if failed == len(cfg.sources) else 0
+
+
+def _protocol_files(cfg, folder: Path) -> dict[str, dict[str, str]]:
+    """session -> {ac: SINEX file name the Combination Centre used}."""
+    from .parsers import ccivs
+
+    out = {}
+    for path in folder.glob("mail_*.txt") if folder.exists() else []:
+        try:
+            p = ccivs.parse_protocol(path.read_text(encoding="latin-1"))
+        except ValueError:
+            continue
+        out[p.session] = {cfg.ac_key(code): c.snx for code, c in p.acs.items() if cfg.ac_key(code)}
+    return out
+
+
+def _fetch_trf(cfg, args) -> None:
+    from . import trf
+
+    start = cfg.start_date if args.trf_since is None else date.fromisoformat(args.trf_since)
+    candidates = trf.discover(cfg, _protocol_files(cfg, args.data / "ccivs_protocols"),
+                              lambda s: cfg.session_type(s) is not None, start)
+    budget = 60 * float(cfg.trf.get("budget_minutes", 70)) if args.trf_budget is None else args.trf_budget
+    n = trf.extract(candidates, args.data / "sinex_extracts", budget)
+    logging.info("trf: %d SINEX files extracted", n)
 
 
 def cmd_build(cfg, args) -> int:
@@ -57,6 +87,20 @@ def cmd_build(cfg, args) -> int:
                          args.data / "ccivs_timeliness" / "timeliness.html", records)
     path = eop.write_json(ops_data, args.out, "ops.json")
     logging.info("wrote %s (%d sessions)", path, len(ops_data["sessions"]["code"]))
+
+    from . import trf
+    from .parsers.itrf import ITRF
+
+    extracts = trf.load_extracts(args.data / "sinex_extracts")
+    ssc = args.data / "itrf" / "ITRF2020-u2024_VLBI.SSC.txt"
+    if extracts and ssc.exists():
+        ref = ITRF(ssc, args.data / "itrf" / "ITRF2020-u2024-psd-vlbi.snx")
+        data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)))
+        path = eop.write_json(data, args.out, "trf.json")
+        logging.info("wrote %s (%d station and %d baseline series from %d solutions)", path,
+                     len(data["pos"]), len(data["bl"]), len(extracts))
+    else:
+        logging.warning("build: no SINEX extracts or ITRF file yet, stations/baselines skipped")
     return 0
 
 
@@ -74,6 +118,9 @@ def main(argv=None) -> int:
     parser.add_argument("--config", type=Path, default=config_mod.DEFAULT_CONFIG)
     parser.add_argument("--data", type=Path, default=ROOT / "data" / "raw")
     parser.add_argument("--out", type=Path, default=ROOT / "site" / "data")
+    parser.add_argument("--skip-trf", action="store_true", help="fetch: skip the SINEX files")
+    parser.add_argument("--trf-since", help="fetch: only SINEX files from this date (YYYY-MM-DD)")
+    parser.add_argument("--trf-budget", type=float, help="fetch: SINEX time budget in seconds")
     parser.add_argument("command", choices=["fetch", "build", "demo"])
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")

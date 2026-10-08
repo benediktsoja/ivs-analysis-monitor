@@ -22,7 +22,8 @@ Checked against the live servers on 2026-10-08.
 | OPAR `vlbi/ivsproducts/eops/<ac>YYYYa.eoxy.gz` | eoxy files as submitted by each AC, all session types incl. VO, with the AC's own formal errors | VO vs C04; formal errors as reported by the ACs | next |
 | ccivs `data/newspaper/reports/mail/mail_<date>-<session>.txt` (listed on `index.php?uri=more/archive`, 2023 onwards) | per-session combination protocol: AC passed / no contribution, weighting factor, variance factor, number of observations, scale (ppb) | Operations page | **done** |
 | ccivs `index.php?uri=timeliness` | date each AC SINEX arrived at the data centre (R1/R4) | latency | **done** |
-| OPAR `vlbi/ivsproducts/daily_sinex/` | per-session SINEX per AC | baseline and station repeatability | SINEX milestone |
+| OPAR `vlbi/ivsproducts/daily_sinex/<ac><version>/` | per-session SINEX per AC (normal equations, or for BKG constrained solutions) and the IVS combined normal equations | baseline and station repeatability | **done** |
+| IGN `itrf2020-u2024/ITRF2020-u2024_VLBI.SSC.txt` + `-psd-vlbi.snx` | ITRF2020-u2024 positions, velocities, post-seismic deformation | datum (NNT/NNR) for station positions | **done** |
 | ivscc `sessions/<year>/` | master schedule (session type, stations) | session metadata | as needed |
 
 Not reachable: BKG data centre (`ivs.bkg.bund.de`, connection reset). ccivs rejects plain
@@ -48,9 +49,22 @@ Statistics follow the ccivs definitions exactly (reproduced to 0.01 µas, see
 1. **EOP vs C04:** Δxp, Δyp, ΔUT1, ΔdX, ΔdY (plus LOD and rates where given), with C04
    interpolated to the session epoch. Aggregates: mean, WRMS and outlier count over a filter
    window. The same comparison is also run against the IVS combined series.
+Station and baseline processing (`ivsmon/trf.py`, `ivsmon/parsers/sinex.py`, `ivsmon/parsers/itrf.py`):
+per (AC, session) one SINEX file is chosen (the version named in the ccivs protocol, else the
+newest version directory). Normal equations are solved with a minimum datum (Lagrange
+multipliers on the diagonally scaled system); the solution is then moved onto ITRF2020-u2024
+at the session epoch by translation + rotation over the stations with a valid ITRF2020-u2024
+solution (matched by CDP code and DOMES), i.e. NNT/NNR w.r.t. ITRF2020-u2024. Robustness:
+stations with formal errors > 100x the solution median are dropped (singular), datum stations
+that are clear outliers are removed iteratively, positions > 0.5 m off are ignored. Verified:
+solving GSFC's normal equations reproduces GSFC's own estimates; the ITRF reader reproduces
+VIE's ITRF2020-u2024 a priori to < 1 mm. Only small extracts are kept; a fetch run processes
+new files within a time budget (first full pass ~1 h for ~11,000 files).
+
 2. **Baseline length repeatability:** baseline lengths and sigmas from each session's SINEX.
    Per baseline × AC, fit a linear trend and take the WRMS of the residuals (only baselines with
-   at least N sessions). Plot WRMS vs length, fitted with `sqrt(a² + (b·L)²)`.
+   at least 5 sessions). Plot WRMS vs length, fitted with `sqrt(a² + (b·L)²)` (robust,
+least absolute deviations).
 3. **Station position repeatability:** per station × AC, E/N/U residuals after removing a
    linear trend (with optional breaks from a discontinuity file); WRMS per component.
 4. **Formal errors:** median and time series of the sigmas for EOP, station positions and

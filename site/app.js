@@ -8,13 +8,13 @@
   const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
   const $ = (id) => document.getElementById(id);
 
-  let data, ops = null, view = "eop", sort = { k: "wrms", asc: true };
+  let data, ops = null, trf = null, trfLoading = null, view = "eop", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(eop|ops)\??(.*)$/);
+    const m = location.hash.match(/^#(eop|ops|sta|bl)\??(.*)$/);
     if (m) view = m[1];
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
@@ -24,7 +24,7 @@
     } catch (e) { /* ignore */ }
   }
   function showView() {
-    document.querySelectorAll("[data-view]").forEach((el) => (el.hidden = el.dataset.view !== view));
+    document.querySelectorAll("[data-view]").forEach((el) => (el.hidden = !el.dataset.view.split(" ").includes(view)));
     document.querySelectorAll(".tabs a").forEach((a) => {
       const on = a.getAttribute("href") === "#" + view;
       a.classList.toggle("active", on);
@@ -75,7 +75,8 @@
     });
     $("f-acs").append(all);
 
-    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip"]) {
+    if (state.comp) $("f-comp").value = state.comp;
+    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-comp"]) {
       $(id).addEventListener("change", render);
     }
     document.querySelectorAll("#stats th").forEach((th) =>
@@ -100,10 +101,11 @@
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
       types: checked("f-types"), acs: checked("f-acs"), clip: $("f-clip").checked, from, to,
+      comp: $("f-comp").value,
     };
     writeHash({
       param: f.param, ref: f.ref, range, types: f.types.join(","), acs: f.acs.join(","),
-      clip: f.clip ? "1" : "0", from: $("f-from").value, to: $("f-to").value,
+      clip: f.clip ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
     });
     return f;
   }
@@ -265,8 +267,16 @@
   function render() {
     const f = currentFilters();
     showView();
+    const helpers = { css, baseLayout, config, mjdToDate, fmt };
     if (view === "ops") {
-      if (ops) window.IvsOps.render(ops, f, { css, baseLayout, config, mjdToDate, fmt });
+      if (ops) window.IvsOps.render(ops, f, helpers);
+      return;
+    }
+    if (view === "sta" || view === "bl") {
+      if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
+      // Station and baseline data are large; load them the first time one of these tabs opens.
+      trfLoading = trfLoading || load("data/trf.json").then((d) => { trf = d; render(); })
+        .catch((e) => { trfLoading = null; document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/trf.json (" + e.message + ")."; });
       return;
     }
     const unit = data.params[f.param].unit;

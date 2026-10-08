@@ -17,8 +17,8 @@
     <nav class="tabs" aria-label="Pages">
       <a class="tab active" href="#eop" aria-current="page">EOP</a>
       <a class="tab" href="#ops">Operations</a>
-      <span class="tab disabled" title="Planned: SINEX milestone">Baselines</span>
-      <span class="tab disabled" title="Planned: SINEX milestone">Stations</span>
+      <a class="tab" href="#sta">Stations</a>
+      <a class="tab" href="#bl">Baselines</a>
     </nav>
   </header>
 
@@ -49,7 +49,14 @@
         </select>
       </label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
-      <label class="check" data-view="eop"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
+      <label data-view="sta">Component
+        <select id="f-comp">
+          <option value="u">Up</option>
+          <option value="n">North</option>
+          <option value="e">East</option>
+        </select>
+      </label>
+      <label class="check" data-view="eop sta bl"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
     </section>
     <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
 
@@ -122,11 +129,61 @@
         <p class="note">One panel per AC. Values far from 1 mean the AC's formal errors do not match its own residuals.</p>
         <div id="c-vf"></div></section>
     </div>
+    <div data-view="sta" hidden>
+      <section class="card">
+        <h2>Station position repeatability by AC [mm]</h2>
+        <div class="table-wrap">
+          <table id="sta-summary">
+            <thead><tr><th>AC</th><th>Stations</th><th>Solutions</th><th>Median WRMS E</th><th>Median WRMS N</th><th>Median WRMS U</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note">Each AC session solution is aligned to ITRF2020-u2024 (positions, velocities and post-seismic
+          deformation) with a no-net-translation/no-net-rotation datum over the ITRF stations; normal equations are
+          solved here, BKG's constrained solutions are transformed. Residuals are E/N/U position differences to
+          ITRF2020-u2024 about a linear trend per station and AC (fitted 2020 onwards); WRMS uses the selected period.
+          Medians over stations with at least 5 solutions in the period.</p>
+      </section>
+      <section class="card">
+        <h2 id="sta-matrix-title">WRMS per station and AC</h2>
+        <p class="note">Click a cell for the time series.</p>
+        <div id="c-sta-matrix"></div>
+      </section>
+      <section class="card">
+        <h2 id="sta-detail-title">Station time series</h2>
+        <div id="c-sta-detail"></div>
+      </section>
+    </div>
+
+    <div data-view="bl" hidden>
+      <section class="card">
+        <h2>Baseline length repeatability by AC</h2>
+        <div class="table-wrap">
+          <table id="bl-summary">
+            <thead><tr><th>AC</th><th>Baselines</th><th>a [mm]</th><th>b [ppb]</th><th>Median WRMS [mm]</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note">Baseline lengths from each AC session solution (independent of the datum), residuals about
+          a linear trend per baseline and AC (fitted 2020 onwards). WRMS in the selected period, baselines with at
+          least 5 sessions. Fit: WRMS = √(a² + (b·L)²), robust (least absolute deviations).</p>
+      </section>
+      <section class="card">
+        <h2>WRMS vs baseline length</h2>
+        <p class="note">One panel per AC, same scale; grey: IVS combined. Click a point for the time series.</p>
+        <div id="c-bl-panels"></div>
+      </section>
+      <section class="card">
+        <h2 id="bl-detail-title">Baseline time series</h2>
+        <div id="c-bl-detail"></div>
+      </section>
+    </div>
   </main>
 
-  <footer>Data: IVS Combination Centre (BKG/DGFI-TUM), IVS data centres, IERS 20 C04.
+  <footer>Data: IVS Combination Centre (BKG/DGFI-TUM), IVS data centres (OPAR), IERS 20 C04, ITRF2020-u2024 (IGN).
     Source: <a href="https://github.com/benediktsoja/ivs-analysis-monitor">ivs-analysis-monitor</a></footer>
   <script src="ops.js"></script>
+  <script src="trf.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

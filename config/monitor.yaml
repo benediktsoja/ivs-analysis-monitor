@@ -79,3 +79,15 @@ sources:
     files: [{url: 'https://ccivs.bkg.bund.de/index.php?uri=timeliness', name: timeliness.html}]
   c04:
     files: [https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now]
+  # Reference frame for the station positions (NNT/NNR datum).
+  itrf:
+    files:
+      - https://itrf.ign.fr/ftp/pub/itrf/itrf2020-u2024/ITRF2020-u2024_VLBI.SSC.txt
+      - https://itrf.ign.fr/ftp/pub/itrf/itrf2020-u2024/ITRF2020-u2024-psd-vlbi.snx
+
+# Station and baseline repeatability from AC session SINEX files (OPAR daily_sinex).
+# Each fetch run extracts new files for at most `budget_minutes` (newest first) and
+# continues on the next run; raw SINEX files are not kept.
+trf:
+  budget_minutes: 70
+  min_sessions: 5

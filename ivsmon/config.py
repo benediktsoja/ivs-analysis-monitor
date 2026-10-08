@@ -21,6 +21,7 @@ class Config:
     ccivs_residual_url: str
     sources: dict[str, dict] = field(default_factory=dict)
     ac_aliases: dict[str, str] = field(default_factory=dict)
+    trf: dict = field(default_factory=dict)
 
     def session_type(self, code: str) -> str | None:
         """Session type for an IVS session code, or None if the type is not monitored."""
@@ -49,4 +50,5 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
         ccivs_residual_url=raw["ccivs_residual_url"],
         sources=raw.get("sources", {}),
         ac_aliases={k.lower(): v.lower() for k, v in raw.get("ac_aliases", {}).items()},
+        trf=raw.get("trf", {}),
     )

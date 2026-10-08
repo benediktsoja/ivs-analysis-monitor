@@ -35,7 +35,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] Operations page: contribution matrix, weighting factors, variance factors, scale,
       latency (ccivs combination protocols and timeliness table)
 - [ ] AC-submitted eoxy from OPAR (ACs' own formal errors, VO before Sep 2024)
-- [ ] SINEX: baseline and station repeatability
+- [x] Stations and Baselines pages from the AC session SINEX files (OPAR), NNT/NNR datum
+      w.r.t. ITRF2020-u2024
 - [ ] Completeness / latency, alerts
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.
