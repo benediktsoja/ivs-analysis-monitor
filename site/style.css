@@ -86,7 +86,8 @@ table.dash th, table.dash td { padding: 5px 8px; }
 td.st-good { background: transparent; }
 td.st-warn { background: color-mix(in srgb, var(--warn) 30%, transparent); }
 td.st-bad { background: color-mix(in srgb, var(--bad) 22%, transparent); font-weight: 600; }
-td.st-none { color: var(--muted); }
+td.st-none, td.st-na { color: var(--muted); }
+td.st-na { text-align: center !important; font-style: italic; }
 td.link { cursor: pointer; }
 td.link:hover { outline: 2px solid var(--axis); outline-offset: -2px; }
 table.dash td { border-bottom: 2px solid var(--surface); }
@@ -111,7 +112,8 @@ table.dash th, table.dash td { padding: 5px 8px; }
 td.st-good { background: transparent; }
 td.st-warn { background: color-mix(in srgb, var(--warn) 30%, transparent); }
 td.st-bad { background: color-mix(in srgb, var(--bad) 22%, transparent); font-weight: 600; }
-td.st-none { color: var(--muted); }
+td.st-none, td.st-na { color: var(--muted); }
+td.st-na { text-align: center !important; font-style: italic; }
 td.link { cursor: pointer; }
 td.link:hover { outline: 2px solid var(--axis); outline-offset: -2px; }
 table.dash td { border-bottom: 2px solid var(--surface); }

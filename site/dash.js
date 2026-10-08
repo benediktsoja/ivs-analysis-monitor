@@ -36,31 +36,42 @@
   // in units of the earlier WRMS (both after robust cleaning). Returns {status, ratio, text, why}.
   function assess(prior, recent, unit, d = 1) {
     const p = prior.length >= MIN_PRIOR ? summ(clean(prior)) : null;
-    if (recent.length < MIN_RECENT || !p || !(p.wrms > 0)) {
-      return { status: "none", text: "–", why: [`${recent.length} recent / ${prior.length} earlier sessions: too few to judge`] };
+    if (!p || !(p.wrms > 0)) {
+      return { status: "none", text: recent.length ? `new · N ${recent.length}` : "–",
+        why: [`${prior.length} earlier sessions: too few to define the normal level`] };
+    }
+    if (!recent.length) {
+      const lastM = Math.max(...prior.map((x) => x.mjd));
+      return { status: "none", stale: lastM, text: "–", why: [`no recent session (last one MJD ${Math.round(lastM)})`] };
     }
     const z = recent.map((x) => (x.v - p.offset) / p.wrms);
     const mz = median(z);
     const spread = 1.4826 * median(z.map((x) => Math.abs(x - mz)));
     const last = recent.reduce((a, b) => (b.mjd > a.mjd ? b : a));
     const zl = (last.v - p.offset) / p.wrms;
-    const g = { spread: grade(spread, SPREAD), shift: grade(Math.abs(mz), SHIFT), last: grade(Math.abs(zl), LAST) };
+    // Spread and offset need a few sessions; with one or two only the latest session is judged.
+    const few = recent.length < MIN_RECENT;
+    const g = { spread: few ? "good" : grade(spread, SPREAD), shift: few ? "good" : grade(Math.abs(mz), SHIFT), last: grade(Math.abs(zl), LAST) };
     const status = worst(Object.values(g));
     const sgn = (x) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1);
     // The cell shows the reason that triggered, else the spread ratio.
     const text = g.last === status && status !== "good" ? `latest ${sgn(zl)}×`
-      : g.shift === status && status !== "good" ? `offset ${sgn(mz)}×` : `×${spread.toFixed(2)}`;
+      : g.shift === status && status !== "good" ? `offset ${sgn(mz)}×`
+      : few ? `latest ${sgn(zl)}×` : `×${spread.toFixed(2)}`;
     const r = summ(recent);
     const why = [
       `earlier: WRMS ${fmt(p.wrms, d)} ${unit}, offset ${fmt(p.offset, d)} ${unit} (N ${p.n})`,
       `recent: spread ${spread.toFixed(2)}× the earlier WRMS, offset change ${sgn(mz)}× (N ${recent.length}, WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit})`,
       `latest ${last.code.toUpperCase()}: ${sgn(zl)}× the earlier WRMS`,
     ];
-    return { status, ratio: spread, text, why };
+    if (few) why[1] = `recent: only ${recent.length} session(s), judged on the latest`;
+    return { status, ratio: few ? NaN : spread, text, why };
   }
 
   // Assess legacy S/X and VGOS separately (their noise levels differ a lot); the worse one counts.
-  function assessBySystem(pts, w, unit, d, h) {
+  // With `active` (systems observed by anyone in the recent window), a series that stopped while
+  // others continued is flagged instead of left empty.
+  function assessBySystem(pts, w, unit, d, h, active) {
     const parts = [];
     for (const sys of h.systems()) {
       const sel = pts.filter((p) => sys.has(p.type));
@@ -69,9 +80,19 @@
       parts.push({ sys, a });
     }
     if (!parts.length) return { status: "none", text: "–", why: ["no sessions"] };
+    if (active) for (const x of parts) {
+      if (x.a.stale && active.has(x.sys.key)) {
+        const day = h.mjdToDate(x.a.stale).toISOString().slice(0, 10);
+        // Stopped within ~4 months before the window: flag; stopped long ago: just say so.
+        x.a = x.a.stale >= w.from - 120
+          ? { status: "warn", ratio: Infinity, text: `none since ${day.slice(8)}.${day.slice(5, 7)}.`,
+              why: [`no recent ${x.sys.name} session, last one ${day}, while other ACs delivered`] }
+          : { status: "none", text: `stopped ${day.slice(0, 7)}`, why: [`no ${x.sys.name} session since ${day}`] };
+      }
+    }
     const judged = parts.filter((x) => x.a.status !== "none");
-    if (!judged.length) return { status: "none", text: "–", why: parts.flatMap((x) => [x.sys.name + ": " + x.a.why[0]]) };
-    const top = judged.reduce((p, q) => (RANK[q.a.status] > RANK[p.a.status] || (q.a.status === p.a.status && q.a.ratio > p.a.ratio) ? q : p));
+    if (!judged.length) return { status: "none", text: parts.map((x) => x.a.text).find((t) => t !== "–") || "–", why: parts.flatMap((x) => [x.sys.name + ": " + x.a.why[0]]) };
+    const top = judged.reduce((p, q) => (RANK[q.a.status] > RANK[p.a.status] || (q.a.status === p.a.status && (q.a.ratio || 0) > (p.a.ratio || 0)) ? q : p));
     return {
       status: top.a.status, ratio: top.a.ratio,
       text: top.a.text,
@@ -83,7 +104,13 @@
   function windows(f, h) {
     const now = Math.floor(Date.now() / 86400e3 + 40587);
     const days = Number($("f-recent").value) || 90;
-    return { now, days, from: now - days, priorFrom: now - days - PRIOR_DAYS };
+    const from = now - days, active = new Set();
+    const S = window.__dashEop.sessions;
+    for (let i = 0; i < S.mjd.length; i++) {
+      if (S.mjd[i] < from || !f.types.includes(S.type[i])) continue;
+      for (const sys of h.systems()) if (sys.has(S.type[i])) active.add(sys.key);
+    }
+    return { now, days, from, priorFrom: from - PRIOR_DAYS, active };
   }
 
   // ---- per-AC rows -------------------------------------------------------------------------
@@ -101,7 +128,7 @@
         if (S.mjd[i] < w.priorFrom || !types.has(S.type[i]) || s.v[k] === null) continue;
         pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
       }
-      const a = assessBySystem(pts, w, data.params[p].unit, 1, h);
+      const a = assessBySystem(pts, w, data.params[p].unit, 1, h, w.active);
       a.why.unshift(`${data.params[p].label}, ${ac.name} − ${ref === "C04" ? "IERS 20 C04" : "IVS combined"}`);
       a.link = `#eop?param=${p}&ref=${ref}&range=1095`;
       return a;
@@ -111,7 +138,8 @@
   function opsCells(ops, ac, w, f) {
     const S = ops.sessions, C = ops.cells, types = new Set(f.types);
     const a = ops.acs.findIndex((x) => x.key === ac.key);
-    const none = (why) => ({ status: "none", text: "–", why: [why] });
+    let noneText = "–";
+    const none = (why) => ({ status: "none", text: noneText, why: [why] });
     if (a < 0) return [none("not in the combination protocols"), none(""), none(""), none("")];
     const prior = [], recent = [];
     for (let k = 0; k < C.i.length; k++) {
@@ -121,6 +149,7 @@
       const c = { i, m, code: S.code[i], type: S.type[i], st: C.st[k], lat: C.lat[k], vf: C.vf[k] };
       (m >= w.from ? recent : prior).push(c);
     }
+    if (!recent.some((c) => c.st > 0)) noneText = "none";
     // Sessions that most regular ACs have already delivered: an AC that has not is behind.
     const delivered = (c) => c.st > 0;
     const usual = new Set(types);
@@ -212,13 +241,13 @@
   // Median WRMS ratio over the AC's stations (Up) or baselines, with the flagged ones listed.
   function trfCell(list, label, link) {
     const judged = list.filter((x) => x.a.status !== "none");
-    if (!judged.length) return { status: "none", text: "–", why: [`no ${label} with enough sessions`] };
-    const ratio = median(judged.map((x) => x.a.ratio));
+    if (!judged.length) return { status: "none", text: list.length ? "no recent" : "no SINEX", why: [list.length ? `no ${label} with enough sessions` : "no session SINEX files of this AC"] };
+    const ratio = median(judged.map((x) => x.a.ratio).filter(Number.isFinite));
     const bad = judged.filter((x) => x.a.status === "bad"), warn = judged.filter((x) => x.a.status === "warn");
     const share = bad.length / judged.length;
     const status = worst([grade(ratio, SPREAD), share > 0.3 ? "bad" : share > 0.15 ? "warn" : "good"]);
     return {
-      status, ratio, text: `×${ratio.toFixed(2)}`,
+      status, ratio, text: Number.isFinite(ratio) ? `×${ratio.toFixed(2)}` : `${bad.length + warn.length}/${judged.length}`,
       why: [`median recent spread over ${judged.length} ${label}: ${ratio.toFixed(2)}× the earlier WRMS`,
         `${bad.length} problem, ${warn.length} check`,
         ...bad.slice(0, 8).map((x) => "✕ " + x.name)],
@@ -269,9 +298,12 @@
     const types = new Set(f.types);
     const acs = data.acs.filter((a) => f.acs.includes(a.key));
     for (const a of ops ? ops.acs : []) if (f.acs.includes(a.key) && !acs.some((x) => x.key === a.key)) acs.push(a);
-    const counts = {};
+    const counts = {}, idle = [];
     const rows = acs.map((ac) => {
-      const cells = [...(ops ? opsCells(ops, ac, w, f) : []), ...eopCells(data, ac, w, f, h)];
+      const comb = ac.key === data.combined_ac;
+      // Delivery and combination columns do not apply to the combined solution itself.
+      const opc = ops && !comb ? opsCells(ops, ac, w, f) : [];
+      const cells = [...opc, ...eopCells(data, ac, w, f, h)];
       if (trf) {
         const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
           name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", w, types), w, "mm", 1, h) }));
@@ -280,17 +312,23 @@
         cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), trfCell(bl, "baselines", "#bl?range=1095"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
       const overall = worst(cells.map((c) => c.status));
+      if (overall === "none" && trf) { idle.push(ac.name); return null; }
       counts[overall] = (counts[overall] || 0) + 1;
       const tr = document.createElement("tr");
-      if (ac.key === data.combined_ac) tr.className = "combined";
+      if (comb) tr.className = "combined";
       const name = document.createElement("td");
       name.textContent = ac.name;
       const ov = document.createElement("td");
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
       tr.append(name, ov);
+      if (ops && comb) {
+        const td = document.createElement("td");
+        td.colSpan = 4; td.className = "st-na"; td.textContent = "combined solution";
+        tr.append(td);
+      }
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
-      return { tr, rank: RANK[overall], name: ac.name, comb: ac.key === data.combined_ac };
-    });
+      return { tr, rank: RANK[overall], name: ac.name, comb };
+    }).filter(Boolean);
     rows.sort((p, q) => (p.comb - q.comb) || (q.rank - p.rank) || p.name.localeCompare(q.name));
     const P = (k) => (data.params[k] ? data.params[k].label : k);
     table("dash-acs", [["AC"], ["Status"],
@@ -302,6 +340,7 @@
       ["Stations Up", "Median over stations of the recent / earlier WRMS of the Up component"],
       ["Baselines", "Median over baselines of the recent / earlier length WRMS"]], rows.map((r) => r.tr));
     tiles("dash-ac-tiles", counts, "ACs");
+    $("dash-acs-idle").textContent = idle.length ? `No data in the recent window or the two years before: ${idle.join(", ")}.` : "";
   }
 
   function renderStations(trf, w, f, h) {
@@ -372,6 +411,7 @@
   }
 
   function render(data, ops, trf, f, h) {
+    window.__dashEop = data;
     const w = windows(f, h);
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     $("dash-window").textContent = `Recent: ${d(w.from)} – today, compared with ${d(w.priorFrom)} – ${d(w.from)} · ${f.types.join(", ")}`;

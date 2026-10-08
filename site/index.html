@@ -82,6 +82,7 @@
         <div class="table-wrap">
           <table id="dash-acs" class="dash"><thead></thead><tbody></tbody></table>
         </div>
+        <p class="note" id="dash-acs-idle"></p>
         <p class="note">Each cell compares the recent window with the same series in the two years before it, so it
           flags changes, not ACs that are simply less precise than others. Hover a cell for the numbers, click it for
           the plots. EOP and repeatability use the residuals of the recent sessions about the earlier offset, in units of
@@ -90,7 +91,8 @@
           2022–2026 each rule flags about 3 % / 1 % of normal EOP series. Legacy S/X and VGOS are judged separately, the
           worse counts; ACs are compared with the IVS combination, the IVS combination with C04. Stations Up and Baselines:
           median over the AC's stations/baselines, or more than 15 % / 30 % of them a problem.
-          Delivery: <span class="st-icon">!</span> the latest session that most ACs delivered is missing,
+          With only one or two recent sessions only the latest is judged; an EOP series that stopped while other ACs
+          delivered shows "none since". Delivery: <span class="st-icon">!</span> the latest session that most ACs delivered is missing,
           <span class="st-icon">✕</span> the latest three. Combined: sessions that arrived in time but were not combined.
           Latency <span class="st-icon">!</span> / <span class="st-icon">✕</span> 1.5× / 2× the earlier median,
           variance factor 1.5×/2× off the earlier median.</p>
