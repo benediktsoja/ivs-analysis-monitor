@@ -338,7 +338,7 @@
     renderSeries(rows, unit);
   }
 
-  const load = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
+  const load = (url) => fetch(url, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
 
   Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null)])
     .then(([d, o]) => {
