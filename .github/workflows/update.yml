@@ -27,13 +27,25 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .[dev]
       - run: pytest -q
-      - name: Restore raw-data mirror
+      # Pushes (code changes) rebuild from the cached data and skip the slow fetch (~5 min,
+      # ccivs needs paced requests); the daily schedule and manual runs fetch new products
+      # and save the updated cache.
+      - name: Restore raw-data mirror (read only)
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+      - name: Restore and update raw-data mirror
+        if: github.event_name != 'push'
         uses: actions/cache@v4
         with:
           path: data/raw
           key: raw-${{ github.run_id }}
           restore-keys: raw-
       - name: Fetch new products
+        if: github.event_name != 'push'
         run: python -m ivsmon fetch
         continue-on-error: true
       - name: Build site data

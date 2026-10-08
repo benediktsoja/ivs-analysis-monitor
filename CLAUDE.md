@@ -6,7 +6,8 @@ Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md
 
 - The owner wants every finished change merged into `main` without asking: commit on the
   working branch, run `pytest`, then push the branch and fast-forward/merge it into `main`.
-  Pushing `main` deploys the site (GitHub Pages via `.github/workflows/update.yml`).
+  Pushing `main` deploys the site (GitHub Pages via `.github/workflows/update.yml`); a push
+  rebuilds from cached data (~1 min), new products are fetched by the daily/manual runs.
 - Site: https://benediktsoja.github.io/ivs-analysis-monitor/
 
 ## Checks before pushing
