@@ -88,7 +88,9 @@
     const allAcs = [...data.acs];
     for (const a of ops ? ops.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
     for (const a of eopi ? eopi.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
-    const in24 = new Set([...data.acs, ...(ops ? ops.acs : [])].map((a) => a.key));
+    // ops.json lists every configured AC; count only those with a 24h contribution.
+    const opsActive = ops ? ops.acs.filter((a, k) => ops.cells.a.some((x, j) => x === k && ops.cells.st[j] > 0)) : [];
+    const in24 = new Set([...data.acs, ...opsActive].map((a) => a.key));
     const inInt = new Set((eopi ? eopi.acs : []).map((a) => a.key));
     const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
     for (const a of allAcs) {
@@ -439,7 +441,7 @@
   Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null)])
     .then(([d, o, i]) => {
       data = d; ops = o; eopi = i;
-      $("generated").textContent = "updated " + d.generated.replace("T", " ").replace("+00:00", " UTC");
+      $("generated").textContent = "updated " + d.generated.slice(0, 16).replace("T", " ") + " UTC";
       $("demo-banner").hidden = !d.demo;
       buildControls(readHash());
       render();
