@@ -74,3 +74,20 @@ def test_master_schedule_types():
     assert cfg.intensive_type(q3) == "INT2"          # prefix fallback
     cfg.intensive_codes = {c: cfg.intensive_names[t] for c, t in m.items()}
     assert cfg.intensive_type(q3) == "INT3"          # master schedule
+
+
+def test_vgos_vs_finals(tmp_path):
+    """VO: AC − finals2000A = (AC − C04 from ccivs) + (C04 − finals2000A) at the epoch."""
+    from ivsmon import vgos
+    from ivsmon.parsers.c04 import C04
+    cfg = config.load()
+    # ccivs stores C04 minus AC: +100 µas means AC − C04 = −100 µas
+    (tmp_path / "plotly_BKG.c04.xpol").write_text("MJD;date;year;residual;sigma;session\n61000.5;x;x;100.0;30.0;vo6001\n")
+    days = np.arange(60990.0, 61011.0)
+    flat = lambda v: {"xpol": np.full(days.shape, v)}
+    c04 = C04(mjd=days, values=flat(0.1), errors=flat(10e-6))
+    fin = C04(mjd=days, values=flat(0.1 + 40e-6), errors=flat(20e-6))   # finals 40 µas above C04
+    rows = {r.ref: r for r in vgos.residuals(tmp_path, cfg, c04, {"FINALS": fin})}
+    assert rows["C04"].v == pytest.approx(-100.0)
+    assert rows["FINALS"].v == pytest.approx(-140.0)
+    assert rows["FINALS"].e == pytest.approx(np.hypot(np.sqrt(30.0**2 - 10.0**2), 20.0))

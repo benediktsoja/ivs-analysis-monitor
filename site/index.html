@@ -152,8 +152,9 @@
         offset: weighted mean; σ: WRMS/√(N−1); RMS: unweighted RMS about the offset; WRMS: weighted RMS about the offset.
         Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.
         ccivs publishes R1/R4 (rapid) and VO (VGOS) in separate tables: select only R1+R4 or only VO to compare.
-        For VO the reference is the IVS VGOS combination. USNO finals2000A: IERS Rapid Service / Prediction Centre, rapid values (no predictions),
-        R1/R4 only (VO results come from ccivs as differences only). AC − C04: R1/R4 computed here against IERS 20u24 C04;
+        For VO the reference is the IVS VGOS combination. USNO finals2000A: IERS Rapid Service / Prediction Centre, rapid values (no predictions).
+        VO results come from ccivs as differences only; VO − finals2000A is rebuilt as (AC − C04) + (C04 − finals2000A)
+        with the C04 used here, exact if ccivs uses the same C04 (it does for R1/R4). AC − C04: R1/R4 computed here against IERS 20u24 C04;
         VO taken from the ccivs VGOS residuals, which use the C04 that ccivs uses.</p>
       <p class="note" data-view="int">UT1−UTC of the AC Intensive solutions (ivsproducts/eopi, newest series version per AC).
         There is no IVS combination of Intensives: references are IERS 20u24 C04, USNO finals2000A

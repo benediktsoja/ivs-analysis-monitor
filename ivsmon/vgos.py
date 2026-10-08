@@ -24,7 +24,10 @@ log = logging.getLogger(__name__)
 _NAME = re.compile(r"^plotly_([A-Za-z]+)\.(c04\.)?([A-Za-z0-9]+)$")
 
 
-def residuals(folder: Path, cfg: Config, c04: C04 | None) -> list[Residual]:
+def residuals(folder: Path, cfg: Config, c04: C04 | None, refs: dict[str, C04] | None = None) -> list[Residual]:
+    """AC − IVS VGOS combination and AC − C04 from ccivs; with `refs` (e.g. FINALS:
+    finals2000A) also AC − ref, rebuilt as (AC − C04) + (C04 − ref) with our C04 at the epoch.
+    That is exact when ccivs uses the same C04, as it does for the R1/R4 series (tests)."""
     out = []
     for path in sorted(folder.glob("plotly_*")):
         m = _NAME.match(path.name)
@@ -46,5 +49,14 @@ def residuals(folder: Path, cfg: Config, c04: C04 | None) -> list[Residual]:
             f = np.sqrt(np.clip(e**2 - c04_sig**2, 0, None))
         out += [Residual(ac, ref, param, r.session, r.mjd, r.value, r.sigma, fk)
                 for r, fk in zip(rows, f)]
+        if ref == "C04" and c04 is not None:
+            base = c04.interpolate(mjd, param)
+            for name, other in (refs or {}).items():
+                if param not in other.values:
+                    continue
+                d = (base - other.interpolate(mjd, param)) * 1e6   # C04 − ref
+                e_ref = other.error(mjd, param) * 1e6
+                out += [Residual(ac, name, param, r.session, r.mjd, r.value + dk, float(np.hypot(fk, ek)), fk)
+                        for r, fk, dk, ek in zip(rows, f, d, e_ref) if np.isfinite(dk)]
     log.info("vgos: %d residuals from %s", len(out), folder)
     return out
