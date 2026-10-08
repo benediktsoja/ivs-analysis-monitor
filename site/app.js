@@ -86,11 +86,31 @@
       }));
   }
 
+  // Apply filter values from a link opened while the page is already loaded. A bare tab link
+  // (#ops) carries no values and keeps the current filters.
+  function applyState(state) {
+    if (!Object.keys(state).length) return;
+    const set = (id, v) => { if (v !== undefined && v !== "") $(id).value = v; };
+    if (state.param && data.params[state.param]) $("f-param").value = state.param;
+    set("f-ref", state.ref); set("f-range", state.range); set("f-from", state.from);
+    set("f-to", state.to); set("f-comp", state.comp);
+    if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
+    if (state.types) {
+      const t = state.types.split(",");
+      $("f-types").querySelectorAll("input").forEach((i) => (i.checked = t.includes(i.value)));
+    }
+    if (state.acs) {
+      const a = state.acs.split(",");
+      $("f-acs").querySelectorAll("input").forEach((i) => (i.checked = a.includes(i.value)));
+    }
+  }
+
   function currentFilters() {
     const checked = (id) => [...$(id).querySelectorAll("input:checked")].map((i) => i.value);
     const range = $("f-range").value;
     $("custom-range").hidden = range !== "custom";
-    const lastMjd = Math.max(...data.sessions.mjd, ...(ops ? ops.sessions.mjd : []));
+    // Relative periods count back from today, as on ccivs.bkg.bund.de.
+    const lastMjd = Math.floor(dateToMjd(new Date()));
     let from = -Infinity, to = Infinity;
     if (range === "custom") {
       if ($("f-from").value) from = dateToMjd(new Date($("f-from").value));
@@ -174,8 +194,11 @@
       tb.append(tr);
     }
     const p = data.params[f.param];
+    const d = (m) => (Number.isFinite(m) ? mjdToDate(m).toISOString().slice(0, 10) : "");
+    const shown = rows.flatMap((r) => r.pts.map((q) => q.mjd));
+    const span = shown.length ? `${d(Math.min(...shown))} – ${d(Math.max(...shown))}` : "no sessions";
     $("t-title").textContent =
-      `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "C04"} [${unit}]`;
+      `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "C04"} [${unit}] · ${span} · ${f.types.join(", ")}`;
     // ccivs has separate pages for the rapid (R1/R4) and VGOS series and for the C04 comparison.
     const series = f.types.length === 1 && f.types[0] === "VO" ? "vgos" : "rapid";
     $("ccivs-link").href = data.ccivs_url.replace("{series}", series)
@@ -295,7 +318,7 @@
       $("demo-banner").hidden = !d.demo;
       buildControls(readHash());
       render();
-      window.addEventListener("hashchange", () => { readHash(); render(); });
+      window.addEventListener("hashchange", () => { applyState(readHash()); render(); });
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
     })
     .catch((e) => {

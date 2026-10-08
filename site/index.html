@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IVS Analysis Monitor</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.0/plotly.min.js"></script>
   <script src="stats.js"></script>
@@ -78,7 +79,9 @@
       </div>
       <p class="note">Same definitions as ccivs.bkg.bund.de: weights 1/σ² with σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub>;
         offset: weighted mean; σ: WRMS/√(N−1); RMS: unweighted RMS about the offset; WRMS: weighted RMS about the offset.
-        Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.</p>
+        Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.
+        ccivs publishes R1/R4 (rapid) and VO (VGOS) in separate tables: select only R1+R4 or only VO to compare.
+        For VO the reference is the IVS VGOS combination.</p>
     </section>
 
     <div class="grid2">
