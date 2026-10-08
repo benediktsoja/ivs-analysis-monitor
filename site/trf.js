@@ -16,12 +16,20 @@
       if (S.mjd[i] < f.from || S.mjd[i] >= f.to || !types.has(S.type[i])) continue;
       pts.push({ i, v: s[vKey][k], s: s[sKey][k] });
     }
-    let st = summarize(pts.map((p) => p.v), pts.map((p) => p.s));
-    if (f.clip && st && st.n >= 3) {
-      pts = pts.filter((p) => Math.abs(p.v - st.offset) <= 5 * st.wrms);
-      st = summarize(pts.map((p) => p.v), pts.map((p) => p.s));
+    let dropped = 0;
+    if (f.robust && pts.length >= 5) {
+      // 5 robust standard deviations about the median: unlike a cut at k·WRMS, the threshold
+      // itself is not inflated by the outliers it is meant to remove.
+      const med = median(pts.map((p) => p.v));
+      const rsd = 1.4826 * median(pts.map((p) => Math.abs(p.v - med)));
+      if (rsd > 0) {
+        const kept = pts.filter((p) => Math.abs(p.v - med) <= 5 * rsd);
+        dropped = pts.length - kept.length;
+        pts = kept;
+      }
     }
-    return { pts, st };
+    const st = summarize(pts.map((p) => p.v), pts.map((p) => p.s));
+    return { pts, st, dropped };
   }
 
   const acList = (trf, f) => trf.acs.filter((a) => f.acs.includes(a.key));
@@ -56,18 +64,30 @@
     }
     const S = trf.sessions, grey = h.css("--muted");
     const traces = [], annotations = [], n = comps.length, legend = new Set();
+    const ranges = [];
     comps.forEach(([vKey, sKey, label], k) => {
       const ax = k === 0 ? "" : String(k + 1);
+      // Robust range from the selected series: median ± 5 robust standard deviations (at least
+      // 3 median formal errors). Points outside are drawn as triangles on the edge.
+      const main = window_(trf, series, f, vKey, sKey).pts;
+      const vals = main.map((p) => p.v), med = median(vals);
+      const half = Math.max(5 * 1.4826 * median(vals.map((v) => Math.abs(v - med))),
+        3 * median(main.map((p) => p.s)), 1);
+      const lo = med - half, hi = med + half;
+      ranges.push([lo - 0.04 * half, hi + 0.04 * half]);
+      let off = 0;
       const add = (s, isRef) => {
         if (!s) return;
         const w = window_(trf, s, f, vKey, sKey);
+        if (!isRef) off = w.pts.filter((p) => p.v < lo || p.v > hi).length;
         const trace = (pts, sys) => ({
           type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
-          x: pts.map((p) => h.mjdToDate(S.mjd[p.i])), y: pts.map((p) => p.v),
-          error_y: isRef ? undefined : { type: "data", array: pts.map((p) => p.s), color: sys.soft, thickness: 1, width: 0 },
-          marker: { color: isRef ? grey : sys.color, size: isRef ? 5 : 6, opacity: isRef ? 0.6 : 1 },
-          customdata: pts.map((p) => [S.code[p.i].toUpperCase(), p.s, S.type[p.i]]),
-          hovertemplate: `<b>%{y:+.1f} mm</b> ± %{customdata[1]:.1f}<br>%{customdata[0]} (%{customdata[2]})<br>%{x|%Y-%m-%d}<extra>${isRef ? "IVS" : ""}</extra>`,
+          x: pts.map((p) => h.mjdToDate(S.mjd[p.i])), y: pts.map((p) => Math.min(hi, Math.max(lo, p.v))),
+          error_y: isRef ? undefined : { type: "data", array: pts.map((p) => (p.v < lo || p.v > hi ? 0 : p.s)), color: sys.soft, thickness: 1, width: 0 },
+          marker: { color: isRef ? grey : sys.color, size: isRef ? 5 : 6, opacity: isRef ? 0.6 : 1,
+            symbol: pts.map((p) => (p.v > hi ? "triangle-up" : p.v < lo ? "triangle-down" : "circle")) },
+          customdata: pts.map((p) => [S.code[p.i].toUpperCase(), p.s, S.type[p.i], p.v]),
+          hovertemplate: `<b>%{customdata[3]:+.1f} mm</b> ± %{customdata[1]:.1f}<br>%{customdata[0]} (%{customdata[2]})<br>%{x|%Y-%m-%d}<extra>${isRef ? "IVS" : ""}</extra>`,
         });
         if (isRef) {
           if (w.pts.length) traces.push({ ...trace(w.pts, {}), name: "IVS combined", legendgroup: "ivs", showlegend: !legend.has("ivs") });
@@ -77,14 +97,15 @@
         }
         if (!isRef) {
           annotations.push({
-            text: `<b>${label}</b>  WRMS ${h.fmt(w.st && w.st.wrms, 1)} mm · N ${w.st ? w.st.n : 0}`,
+            text: `<b>${label}</b>  WRMS ${h.fmt(w.st && w.st.wrms, 1)} mm · N ${w.st ? w.st.n : 0}` +
+              (off ? ` · ${off} off-scale ▲▼` : "") + (w.dropped ? ` · ${w.dropped} rejected` : ""),
             xref: "paper", yref: "y" + ax + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom",
             showarrow: false, font: { size: 12, color: h.css("--ink") },
           });
         }
       };
-      add(ivsSeries, true);
       add(series, false);
+      add(ivsSeries, true);
     });
     const layout = h.baseLayout({
       showlegend: true, legend: h.legendTop,
@@ -92,7 +113,7 @@
       margin: { l: 56, r: 16, t: 44, b: 36 }, xaxis: { type: "date", gridcolor: h.css("--grid") },
     });
     comps.forEach((_, k) => {
-      layout["yaxis" + (k === 0 ? "" : k + 1)] = { title: { text: "mm" }, gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") };
+      layout["yaxis" + (k === 0 ? "" : k + 1)] = { title: { text: "mm" }, range: ranges[k], gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") };
     });
     Plotly.react(div, traces, layout, h.config);
   }
@@ -218,9 +239,12 @@
     const rows = Math.ceil(panels.length / cols);
     const color = h.css("--series"), grey = h.css("--muted");
     const ivs = per.get(trf.combined_ac) || [];
-    const allW = panels.flatMap((a) => per.get(a.key).map((p) => p.w)).sort((p, q) => p - q);
-    const ymax = (allW[Math.floor(allW.length * 0.97)] || 10) * 1.15;
     const xmax = Math.max(...Object.values(trf.baselines)) * 1.03;
+    // Shared scale tied to the typical AC: 2.5 x the median fitted WRMS at the longest baseline.
+    // Weak ACs and single bad baselines do not stretch it; points above sit on the top edge.
+    const atMax = panels.map((a) => fits.get(a.key)).filter(Boolean).map((ft) => Math.sqrt(ft.a ** 2 + (ft.b * xmax) ** 2));
+    const allW = panels.flatMap((a) => per.get(a.key).map((p) => p.w)).sort((p, q) => p - q);
+    const ymax = atMax.length ? 2.5 * median(atMax) : (allW[Math.floor(allW.length * 0.9)] || 10) * 1.2;
     const traces = [], annotations = [], layout = h.baseLayout({
       height: 40 + 230 * rows, grid: { rows, columns: cols, pattern: "independent", xgap: 0.08, ygap: 0.28 },
       margin: { l: 50, r: 16, t: 24, b: 40 }, annotations,
@@ -229,14 +253,16 @@
       const ax = k === 0 ? "" : String(k + 1);
       if (a.key !== trf.combined_ac && ivs.length) {
         traces.push({ type: "scatter", mode: "markers", xaxis: "x" + ax, yaxis: "y" + ax,
-          x: ivs.map((p) => p.L), y: ivs.map((p) => p.w), marker: { color: grey, size: 4, opacity: 0.45 },
+          x: ivs.map((p) => p.L), y: ivs.map((p) => Math.min(p.w, ymax * 0.985)), marker: { color: grey, size: 4, opacity: 0.45 },
           hoverinfo: "skip" });
       }
       const p = per.get(a.key);
+      const top = ymax * 0.985, off = p.filter((q) => q.w > ymax).length;
       traces.push({ type: "scatter", mode: "markers", xaxis: "x" + ax, yaxis: "y" + ax,
-        x: p.map((q) => q.L), y: p.map((q) => q.w), marker: { color, size: 6 },
-        customdata: p.map((q) => [blName(trf, q.bl), q.n, a.key, q.bl]),
-        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{y:.1f} mm</b> · N %{customdata[1]}<extra>${a.name}</extra>` });
+        x: p.map((q) => q.L), y: p.map((q) => Math.min(q.w, top)),
+        marker: { color, size: 6, symbol: p.map((q) => (q.w > ymax ? "triangle-up" : "circle")) },
+        customdata: p.map((q) => [blName(trf, q.bl), q.n, a.key, q.bl, q.w]),
+        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{customdata[4]:.1f} mm</b> · N %{customdata[1]}<extra>${a.name}</extra>` });
       const ft = fits.get(a.key);
       if (ft) {
         const xs = Array.from({ length: 50 }, (_, i) => (xmax * i) / 49);
@@ -245,7 +271,8 @@
           hoverinfo: "skip" });
       }
       annotations.push({
-        text: `<b>${a.name}</b>` + (ft ? `  a ${ft.a.toFixed(1)} mm · b ${(ft.b * 1000).toFixed(2)} ppb` : ""),
+        text: `<b>${a.name}</b>` + (ft ? `  a ${ft.a.toFixed(1)} mm · b ${(ft.b * 1000).toFixed(2)} ppb` : "") +
+          (off ? ` · ${off} above ${ymax.toFixed(0)} mm ▲` : ""),
         xref: "x" + ax + " domain", yref: "y" + ax + " domain", x: 0, y: 1.02, xanchor: "left", yanchor: "bottom",
         showarrow: false, font: { size: 12, color: h.css("--ink") },
       });

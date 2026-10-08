@@ -58,3 +58,12 @@ def test_align_removes_rigid_motion():
     xa, _ = trf.align(x, np.eye(18) * 1e-6, ref, np.arange(5))
     assert np.abs(xa[:5] - ref[:5]).max() < 1e-4
     assert np.linalg.norm(xa[5] - ref[5]) == pytest.approx(0.05, abs=1e-3)
+
+
+def test_detrend_is_robust_to_broken_solutions():
+    t = np.arange(40.0) * 7
+    v = 0.01 * t + np.random.default_rng(1).normal(0, 3, 40)
+    v[5] += 30000.0  # one solution kilometres off must not bend the trend for the others
+    res = trf._detrend(t, v, np.full(40, 3.0))
+    assert np.abs(np.delete(res, 5)).max() < 15
+    assert res[5] > 29000

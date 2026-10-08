@@ -43,6 +43,7 @@ SINGULAR = 100.0      # stations with formal errors > SINGULAR x the solution me
 MAX_DATUM_DEV = 0.20  # m: datum stations further than this from ITRF2020-u2024 after alignment
                       #    (or 5x the robust scatter of the others) are removed from the datum
 MAX_DEV = 0.50        # m: positions further off than this are not used at all
+MAX_FROM_ITRF = 1.0     # m: stations further from ITRF2020-u2024 after alignment are broken (no baselines)
 
 
 # ---- 1. discovery ------------------------------------------------------------------------------
@@ -176,11 +177,24 @@ def align(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum: np.ndarray):
 
 
 def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
-    """Residuals about a weighted linear trend."""
+    """Residuals about a weighted linear trend, fitted robustly: points further than 5 robust
+    standard deviations from the trend are excluded from the fit (twice), so that single broken
+    solutions cannot bend the trend for all others. Residuals are returned for every point."""
     w = 1 / s**2
     A = np.vstack([np.ones_like(t), (t - t.mean()) / 365.25]).T
-    coef = np.linalg.lstsq(A * np.sqrt(w)[:, None], v * np.sqrt(w), rcond=None)[0]
-    return v - A @ coef
+    use = np.ones(len(v), bool)
+    for _ in range(3):
+        coef = np.linalg.lstsq(A[use] * np.sqrt(w[use])[:, None], v[use] * np.sqrt(w[use]), rcond=None)[0]
+        res = v - A @ coef
+        med = np.median(res[use])
+        rsd = 1.4826 * np.median(np.abs(res[use] - med))
+        if rsd == 0:
+            break
+        new = np.abs(res - med) <= 5 * rsd
+        if new.sum() < 3 or (new == use).all():
+            break
+        use = new
+    return res
 
 
 def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5) -> dict:
@@ -220,6 +234,10 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
             datum.pop(int(np.argmax(dev)))  # drop the worst datum station and align again
         if aligned:
             xa, Ca = aligned
+            # stations still far from ITRF2020-u2024 after alignment are broken: no baselines either
+            for i, v in enumerate(r):
+                if v is not None and np.linalg.norm(xa[i] - refx[i]) > MAX_FROM_ITRF:
+                    ok[i] = False
             for i, v in enumerate(r):
                 if v is None or np.linalg.norm(xa[i] - refx[i]) > MAX_DEV:
                     continue
@@ -229,6 +247,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
                 pos[(d["ac"], codes[i])].append((sindex[d["session"]], d["epoch"], denu, senu))
         else:
             skipped += 1
+            continue  # no consistent datum: the solution is not trusted for baselines either
         for i in range(len(codes)):
             for j in range(i + 1, len(codes)):
                 if not (ok[i] and ok[j]):

@@ -56,7 +56,10 @@ multipliers on the diagonally scaled system); the solution is then moved onto IT
 at the session epoch by translation + rotation over the stations with a valid ITRF2020-u2024
 solution (matched by CDP code and DOMES), i.e. NNT/NNR w.r.t. ITRF2020-u2024. Robustness:
 stations with formal errors > 100x the solution median are dropped (singular), datum stations
-that are clear outliers are removed iteratively, positions > 0.5 m off are ignored. Verified:
+that are clear outliers are removed iteratively, positions > 0.5 m off are ignored, stations
+> 1 m from ITRF2020-u2024 after alignment give no baselines, and solutions without a consistent
+datum are not used at all. Trends are fitted robustly (5 robust sigma, iterated); the site rejects
+sessions beyond 5 robust sigma by default before computing WRMS (switchable). Verified:
 solving GSFC's normal equations reproduces GSFC's own estimates; the ITRF reader reproduces
 VIE's ITRF2020-u2024 a priori to < 1 mm. Only small extracts are kept; a fetch run processes
 new files within a time budget (first full pass ~1 h for ~11,000 files).

@@ -56,6 +56,7 @@
     if (state.from) $("f-from").value = state.from;
     if (state.to) $("f-to").value = state.to;
     $("f-clip").checked = state.clip === "1";
+    $("f-robust").checked = state.robust !== "0";
 
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const types = state.types ? state.types.split(",") : allTypes;
@@ -76,7 +77,7 @@
     $("f-acs").append(all);
 
     if (state.comp) $("f-comp").value = state.comp;
-    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-comp"]) {
+    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
       $(id).addEventListener("change", render);
     }
     document.querySelectorAll("#stats th").forEach((th) =>
@@ -95,6 +96,7 @@
     set("f-ref", state.ref); set("f-range", state.range); set("f-from", state.from);
     set("f-to", state.to); set("f-comp", state.comp);
     if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
+    if (state.robust !== undefined) $("f-robust").checked = state.robust !== "0";
     if (state.types) {
       const t = state.types.split(",");
       $("f-types").querySelectorAll("input").forEach((i) => (i.checked = t.includes(i.value)));
@@ -120,12 +122,12 @@
     }
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
-      types: checked("f-types"), acs: checked("f-acs"), clip: $("f-clip").checked, from, to,
+      types: checked("f-types"), acs: checked("f-acs"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
       comp: $("f-comp").value,
     };
     writeHash({
       param: f.param, ref: f.ref, range, types: f.types.join(","), acs: f.acs.join(","),
-      clip: f.clip ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
+      clip: f.clip ? "1" : "0", robust: f.robust ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
     });
     return f;
   }
