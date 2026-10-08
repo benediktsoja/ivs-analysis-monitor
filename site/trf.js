@@ -54,21 +54,27 @@
       $(div).replaceChildren(p);
       return;
     }
-    const S = trf.sessions, color = h.css("--series"), grey = h.css("--muted");
-    const traces = [], annotations = [], n = comps.length;
+    const S = trf.sessions, grey = h.css("--muted");
+    const traces = [], annotations = [], n = comps.length, legend = new Set();
     comps.forEach(([vKey, sKey, label], k) => {
       const ax = k === 0 ? "" : String(k + 1);
       const add = (s, isRef) => {
         if (!s) return;
         const w = window_(trf, s, f, vKey, sKey);
-        traces.push({
+        const trace = (pts, sys) => ({
           type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
-          x: w.pts.map((p) => h.mjdToDate(S.mjd[p.i])), y: w.pts.map((p) => p.v),
-          error_y: isRef ? undefined : { type: "data", array: w.pts.map((p) => p.s), color: h.css("--series-soft"), thickness: 1, width: 0 },
-          marker: { color: isRef ? grey : color, size: isRef ? 5 : 6, opacity: isRef ? 0.6 : 1 },
-          customdata: w.pts.map((p) => [S.code[p.i].toUpperCase(), p.s]),
-          hovertemplate: `<b>%{y:+.1f} mm</b> ± %{customdata[1]:.1f}<br>%{customdata[0]}<br>%{x|%Y-%m-%d}<extra>${isRef ? "IVS" : ""}</extra>`,
+          x: pts.map((p) => h.mjdToDate(S.mjd[p.i])), y: pts.map((p) => p.v),
+          error_y: isRef ? undefined : { type: "data", array: pts.map((p) => p.s), color: sys.soft, thickness: 1, width: 0 },
+          marker: { color: isRef ? grey : sys.color, size: isRef ? 5 : 6, opacity: isRef ? 0.6 : 1 },
+          customdata: pts.map((p) => [S.code[p.i].toUpperCase(), p.s, S.type[p.i]]),
+          hovertemplate: `<b>%{y:+.1f} mm</b> ± %{customdata[1]:.1f}<br>%{customdata[0]} (%{customdata[2]})<br>%{x|%Y-%m-%d}<extra>${isRef ? "IVS" : ""}</extra>`,
         });
+        if (isRef) {
+          if (w.pts.length) traces.push({ ...trace(w.pts, {}), name: "IVS combined", legendgroup: "ivs", showlegend: !legend.has("ivs") });
+          legend.add("ivs");
+        } else {
+          traces.push(...h.bySystem(w.pts, (p) => S.type[p.i], trace, legend));
+        }
         if (!isRef) {
           annotations.push({
             text: `<b>${label}</b>  WRMS ${h.fmt(w.st && w.st.wrms, 1)} mm · N ${w.st ? w.st.n : 0}`,
@@ -81,8 +87,9 @@
       add(series, false);
     });
     const layout = h.baseLayout({
+      showlegend: true, legend: h.legendTop,
       height: 70 + 170 * n, grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.3 }, annotations,
-      margin: { l: 56, r: 16, t: 20, b: 36 }, xaxis: { type: "date", gridcolor: h.css("--grid") },
+      margin: { l: 56, r: 16, t: 44, b: 36 }, xaxis: { type: "date", gridcolor: h.css("--grid") },
     });
     comps.forEach((_, k) => {
       layout["yaxis" + (k === 0 ? "" : k + 1)] = { title: { text: "mm" }, gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") };

@@ -139,7 +139,7 @@
   }
 
   function renderVf(ops, sel, h) {
-    const S = ops.sessions, color = h.css("--series");
+    const S = ops.sessions, legend = new Set();
     const panels = sel.rows.map((r) => ({ r, pts: r.cells.filter((c) => c.st === 1 && c.vf !== null) })).filter((p) => p.pts.length);
     if (!panels.length) return empty("c-vf", "No variance factors for this selection (protocols exist from 2023).");
     const n = panels.length, traces = [], annotations = [];
@@ -149,12 +149,12 @@
     const over = (p) => p.pts.filter((c) => c.vf > top).length;
     panels.forEach((p, k) => {
       const ax = k === 0 ? "" : String(k + 1);
-      traces.push({
+      traces.push(...h.bySystem(p.pts, (c) => S.type[c.i], (pts, sys) => ({
         type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
-        x: p.pts.map((c) => h.mjdToDate(S.mjd[c.i])), y: p.pts.map((c) => c.vf),
-        marker: { color, size: 6 }, customdata: p.pts.map((c) => S.code[c.i].toUpperCase()),
+        x: pts.map((c) => h.mjdToDate(S.mjd[c.i])), y: pts.map((c) => c.vf),
+        marker: { color: sys.color, size: 6 }, customdata: pts.map((c) => `${S.code[c.i].toUpperCase()} (${S.type[c.i]})`),
         hovertemplate: `<b>%{y:.2f}</b><br>%{customdata}<br>%{x|%Y-%m-%d}<extra>${p.r.ac.name}</extra>`,
-      });
+      }), legend));
       annotations.push({
         text: `<b>${p.r.ac.name}</b>  median ${h.fmt(median(p.pts.map((c) => c.vf)))}` +
           (over(p) ? ` · ${over(p)} above ${h.fmt(top, 1)}` : ""),
@@ -163,8 +163,9 @@
       });
     });
     const layout = h.baseLayout({
+      showlegend: true, legend: h.legendTop,
       height: 70 + 110 * n, grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.4 }, annotations,
-      margin: { l: 56, r: 16, t: 20, b: 36 }, xaxis: { type: "date", gridcolor: h.css("--grid") },
+      margin: { l: 56, r: 16, t: 44, b: 36 }, xaxis: { type: "date", gridcolor: h.css("--grid") },
       shapes: panels.map((_, k) => ({
         type: "line", xref: "paper", x0: 0, x1: 1, yref: "y" + (k === 0 ? "" : k + 1), y0: 1, y1: 1,
         line: { color: h.css("--axis"), width: 1.5 },

@@ -218,6 +218,31 @@
   }
   const config = { displaylogo: false, responsive: true };
 
+  // Observing systems: legacy S/X (R1, R4, ...) and VGOS (VO). Session plots colour points by
+  // system and show one legend entry per system that appears in the plot.
+  const VGOS_TYPES = new Set(["VO"]);
+  function systems() {
+    return [
+      { key: "legacy", name: "Legacy S/X", color: css("--legacy"), soft: css("--series-soft"), has: (t) => !VGOS_TYPES.has(t) },
+      { key: "vgos", name: "VGOS", color: css("--vgos"), soft: css("--vgos-soft"), has: (t) => VGOS_TYPES.has(t) },
+    ];
+  }
+  // One trace per system for the points `pts` (typeOf(p) gives the session type); `make(sel, sys)`
+  // builds the trace for the selected points. `legend` is a Set shared by the whole plot.
+  function bySystem(pts, typeOf, make, legend) {
+    const out = [];
+    for (const sys of systems()) {
+      const sel = pts.filter((p) => sys.has(typeOf(p)));
+      if (!sel.length) continue;
+      const t = make(sel, sys);
+      t.name = sys.name; t.legendgroup = sys.key; t.showlegend = !legend.has(sys.key);
+      legend.add(sys.key);
+      out.push(t);
+    }
+    return out;
+  }
+  const legendTop = { orientation: "h", x: 1, xanchor: "right", y: 1, yanchor: "bottom", font: { size: 12 } };
+
   function renderBars(items, unit) {
     const names = items.map((i) => i.name);
     const color = css("--series");
@@ -255,16 +280,17 @@
     };
     const lim = Math.max(...panels.map(robust), 1);
     const outside = (r) => r.pts.filter((p) => Math.abs(p.v) > lim).length;
+    const legend = new Set();
     panels.forEach((r, k) => {
       const ax = k === 0 ? "" : String(k + 1);
-      traces.push({
+      traces.push(...bySystem(r.pts, (p) => p.type, (pts, sys) => ({
         type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
-        x: r.pts.map((p) => mjdToDate(p.mjd)), y: r.pts.map((p) => p.v),
-        error_y: { type: "data", array: r.pts.map((p) => p.f), color: css("--series-soft"), thickness: 1, width: 0 },
-        marker: { color, size: 6 },
-        customdata: r.pts.map((p) => [p.code.toUpperCase(), p.type, p.f]),
+        x: pts.map((p) => mjdToDate(p.mjd)), y: pts.map((p) => p.v),
+        error_y: { type: "data", array: pts.map((p) => p.f), color: sys.soft, thickness: 1, width: 0 },
+        marker: { color: sys.color, size: 6 },
+        customdata: pts.map((p) => [p.code.toUpperCase(), p.type, p.f]),
         hovertemplate: `<b>%{y:+.1f} ${unit}</b> ± %{customdata[2]:.1f}<br>%{customdata[0]} (%{customdata[1]})<br>%{x|%Y-%m-%d}<extra>${r.ac.name}</extra>`,
-      });
+      }), legend));
       annotations.push({
         text: `<b>${r.ac.name}</b>  WRMS ${fmt(r.st.wrms, 1)} · N ${r.st.n}` +
           (outside(r) ? ` · ${outside(r)} off-scale` : ""),
@@ -273,9 +299,10 @@
       });
     });
     const layout = baseLayout({
-      height: 70 + 130 * n,
+      showlegend: true, legend: legendTop,
+      height: 94 + 130 * n,
       grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.35 },
-      annotations, margin: { l: 56, r: 16, t: 20, b: 36 },
+      annotations, margin: { l: 56, r: 16, t: 44, b: 36 },
       xaxis: { type: "date", gridcolor: css("--grid"), linecolor: css("--axis") },
     });
     panels.forEach((_, k) => {
@@ -290,7 +317,7 @@
   function render() {
     const f = currentFilters();
     showView();
-    const helpers = { css, baseLayout, config, mjdToDate, fmt };
+    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop };
     if (view === "ops") {
       if (ops) window.IvsOps.render(ops, f, helpers);
       return;
