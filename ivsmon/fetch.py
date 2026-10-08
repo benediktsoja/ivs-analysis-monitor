@@ -29,7 +29,7 @@ import requests
 log = logging.getLogger(__name__)
 
 HREF = re.compile(r"""href=["']?([^"' >?#]+)""", re.I)
-USER_AGENT = "IVSAcoMonitor (+https://github.com/benediktsoja/IVSACoMonitor)"
+USER_AGENT = "IVS Analysis Monitor (+https://github.com/benediktsoja/ivs-analysis-monitor)"
 
 
 class _Client:
