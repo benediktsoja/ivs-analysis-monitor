@@ -101,17 +101,25 @@
   }
 
   // ---- windows ---------------------------------------------------------------------------
-  function windows(f, h) {
-    const now = Math.floor(Date.now() / 86400e3 + 40587);
+  // Products arrive weeks after a session, so the recent window ends at the latest session with
+  // results in each source (EOP, combination protocols, SINEX), not today.
+  function windows(f, h, end, eopSessions) {
+    const today = Math.floor(Date.now() / 86400e3 + 40587);
     const days = Number($("f-recent").value) || 90;
+    const now = Number.isFinite(end) ? Math.floor(end) + 1 : today;
     const from = now - days, active = new Set();
-    const S = window.__dashEop.sessions;
+    const S = eopSessions;
     for (let i = 0; i < S.mjd.length; i++) {
       if (S.mjd[i] < from || !f.types.includes(S.type[i])) continue;
       for (const sys of h.systems()) if (sys.has(S.type[i])) active.add(sys.key);
     }
-    return { now, days, from, priorFrom: from - PRIOR_DAYS, active };
+    return { today, now, end, days, from, priorFrom: from - PRIOR_DAYS, active };
   }
+  const latest = (S, f, ok = () => true) => {
+    let m = -Infinity;
+    for (let i = 0; i < S.mjd.length; i++) if (f.types.includes(S.type[i]) && ok(i)) m = Math.max(m, S.mjd[i]);
+    return m;
+  };
 
   // ---- per-AC rows -------------------------------------------------------------------------
   const EOP_COLS = ["xpol", "ypol", "ut1", "dx", "dy"];
@@ -294,7 +302,7 @@
     }
   }
 
-  function renderAcs(data, ops, trf, w, f, h) {
+  function renderAcs(data, ops, trf, w, wO, wT, f, h) {
     const types = new Set(f.types);
     const acs = data.acs.filter((a) => f.acs.includes(a.key));
     for (const a of ops ? ops.acs : []) if (f.acs.includes(a.key) && !acs.some((x) => x.key === a.key)) acs.push(a);
@@ -302,13 +310,13 @@
     const rows = acs.map((ac) => {
       const comb = ac.key === data.combined_ac;
       // Delivery and combination columns do not apply to the combined solution itself.
-      const opc = ops && !comb ? opsCells(ops, ac, w, f) : [];
+      const opc = ops && !comb ? opsCells(ops, ac, wO, f) : [];
       const cells = [...opc, ...eopCells(data, ac, w, f, h)];
       if (trf) {
         const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
-          name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", w, types), w, "mm", 1, h) }));
+          name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wT, types), wT, "mm", 1, h) }));
         const bl = trf.bl.filter((s) => s.ac === ac.key).map((s) => ({
-          name: s.bl.split("-").map((c) => trf.stations[c] || c).join("–"), a: assessBySystem(trfPts(trf, s, "v", "s", w, types), w, "mm", 1, h) }));
+          name: s.bl.split("-").map((c) => trf.stations[c] || c).join("–"), a: assessBySystem(trfPts(trf, s, "v", "s", wT, types), wT, "mm", 1, h) }));
         cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), trfCell(bl, "baselines", "#bl?range=1095"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
       const overall = worst(cells.map((c) => c.status));
@@ -386,7 +394,7 @@
       const ov = document.createElement("td");
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
       const last = document.createElement("td");
-      last.textContent = `${Math.round(w.now - lastM)} d ago`;
+      last.textContent = `${Math.round(w.today - lastM)} d ago`;
       const nr = document.createElement("td"); nr.textContent = String(nRecent);
       tr.append(td0, ov, last, nr);
       const pick = (comp) => () => { window.IvsTrf.pick("sta", ivs, s.st); location.hash = `#sta?comp=${comp}&range=1095`; };
@@ -406,17 +414,28 @@
     tiles("dash-sta-tiles", counts, "stations");
     recentOther.sort((p, q) => q.lastM - p.lastM);
     $("dash-sta-idle").textContent = recentOther.length
-      ? `Not observed in the recent window (last session): ` + recentOther.map((x) => `${x.name} (${Math.round(w.now - x.lastM)} d)`).join(", ") + "."
+      ? `Not observed in the recent window (last session): ` + recentOther.map((x) => `${x.name} (${Math.round(w.today - x.lastM)} d)`).join(", ") + "."
       : "";
   }
 
   function render(data, ops, trf, f, h) {
-    window.__dashEop = data;
-    const w = windows(f, h);
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
-    $("dash-window").textContent = `Recent: ${d(w.from)} – today, compared with ${d(w.priorFrom)} – ${d(w.from)} · ${f.types.join(", ")}`;
-    renderAcs(data, ops, trf, w, f, h);
-    if (trf) renderStations(trf, w, f, h);
+    const eEnd = latest(data.sessions, f);
+    const w = windows(f, h, eEnd, data.sessions);
+    const delivered = new Set();
+    if (ops) ops.cells.st.forEach((st, k) => { if (st > 0) delivered.add(ops.cells.i[k]); });
+    const oEnd = ops ? latest(ops.sessions, f, (i) => delivered.has(i)) : NaN;
+    const wO = ops ? windows(f, h, oEnd, data.sessions) : w;
+    const wT = trf ? windows(f, h, latest(trf.sessions, f), data.sessions) : w;
+    const age = (x) => (Number.isFinite(x.end) ? `${d(x.end)} (${Math.round(x.today - x.end)} d ago)` : "–");
+    // Results normally lag 2-4 weeks; much older means the update or the data flow stalled.
+    const stale = Number.isFinite(eEnd) && w.today - eEnd > 45;
+    $("dash-window").textContent = `Recent: the last ${w.days} days of results, compared with the two years before · ` +
+      `latest results: EOP ${age(w)}, protocols ${age(wO)}` + (trf ? `, SINEX ${age(wT)}` : "") +
+      (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
+    $("dash-window").classList.toggle("flag", stale);
+    renderAcs(data, ops, trf, w, wO, wT, f, h);
+    if (trf) renderStations(trf, wT, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }
 
