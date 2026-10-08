@@ -137,6 +137,7 @@
     <div data-view="sta" hidden>
       <section class="card">
         <h2>Station position repeatability by AC [mm]</h2>
+        <p class="note">Click a column header to sort.</p>
         <div class="table-wrap">
           <table id="sta-summary">
             <thead><tr><th>AC</th><th>Stations</th><th>Solutions</th><th>Median WRMS E</th><th>Median WRMS N</th><th>Median WRMS U</th></tr></thead>
@@ -166,14 +167,15 @@
         <h2>Baseline length repeatability by AC</h2>
         <div class="table-wrap">
           <table id="bl-summary">
-            <thead><tr><th>AC</th><th>Baselines</th><th>a [mm]</th><th>b [ppb]</th><th>Median WRMS [mm]</th></tr></thead>
+            <thead></thead>
             <tbody></tbody>
           </table>
         </div>
         <p class="note">Baseline lengths from each AC session solution (independent of the datum), residuals about
           a linear trend per baseline and AC (fitted 2020 onwards). WRMS in the selected period, baselines with at
           least 5 sessions; with outlier rejection on, sessions beyond 5 robust standard deviations are not used.
-          Fit: WRMS = √(a² + (b·L)²), robust (least absolute deviations).</p>
+          Legacy S/X (R1, R4) and VGOS (VO) sessions are evaluated and fitted separately:
+          WRMS = √(a² + (b·L)²), robust (least absolute deviations). Click a column header to sort.</p>
       </section>
       <section class="card">
         <h2>WRMS vs baseline length</h2>

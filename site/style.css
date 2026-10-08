@@ -72,6 +72,7 @@ th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--gr
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--ink-2); font-weight: 600; cursor: pointer; }
 th.sorted::after { content: " ▾"; }
+th.group { text-align: center; border-bottom: 1px solid var(--axis); }
 th.sorted.asc::after { content: " ▴"; }
 tr.combined td { color: var(--ink-2); font-style: italic; }
 td.flag { color: var(--critical); font-weight: 600; }

@@ -36,8 +36,34 @@
   const staName = (trf, code) => trf.stations[code] || code;
   const blName = (trf, key) => key.split("-").map((c) => staName(trf, c)).join("–");
 
+  // Tables: rows are {combined, cells: [text...], keys: [sort value...]}; clicking a header sorts
+  // by that column (again: reverse). Sort state is kept per table.
+  const sortState = {};
+  let rerender = null;
   function fillTable(id, rows) {
-    const tb = document.querySelector(`#${id} tbody`);
+    const st = sortState[id];
+    if (st) {
+      rows.sort((a, b) => {
+        const x = a.keys[st.col], y = b.keys[st.col];
+        const c = typeof x === "string" ? x.localeCompare(y)
+          : (Number.isFinite(x) ? x : Infinity) - (Number.isFinite(y) ? y : Infinity);
+        return st.asc ? c : -c;
+      });
+    }
+    const table = $(id);
+    table.querySelectorAll("thead tr:last-child th").forEach((th, k) => {
+      th.classList.toggle("sorted", !!st && st.col === k);
+      th.classList.toggle("asc", !!st && st.col === k && st.asc);
+      if (!th.dataset.bound) {
+        th.dataset.bound = "1";
+        th.addEventListener("click", () => {
+          const cur = sortState[id];
+          sortState[id] = { col: k, asc: cur && cur.col === k ? !cur.asc : k === 0 };
+          if (rerender) rerender();
+        });
+      }
+    });
+    const tb = table.querySelector("tbody");
     tb.replaceChildren();
     for (const r of rows) {
       const tr = document.createElement("tr");
@@ -132,10 +158,11 @@
     // summary table
     fillTable("sta-summary", acs.map((a) => {
       const rs = [...stats.entries()].filter(([k]) => k.startsWith(a.key + "|")).map(([, v]) => v);
+      const keys = [a.name, rs.length, rs.reduce((p, r) => p + r.u.n, 0),
+        ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms)))];
       return {
-        combined: a.key === trf.combined_ac,
-        cells: [a.name, String(rs.length), String(rs.reduce((p, r) => p + r.u.n, 0)),
-          ...["e", "n", "u"].map((c) => h.fmt(median(rs.map((r) => r[c].wrms)), 1))],
+        combined: a.key === trf.combined_ac, keys,
+        cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3).map((x) => h.fmt(x, 1))],
       };
     }));
     // heatmap: stations (rows) x ACs (columns)
@@ -213,23 +240,45 @@
   function renderBaselines(trf, f, h) {
     const acs = acList(trf, f);
     const byKey = new Map(trf.bl.map((s) => [s.ac + "|" + s.bl, s]));
-    const per = new Map(acs.map((a) => [a.key, []]));
-    for (const s of trf.bl) {
-      if (!per.has(s.ac)) continue;
-      const w = window_(trf, s, f, "v", "s");
-      if (w.st && w.st.n >= MIN_N) per.get(s.ac).push({ bl: s.bl, L: trf.baselines[s.bl], w: w.st.wrms, n: w.st.n });
+    // Repeatability per observing system: legacy S/X (R1, R4) and VGOS are fitted separately.
+    const systems = h.systems().filter((sys) => f.types.some(sys.has));
+    const per = new Map(acs.map((a) => [a.key, Object.fromEntries(systems.map((sys) => [sys.key, []]))]));
+    for (const sys of systems) {
+      const fs = { ...f, types: f.types.filter(sys.has) };
+      for (const s of trf.bl) {
+        if (!per.has(s.ac)) continue;
+        const w = window_(trf, s, fs, "v", "s");
+        if (w.st && w.st.n >= MIN_N) per.get(s.ac)[sys.key].push({ bl: s.bl, L: trf.baselines[s.bl], w: w.st.wrms, n: w.st.n });
+      }
     }
-    const fits = new Map(acs.map((a) => [a.key, fitAB(per.get(a.key))]));
+    const fits = new Map(acs.map((a) => [a.key, Object.fromEntries(systems.map((sys) => [sys.key, fitAB(per.get(a.key)[sys.key])]))]));
+
+    // summary table: one block of columns per system
+    const head = $("bl-summary").querySelector("thead");
+    head.innerHTML = "";
+    const r1 = document.createElement("tr"), r2 = document.createElement("tr");
+    const th = (text, attrs = {}) => { const e = document.createElement("th"); e.textContent = text; Object.assign(e, attrs); return e; };
+    r1.append(th("", {}));
+    r2.append(th("AC"));
+    for (const sys of systems) {
+      const g = th(sys.name, { colSpan: 4 });
+      g.className = "group";
+      r1.append(g);
+      ["Baselines", "a [mm]", "b [ppb]", "Median WRMS [mm]"].forEach((t) => r2.append(th(t)));
+    }
+    head.append(r1, r2);
     fillTable("bl-summary", acs.map((a) => {
-      const p = per.get(a.key), ft = fits.get(a.key);
-      return {
-        combined: a.key === trf.combined_ac,
-        cells: [a.name, String(p.length), ft ? ft.a.toFixed(1) : "–", ft ? (ft.b * 1000).toFixed(2) : "–",
-          h.fmt(median(p.map((x) => x.w)), 1)],
-      };
+      const keys = [a.name], cells = [a.name];
+      for (const sys of systems) {
+        const p = per.get(a.key)[sys.key], ft = fits.get(a.key)[sys.key], med = median(p.map((x) => x.w));
+        keys.push(p.length, ft ? ft.a : NaN, ft ? ft.b * 1000 : NaN, med);
+        cells.push(String(p.length), ft ? ft.a.toFixed(1) : "–", ft ? (ft.b * 1000).toFixed(2) : "–", h.fmt(med, 1));
+      }
+      return { combined: a.key === trf.combined_ac, keys, cells };
     }));
 
-    const panels = acs.filter((a) => per.get(a.key).length);
+    const count = (a) => systems.reduce((n, sys) => n + per.get(a.key)[sys.key].length, 0);
+    const panels = acs.filter((a) => count(a));
     if (!panels.length) {
       Plotly.purge("c-bl-panels");
       $("c-bl-panels").textContent = "No baseline has 5 or more sessions in this selection.";
@@ -237,61 +286,77 @@
     }
     const cols = window.innerWidth < 700 ? 1 : window.innerWidth < 1100 ? 2 : 3;
     const rows = Math.ceil(panels.length / cols);
-    const color = h.css("--series"), grey = h.css("--muted");
-    const ivs = per.get(trf.combined_ac) || [];
+    const grey = h.css("--muted");
+    const ivs = per.get(trf.combined_ac);
     const xmax = Math.max(...Object.values(trf.baselines)) * 1.03;
-    // Shared scale tied to the typical AC: 2.5 x the median fitted WRMS at the longest baseline.
-    // Weak ACs and single bad baselines do not stretch it; points above sit on the top edge.
-    const atMax = panels.map((a) => fits.get(a.key)).filter(Boolean).map((ft) => Math.sqrt(ft.a ** 2 + (ft.b * xmax) ** 2));
-    const allW = panels.flatMap((a) => per.get(a.key).map((p) => p.w)).sort((p, q) => p - q);
-    const ymax = atMax.length ? 2.5 * median(atMax) : (allW[Math.floor(allW.length * 0.9)] || 10) * 1.2;
+    // Shared scale tied to the typical AC: 2.5 x the median fitted WRMS at the longest baseline
+    // (legacy fits, or VGOS if only VGOS is selected). Points above sit on the top edge.
+    const scaleSys = systems[0].key;
+    const atMax = panels.map((a) => fits.get(a.key)[scaleSys]).filter(Boolean).map((ft) => Math.sqrt(ft.a ** 2 + (ft.b * xmax) ** 2));
+    const ymax = atMax.length ? 2.5 * median(atMax) : 50;
+    const top = ymax * 0.985, legend = new Set();
+    const height = 90 + 230 * rows;
     const traces = [], annotations = [], layout = h.baseLayout({
-      height: 40 + 230 * rows, grid: { rows, columns: cols, pattern: "independent", xgap: 0.08, ygap: 0.28 },
-      margin: { l: 50, r: 16, t: 24, b: 40 }, annotations,
+      // keep a strip above the first row for the legend, clear of the panel titles
+      height, grid: { rows, columns: cols, pattern: "independent", xgap: 0.08, ygap: 0.3,
+        domain: { x: [0, 1], y: [0, 1 - 46 / (height - 60)] } },
+      margin: { l: 50, r: 16, t: 20, b: 40 }, annotations, showlegend: true,
+      legend: { ...h.legendTop, x: 0, xanchor: "left", y: 1, yanchor: "top" },
     });
     panels.forEach((a, k) => {
       const ax = k === 0 ? "" : String(k + 1);
-      if (a.key !== trf.combined_ac && ivs.length) {
-        traces.push({ type: "scatter", mode: "markers", xaxis: "x" + ax, yaxis: "y" + ax,
-          x: ivs.map((p) => p.L), y: ivs.map((p) => Math.min(p.w, ymax * 0.985)), marker: { color: grey, size: 4, opacity: 0.45 },
+      const labels = [];
+      if (a.key !== trf.combined_ac && ivs) {
+        const ref = systems.flatMap((sys) => ivs[sys.key]);
+        traces.push({ type: "scatter", mode: "markers", xaxis: "x" + ax, yaxis: "y" + ax, name: "IVS combined",
+          legendgroup: "ivs", showlegend: !legend.has("ivs"),
+          x: ref.map((p) => p.L), y: ref.map((p) => Math.min(p.w, top)), marker: { color: grey, size: 4, opacity: 0.4 },
           hoverinfo: "skip" });
+        legend.add("ivs");
       }
-      const p = per.get(a.key);
-      const top = ymax * 0.985, off = p.filter((q) => q.w > ymax).length;
-      traces.push({ type: "scatter", mode: "markers", xaxis: "x" + ax, yaxis: "y" + ax,
-        x: p.map((q) => q.L), y: p.map((q) => Math.min(q.w, top)),
-        marker: { color, size: 6, symbol: p.map((q) => (q.w > ymax ? "triangle-up" : "circle")) },
-        customdata: p.map((q) => [blName(trf, q.bl), q.n, a.key, q.bl, q.w]),
-        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{customdata[4]:.1f} mm</b> · N %{customdata[1]}<extra>${a.name}</extra>` });
-      const ft = fits.get(a.key);
-      if (ft) {
-        const xs = Array.from({ length: 50 }, (_, i) => (xmax * i) / 49);
-        traces.push({ type: "scatter", mode: "lines", xaxis: "x" + ax, yaxis: "y" + ax, x: xs,
-          y: xs.map((L) => Math.sqrt(ft.a ** 2 + (ft.b * L) ** 2)), line: { color: h.css("--ink-2"), width: 1.5 },
-          hoverinfo: "skip" });
+      for (const sys of systems) {
+        const p = per.get(a.key)[sys.key];
+        if (!p.length) continue;
+        const off = p.filter((q) => q.w > ymax).length;
+        traces.push({ type: "scatter", mode: "markers", xaxis: "x" + ax, yaxis: "y" + ax, name: sys.name,
+          legendgroup: sys.key, showlegend: !legend.has(sys.key),
+          x: p.map((q) => q.L), y: p.map((q) => Math.min(q.w, top)),
+          marker: { color: sys.color, size: 6, symbol: p.map((q) => (q.w > ymax ? "triangle-up" : "circle")) },
+          customdata: p.map((q) => [blName(trf, q.bl), q.n, a.key, q.bl, q.w]),
+          hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{customdata[4]:.1f} mm</b> · N %{customdata[1]}<extra>${a.name} ${sys.name}</extra>` });
+        legend.add(sys.key);
+        const ft = fits.get(a.key)[sys.key];
+        if (ft) {
+          const lmax = Math.max(...p.map((q) => q.L)) * 1.02;  // draw each fit only over its own baselines
+          const xs = Array.from({ length: 40 }, (_, i) => (lmax * i) / 39);
+          traces.push({ type: "scatter", mode: "lines", xaxis: "x" + ax, yaxis: "y" + ax, showlegend: false,
+            legendgroup: sys.key, x: xs, y: xs.map((L) => Math.sqrt(ft.a ** 2 + (ft.b * L) ** 2)),
+            line: { color: sys.color, width: 2 }, hoverinfo: "skip" });
+          labels.push(`${sys.key === "vgos" ? "VGOS" : "S/X"} ${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb`);
+        }
+        if (off) labels.push(`${off} ▲`);
       }
       annotations.push({
-        text: `<b>${a.name}</b>` + (ft ? `  a ${ft.a.toFixed(1)} mm · b ${(ft.b * 1000).toFixed(2)} ppb` : "") +
-          (off ? ` · ${off} above ${ymax.toFixed(0)} mm ▲` : ""),
+        text: `<b>${a.name}</b>  ` + labels.join(" · "),
         xref: "x" + ax + " domain", yref: "y" + ax + " domain", x: 0, y: 1.02, xanchor: "left", yanchor: "bottom",
-        showarrow: false, font: { size: 12, color: h.css("--ink") },
+        showarrow: false, font: { size: 11, color: h.css("--ink") },
       });
       layout["xaxis" + ax] = { range: [0, xmax], gridcolor: h.css("--grid"), title: k >= panels.length - cols ? { text: "km" } : undefined };
       layout["yaxis" + ax] = { range: [0, ymax], gridcolor: h.css("--grid"), title: k % cols === 0 ? { text: "mm" } : undefined };
     });
-    layout.showlegend = false;
     Plotly.react("c-bl-panels", traces, layout, h.config);
     $("c-bl-panels").removeAllListeners?.("plotly_click");
     $("c-bl-panels").on("plotly_click", (ev) => {
       const cd = ev.points[0].customdata;
       if (!cd) return;
-      pickBl = { ac: cd[2], key: cd[3] };
+      pickBl = { ac: cd[2], key: cd[3], user: true };
       renderBlDetail(trf, f, h, byKey);
     });
     if (!pickBl || !byKey.has(pickBl.ac + "|" + pickBl.key) || !f.acs.includes(pickBl.ac)) {
-      const a = panels.find((x) => x.key !== trf.combined_ac) || panels[0];
-      const best = per.get(a.key).sort((p, q) => q.n - p.n)[0];
-      pickBl = best ? { ac: a.key, key: best.bl } : null;
+      // Default: the IVS combined solution's baseline with the most sessions (else the first AC).
+      const a = panels.find((x) => x.key === trf.combined_ac) || panels[0];
+      const best = systems.flatMap((sys) => per.get(a.key)[sys.key]).sort((p, q) => q.n - p.n)[0];
+      pickBl = best ? { ac: a.key, key: best.bl, user: false } : null;
     }
     renderBlDetail(trf, f, h, byKey);
   }
@@ -302,11 +367,13 @@
     const ref = pickBl.ac === trf.combined_ac ? null : byKey.get(trf.combined_ac + "|" + pickBl.key);
     const acName = (trf.acs.find((a) => a.key === pickBl.ac) || {}).name || pickBl.ac;
     renderDetail("c-bl-detail", trf, s, ref, [["v", "s", "Length"]], f, h,
-      `${blName(trf, pickBl.key)} (${trf.baselines[pickBl.key]} km) · ${acName}` + (ref ? " (grey: IVS combined)" : ""),
+      `${pickBl.user ? "Selected" : "Example"} baseline: ${blName(trf, pickBl.key)} (${trf.baselines[pickBl.key]} km) · ${acName}` +
+      (ref ? " (grey: IVS combined)" : "") + (pickBl.user ? "" : " — click a point above to choose another"),
       "bl-detail-title");
   }
 
   function render(view, trf, f, h) {
+    rerender = () => render(view, trf, f, h);
     if (view === "sta") renderStations(trf, f, h);
     else renderBaselines(trf, f, h);
   }

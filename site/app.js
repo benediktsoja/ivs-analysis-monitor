@@ -319,7 +319,7 @@
   function render() {
     const f = currentFilters();
     showView();
-    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop };
+    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems };
     if (view === "ops") {
       if (ops) window.IvsOps.render(ops, f, helpers);
       return;
