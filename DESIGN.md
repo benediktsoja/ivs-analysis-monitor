@@ -7,18 +7,19 @@ Monitoring of IVS analysis-centre (AC) product quality, for the IVS Analysis Coo
 - **Sessions:** R1, R4, VGOS VO from 2020-01-01. Session types are configuration
   (`config/session_types.yaml`), so Intensives (`eopi/`) and other 24h types can be added later
   without code changes.
-- **ACs:** every AC that submits to `ivsproducts/eops/` and `ivsproducts/daily_sinex/`, plus the
+- **ACs:** every AC that submits to `ivsproducts/eoxy/` and `ivsproducts/daily_sinex/`, plus the
   IVS combined solution, which is shown as a pseudo-AC called `IVS`.
 
 ## Data sources
 
 | Source | Content | Used for |
 |---|---|---|
-| BKG data centre (primary), OPAR (fallback) — `ivsproducts/eops/` | per-AC EOP series (IVS EOP format) | EOP vs C04, EOP formal errors |
+| BKG data centre (primary), OPAR (fallback) — `ivsproducts/eoxy/` | per-AC EOP series, nutation as dX/dY (same convention as C04) | EOP vs C04 and vs IVS combined, EOP formal errors |
+| same — `ivsproducts/eops/` | same series, nutation as dψ/dε | fallback only, for ACs without eoxy |
 | same — `ivsproducts/daily_sinex/` | per-session, per-AC SINEX | baseline and station repeatability, position formal errors |
 | IVS master files | session code, type, date, stations | session classification and filtering |
 | IERS 20 C04 | reference EOP | EOP comparison |
-| BKG/DGFI Combination Centre (ccivs.bkg.bund.de) | combined EOP/SINEX; possibly per-session combination diagnostics | reference series; AC weights/outliers (TBD, see open points) |
+| BKG/DGFI Combination Centre (ccivs.bkg.bund.de) | HTML statistics and plots only (e.g. `?uri=rapid/residuals/xpol`); no files | deep links from our pages; check that our AC − IVS numbers match theirs |
 
 Access is anonymous over HTTPS/FTP. Downloads are incremental: each file's size and mtime are
 kept in a manifest, and only new or changed files are fetched.
@@ -73,9 +74,10 @@ GitHub Actions (cron, daily)
 
 ## Open points
 
-- Whether ccivs.bkg.bund.de exposes machine-readable combination diagnostics (AC variance
-  factors, rejected sessions, residuals vs combination). If not, link to the site rather than
-  reproduce it.
+- ccivs.bkg.bund.de has no machine-readable files. We compute AC − IVS-combined residuals
+  ourselves from eoxy files (which also lets us filter by session type and time), and link to
+  the matching ccivs `rapid/residuals/<param>` page. Their statistics are the target that the
+  AC − IVS residuals must reproduce. Scraping their HTML: not planned (fragile).
 - Station discontinuities file for the trend fits (ITRF2020 / VTRF discontinuity list).
 
 ## Milestones
