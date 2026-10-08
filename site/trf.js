@@ -332,14 +332,21 @@
           traces.push({ type: "scatter", mode: "lines", xaxis: "x" + ax, yaxis: "y" + ax, showlegend: false,
             legendgroup: sys.key, x: xs, y: xs.map((L) => Math.sqrt(ft.a ** 2 + (ft.b * L) ** 2)),
             line: { color: sys.color, width: 2 }, hoverinfo: "skip" });
-          labels.push(`${sys.name} ${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb`);
         }
-        if (off) labels.push(`${off} ▲`);
+        // one line per session type: coloured marker, then text in ink (identity is not colour alone)
+        labels.push(`<span style="color:${sys.color}">●</span> ${sys.name} ` +
+          (ft ? `${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb` : `${p.length} baselines`) + (off ? ` · ${off} ▲` : ""));
       }
       annotations.push({
-        text: `<b>${a.name}</b>  ` + labels.join(" · "),
+        text: `<b>${a.name}</b>`,
         xref: "x" + ax + " domain", yref: "y" + ax + " domain", x: 0, y: 1.02, xanchor: "left", yanchor: "bottom",
-        showarrow: false, font: { size: 11, color: h.css("--ink") },
+        showarrow: false, font: { size: 12, color: h.css("--ink") },
+      });
+      if (labels.length) annotations.push({
+        text: labels.join("<br>"), align: "left",
+        xref: "x" + ax + " domain", yref: "y" + ax + " domain", x: 0.015, y: 0.97, xanchor: "left", yanchor: "top",
+        showarrow: false, font: { size: 10, color: h.css("--ink-2") },
+        bgcolor: h.css("--surface"), opacity: 0.9, borderpad: 3,
       });
       layout["xaxis" + ax] = { range: [0, xmax], gridcolor: h.css("--grid"), title: k >= panels.length - cols ? { text: "km" } : undefined };
       layout["yaxis" + ax] = { range: [0, ymax], gridcolor: h.css("--grid"), title: k % cols === 0 ? { text: "mm" } : undefined };
