@@ -1,0 +1,57 @@
+# IVSAcoMonitor configuration.
+# Session types, ACs and sources are data: add Intensives or new ACs here, not in code.
+
+start_date: 2020-01-01
+
+# Session type is derived from the IVS session code (case-insensitive regex on the code,
+# e.g. R11234, R41234, VO5012). First match wins.
+session_types:
+  R1: '^r1\d{4}$'
+  R4: '^r4\d{4}$'
+  VO: '^vo\d{4}$'
+  # INT1: '^i\d{5}$'   # enable together with the eopi source below
+
+# Display names of the analysis centres; file prefixes are matched case-insensitively.
+analysis_centres:
+  asi: ASI
+  aus: AUS
+  bkg: BKG
+  dgfi: DGFI
+  gfz: GFZ
+  gsfc: GSFC
+  ige: IGE
+  nma: NMA
+  opa: OPA
+  oso: OSO
+  uav: UAV
+  usno: USNO
+  vie: VIE
+  ivs: IVS        # combined solution (pseudo-AC)
+
+combined_ac: ivs
+
+# EOP parameters shown on the site; unit is the display unit of differences and sigmas.
+eop_params:
+  xpol: {label: x pole, unit: µas, ccivs: xpol}
+  ypol: {label: y pole, unit: µas, ccivs: ypol}
+  ut1:  {label: UT1−UTC, unit: µs, ccivs: ut1}
+  dx:   {label: dX, unit: µas, ccivs: dx}
+  dy:   {label: dY, unit: µas, ccivs: dy}
+
+ccivs_residual_url: 'https://ccivs.bkg.bund.de/index.php?uri=rapid/residuals/{param}'
+
+# Remote directories mirrored incrementally. `pattern` filters the directory listing.
+sources:
+  eoxy_individual:
+    url: https://ccivs.bkg.bund.de/data/RAPID/INDIVIDUAL/
+    pattern: '\.eoxy$'
+  eoxy_combined:
+    url: https://ccivs.bkg.bund.de/data/RAPID/COMBI/
+    pattern: '\.eoxy$'
+  c04:
+    url: https://hpiers.obspm.fr/iers/eop/eopc04/
+    pattern: '^eopc04\.1962-now$'
+  # Fallback / later milestones:
+  # eoxy_bkg:    {url: https://ivs.bkg.bund.de/products/eoxy/,  pattern: '\.eoxy$'}
+  # daily_sinex: {url: https://ivs.bkg.bund.de/products/daily_sinex/, pattern: '\.snx(\.gz)?$'}
+  # eopi:        {url: https://ivs.bkg.bund.de/products/eopi/,  pattern: '\.eopi$'}

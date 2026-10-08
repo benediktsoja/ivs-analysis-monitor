@@ -1,0 +1,96 @@
+import json
+import math
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from ivsmon import config, eop, stats
+from ivsmon.demo import generate
+from ivsmon.parsers import c04 as c04_mod
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Shared fixture for the Python and JavaScript statistics (site/stats.js).
+VALUES = [100.0, -50.0, 20.0, 300.0, 10.0]
+SIGMAS = [50.0, 40.0, 60.0, 100.0, 30.0]
+
+
+def test_summary_definitions():
+    s = stats.summarize(VALUES, SIGMAS)
+    w = 1 / np.array(SIGMAS) ** 2
+    offset = (w * VALUES).sum() / w.sum()
+    assert s.offset == pytest.approx(offset)
+    assert s.sigma == pytest.approx(math.sqrt(1 / w.sum()))
+    assert s.rms == pytest.approx(math.sqrt(np.mean(np.square(VALUES))))
+    assert s.wrms == pytest.approx(math.sqrt((w * (np.array(VALUES) - offset) ** 2).sum() / w.sum()))
+    assert s.n == 5
+
+
+def test_summary_ignores_invalid():
+    assert stats.summarize([1.0, np.nan, 3.0], [1.0, 1.0, 0.0]).n == 1
+    assert stats.summarize([], []) is None
+
+
+def test_js_stats_match_python():
+    node = subprocess.run(["which", "node"], capture_output=True, text=True).stdout.strip()
+    if not node:
+        pytest.skip("node not installed")
+    script = (
+        "const S=require(process.argv[1]);"
+        f"console.log(JSON.stringify(S.summarize({json.dumps(VALUES)},{json.dumps(SIGMAS)})))"
+    )
+    out = subprocess.run([node, "-e", script, str(ROOT / "site" / "stats.js")],
+                         capture_output=True, text=True, check=True).stdout
+    js = json.loads(out)
+    py = stats.summarize(VALUES, SIGMAS).as_dict()
+    for k in py:
+        assert js[k] == pytest.approx(py[k])
+
+
+def test_session_types():
+    cfg = config.load()
+    assert cfg.session_type("R11180") == "R1"
+    assert cfg.session_type("r41180") == "R4"
+    assert cfg.session_type("VO5012") == "VO"
+    assert cfg.session_type("q25001") is None
+
+
+def _c04_file(tmp_path, ut1_jump_mjd=None):
+    lines = ["# header"]
+    for k, mjd in enumerate(range(60000, 60030)):
+        ut1 = 0.2 - 0.001 * k + (1.0 if ut1_jump_mjd and mjd >= ut1_jump_mjd else 0.0)
+        x = 0.1 + 1e-3 * np.sin(k / 5)
+        vals = [2023, 1, 1, 0, mjd, x, 0.3, ut1, 1e-4, -1e-4, 0, 0, 0.001] + [3e-5] * 8
+        lines.append(" ".join(f"{v:.9f}" if isinstance(v, float) else str(v) for v in vals))
+    p = tmp_path / "eopc04.1962-now"
+    p.write_text("\n".join(lines) + "\n")
+    return p
+
+
+def test_c04_cubic_interpolation(tmp_path):
+    c = c04_mod.read(_c04_file(tmp_path))
+    mjd = 60010.37
+    k = mjd - 60000
+    expected = 0.1 + 1e-3 * np.sin(k / 5)
+    assert c.interpolate(mjd, "xpol")[0] == pytest.approx(expected, abs=1e-7)
+    assert np.isnan(c.interpolate(59000.0, "xpol")[0])
+
+
+def test_c04_leap_second(tmp_path):
+    c = c04_mod.read(_c04_file(tmp_path, ut1_jump_mjd=60015))
+    assert c.interpolate(60014.5, "ut1")[0] == pytest.approx(0.2 - 0.0145, abs=1e-9)
+    assert c.interpolate(60015.5, "ut1")[0] == pytest.approx(1.2 - 0.0155, abs=1e-9)
+
+
+def test_demo_payload_shape():
+    cfg = config.load()
+    records, c04 = generate(cfg)
+    payload = eop.residuals(records, cfg, c04)
+    refs = {s["ref"] for s in payload["series"]}
+    assert refs == {"C04", "IVS"}
+    assert all(len(s["i"]) == len(s["v"]) == len(s["e"]) for s in payload["series"])
+    assert {"R1", "R4", "VO"} <= set(payload["sessions"]["type"])
+    # combined solution is not compared with itself
+    assert not any(s["ac"] == cfg.combined_ac and s["ref"] == "IVS" for s in payload["series"])

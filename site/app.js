@@ -1,0 +1,269 @@
+// IVS AC Monitor: EOP page. Loads data/eop.json and renders filters, table and charts.
+(function () {
+  "use strict";
+  const { summarize, median } = window.IvsStats;
+  const MJD_UNIX0 = 40587; // MJD of 1970-01-01
+  const mjdToDate = (m) => new Date((m - MJD_UNIX0) * 86400e3);
+  const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
+  const $ = (id) => document.getElementById(id);
+
+  let data, sort = { k: "wrms", asc: true };
+
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  // ---- URL state -----------------------------------------------------------
+  function readHash() {
+    const p = new URLSearchParams(location.hash.replace(/^#eop\??/, ""));
+    return Object.fromEntries(p.entries());
+  }
+  function writeHash(state) {
+    const p = new URLSearchParams(state);
+    history.replaceState(null, "", "#eop?" + p.toString());
+  }
+
+  // ---- filter controls -------------------------------------------------------
+  function chip(container, value, label, checked, cls) {
+    const lab = document.createElement("label");
+    lab.className = "chip" + (cls ? " " + cls : "");
+    const inp = document.createElement("input");
+    inp.type = "checkbox"; inp.value = value; inp.checked = checked;
+    inp.addEventListener("change", render);
+    lab.append(inp, document.createTextNode(label));
+    container.append(lab);
+  }
+
+  function buildControls(state) {
+    const fp = $("f-param");
+    for (const [k, p] of Object.entries(data.params)) {
+      const o = document.createElement("option");
+      o.value = k; o.textContent = p.label;
+      fp.append(o);
+    }
+    if (state.param && data.params[state.param]) fp.value = state.param;
+    if (state.ref) $("f-ref").value = state.ref;
+    if (state.range) $("f-range").value = state.range;
+    if (state.from) $("f-from").value = state.from;
+    if (state.to) $("f-to").value = state.to;
+    $("f-clip").checked = state.clip === "1";
+
+    const types = state.types ? state.types.split(",") : data.session_types;
+    for (const t of data.session_types) chip($("f-types"), t, t, types.includes(t), "small");
+
+    const acs = state.acs ? state.acs.split(",") : data.acs.map((a) => a.key);
+    for (const a of data.acs) chip($("f-acs"), a.key, a.name, acs.includes(a.key));
+    const all = document.createElement("button");
+    all.type = "button"; all.className = "chip small"; all.textContent = "all / none";
+    all.addEventListener("click", () => {
+      const boxes = [...$("f-acs").querySelectorAll("input")];
+      const on = !boxes.every((b) => b.checked);
+      boxes.forEach((b) => (b.checked = on));
+      render();
+    });
+    $("f-acs").append(all);
+
+    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip"]) {
+      $(id).addEventListener("change", render);
+    }
+    document.querySelectorAll("#stats th").forEach((th) =>
+      th.addEventListener("click", () => {
+        sort = { k: th.dataset.k, asc: sort.k === th.dataset.k ? !sort.asc : true };
+        render();
+      }));
+  }
+
+  function currentFilters() {
+    const checked = (id) => [...$(id).querySelectorAll("input:checked")].map((i) => i.value);
+    const range = $("f-range").value;
+    $("custom-range").hidden = range !== "custom";
+    const lastMjd = Math.max(...data.sessions.mjd);
+    let from = -Infinity, to = Infinity;
+    if (range === "custom") {
+      if ($("f-from").value) from = dateToMjd(new Date($("f-from").value));
+      if ($("f-to").value) to = dateToMjd(new Date($("f-to").value)) + 1;
+    } else if (range !== "all") {
+      from = lastMjd - Number(range);
+    }
+    const f = {
+      param: $("f-param").value, ref: $("f-ref").value, range,
+      types: checked("f-types"), acs: checked("f-acs"), clip: $("f-clip").checked, from, to,
+    };
+    writeHash({
+      param: f.param, ref: f.ref, range, types: f.types.join(","), acs: f.acs.join(","),
+      clip: f.clip ? "1" : "0", from: $("f-from").value, to: $("f-to").value,
+    });
+    return f;
+  }
+
+  // ---- data selection ----------------------------------------------------------
+  function select(f) {
+    const S = data.sessions;
+    const types = new Set(f.types);
+    const out = [];
+    for (const a of data.acs) {
+      if (!f.acs.includes(a.key)) continue;
+      const s = data.series.find((x) => x.ac === a.key && x.ref === f.ref && x.param === f.param);
+      if (!s) continue;
+      const pts = [];
+      for (let k = 0; k < s.i.length; k++) {
+        const i = s.i[k], m = S.mjd[i];
+        if (m < f.from || m >= f.to || !types.has(S.type[i])) continue;
+        pts.push({ mjd: m, code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
+      }
+      let st = summarize(pts.map((p) => p.v), pts.map((p) => p.e));
+      let kept = pts;
+      if (f.clip && st && st.n >= 3) {
+        kept = pts.filter((p) => Math.abs(p.v - st.offset) <= 5 * st.wrms);
+        st = summarize(kept.map((p) => p.v), kept.map((p) => p.e));
+      }
+      out.push({ ac: a, pts: kept, dropped: pts.length - kept.length, st });
+    }
+    return out;
+  }
+
+  // ---- rendering -----------------------------------------------------------------
+  const fmt = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "–");
+  const signed = (x) => (Number.isFinite(x) ? (x >= 0 ? "+" : "") + x.toFixed(2) : "–");
+
+  function renderTable(rows, unit, f) {
+    const items = rows.filter((r) => r.st).map((r) => {
+      const medsig = median(r.pts.map((p) => p.e));
+      return { ...r.st, name: r.ac.name, key: r.ac.key, medsig, ratio: r.st.wrms / medsig, dropped: r.dropped };
+    });
+    items.sort((a, b) => {
+      const x = a[sort.k], y = b[sort.k];
+      const c = typeof x === "string" ? x.localeCompare(y) : x - y;
+      return sort.asc ? c : -c;
+    });
+    document.querySelectorAll("#stats th").forEach((th) => {
+      th.classList.toggle("sorted", th.dataset.k === sort.k);
+      th.classList.toggle("asc", th.dataset.k === sort.k && sort.asc);
+    });
+    const tb = document.querySelector("#stats tbody");
+    tb.replaceChildren();
+    for (const it of items) {
+      const tr = document.createElement("tr");
+      if (it.key === data.combined_ac) tr.className = "combined";
+      const cells = [it.name, String(it.n) + (it.dropped ? ` (−${it.dropped})` : ""), signed(it.offset),
+        fmt(it.sigma), fmt(it.rms), fmt(it.wrms), fmt(it.medsig), fmt(it.ratio)];
+      cells.forEach((c, k) => {
+        const td = document.createElement("td");
+        td.textContent = c;
+        if (k === 2 && Math.abs(it.offset) > 3 * it.sigma) {
+          td.classList.add("flag");
+          td.title = "Offset exceeds 3σ";
+        }
+        tr.append(td);
+      });
+      tb.append(tr);
+    }
+    const p = data.params[f.param];
+    $("t-title").textContent =
+      `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "C04"} [${unit}]`;
+    $("ccivs-link").href = data.ccivs_url.replace("{param}", p.ccivs || f.param);
+    return items;
+  }
+
+  function baseLayout(extra) {
+    return Object.assign({
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { family: "system-ui, -apple-system, Segoe UI, sans-serif", size: 12, color: css("--ink-2") },
+      margin: { l: 56, r: 16, t: 8, b: 36 },
+      xaxis: { gridcolor: css("--grid"), linecolor: css("--axis"), zerolinecolor: css("--axis") },
+      yaxis: { gridcolor: css("--grid"), linecolor: css("--axis"), zerolinecolor: css("--axis") },
+      showlegend: false, hoverlabel: { bgcolor: css("--surface"), font: { color: css("--ink") } },
+    }, extra);
+  }
+  const config = { displaylogo: false, responsive: true };
+
+  function renderBars(items, unit) {
+    const names = items.map((i) => i.name);
+    const color = css("--series");
+    Plotly.react("c-offset", [{
+      type: "scatter", mode: "markers", x: items.map((i) => i.offset), y: names,
+      error_x: { type: "data", array: items.map((i) => i.sigma), color, thickness: 2, width: 4 },
+      marker: { color, size: 9 },
+      hovertemplate: `%{y}: %{x:+.2f} ${unit}<extra></extra>`,
+    }], baseLayout({
+      xaxis: { title: { text: `offset [${unit}]` }, gridcolor: css("--grid"), zerolinecolor: css("--axis"), zerolinewidth: 2 },
+      yaxis: { autorange: "reversed", gridcolor: css("--grid") },
+      margin: { l: 56, r: 16, t: 8, b: 44 },
+    }), config);
+    Plotly.react("c-wrms", [{
+      type: "bar", orientation: "h", x: items.map((i) => i.wrms), y: names,
+      marker: { color }, width: 0.6,
+      hovertemplate: `%{y}: %{x:.2f} ${unit}<extra></extra>`,
+    }], baseLayout({
+      xaxis: { title: { text: `WRMS [${unit}]` }, gridcolor: css("--grid"), rangemode: "tozero" },
+      yaxis: { autorange: "reversed", gridcolor: css("--grid") },
+      margin: { l: 56, r: 16, t: 8, b: 44 },
+    }), config);
+  }
+
+  function renderSeries(rows, unit) {
+    const panels = rows.filter((r) => r.pts.length);
+    const n = Math.max(panels.length, 1);
+    const color = css("--series");
+    const traces = [], annotations = [];
+    // Shared y-range from a robust scatter (1.4826·MAD) so a few outliers do not flatten every
+    // panel; points beyond the range are counted in the panel title.
+    const robust = (r) => {
+      const med = median(r.pts.map((p) => p.v));
+      return Math.abs(med) + 5 * 1.4826 * median(r.pts.map((p) => Math.abs(p.v - med)));
+    };
+    const lim = Math.max(...panels.map(robust), 1);
+    const outside = (r) => r.pts.filter((p) => Math.abs(p.v) > lim).length;
+    panels.forEach((r, k) => {
+      const ax = k === 0 ? "" : String(k + 1);
+      traces.push({
+        type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
+        x: r.pts.map((p) => mjdToDate(p.mjd)), y: r.pts.map((p) => p.v),
+        error_y: { type: "data", array: r.pts.map((p) => p.e), color: css("--series-soft"), thickness: 1, width: 0 },
+        marker: { color, size: 6 },
+        customdata: r.pts.map((p) => [p.code.toUpperCase(), p.type, p.e]),
+        hovertemplate: `<b>%{y:+.1f} ${unit}</b> ± %{customdata[2]:.1f}<br>%{customdata[0]} (%{customdata[1]})<br>%{x|%Y-%m-%d}<extra>${r.ac.name}</extra>`,
+      });
+      annotations.push({
+        text: `<b>${r.ac.name}</b>  WRMS ${fmt(r.st.wrms, 1)} · N ${r.st.n}` +
+          (outside(r) ? ` · ${outside(r)} off-scale` : ""),
+        xref: "paper", yref: "y" + ax + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom",
+        showarrow: false, font: { size: 12, color: css("--ink") },
+      });
+    });
+    const layout = baseLayout({
+      height: 70 + 130 * n,
+      grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.35 },
+      annotations, margin: { l: 56, r: 16, t: 20, b: 36 },
+      xaxis: { type: "date", gridcolor: css("--grid"), linecolor: css("--axis") },
+    });
+    panels.forEach((_, k) => {
+      layout["yaxis" + (k === 0 ? "" : k + 1)] = {
+        range: [-lim, lim], gridcolor: css("--grid"), zerolinecolor: css("--axis"), zerolinewidth: 1.5,
+        title: k === Math.floor(n / 2) ? { text: unit } : undefined,
+      };
+    });
+    Plotly.react("c-series", traces, layout, config);
+  }
+
+  function render() {
+    const f = currentFilters();
+    const unit = data.params[f.param].unit;
+    const rows = select(f);
+    const items = renderTable(rows, unit, f);
+    renderBars(items, unit);
+    renderSeries(rows, unit);
+  }
+
+  fetch("data/eop.json")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => {
+      data = d;
+      $("generated").textContent = "updated " + d.generated.replace("T", " ").replace("+00:00", " UTC");
+      $("demo-banner").hidden = !d.demo;
+      buildControls(readHash());
+      render();
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+    })
+    .catch((e) => {
+      document.querySelector("main").textContent = "Could not load data/eop.json (" + e.message + ").";
+    });
+})();

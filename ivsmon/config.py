@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CONFIG = ROOT / "config" / "monitor.yaml"
+
+
+@dataclass
+class Config:
+    start_date: date
+    session_types: dict[str, re.Pattern]
+    analysis_centres: dict[str, str]
+    combined_ac: str
+    eop_params: dict[str, dict]
+    ccivs_residual_url: str
+    sources: dict[str, dict] = field(default_factory=dict)
+
+    def session_type(self, code: str) -> str | None:
+        """Session type for an IVS session code, or None if the type is not monitored."""
+        code = code.strip().lower()
+        for name, pattern in self.session_types.items():
+            if pattern.match(code):
+                return name
+        return None
+
+    def ac_name(self, prefix: str) -> str | None:
+        return self.analysis_centres.get(prefix.lower())
+
+
+def load(path: Path | str = DEFAULT_CONFIG) -> Config:
+    raw = yaml.safe_load(Path(path).read_text())
+    start = raw["start_date"]
+    return Config(
+        start_date=start if isinstance(start, date) else date.fromisoformat(str(start)),
+        session_types={k: re.compile(v, re.I) for k, v in raw["session_types"].items()},
+        analysis_centres={k.lower(): v for k, v in raw["analysis_centres"].items()},
+        combined_ac=raw["combined_ac"].lower(),
+        eop_params=raw["eop_params"],
+        ccivs_residual_url=raw["ccivs_residual_url"],
+        sources=raw.get("sources", {}),
+    )

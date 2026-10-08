@@ -1,0 +1,89 @@
+"""IERS 20 C04 (eopc04.1962-now) reader and interpolation to session epochs."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+# Columns of the 20 C04 file after YR MM DD HH:
+# MJD x(") y(") UT1-UTC(s) dX(") dY(") xrt yrt LOD(s) then the same 8 errors.
+_VALUE_COLS = {"mjd": 4, "xpol": 5, "ypol": 6, "ut1": 7, "dx": 8, "dy": 9}
+_ERROR_COLS = {"xpol": 13, "ypol": 14, "ut1": 15, "dx": 16, "dy": 17}
+
+
+@dataclass
+class C04:
+    mjd: np.ndarray
+    values: dict[str, np.ndarray]  # xpol, ypol, dx, dy in arcsec; ut1 = UT1-UTC in s
+    errors: dict[str, np.ndarray]
+
+    def interpolate(self, mjd, param: str) -> np.ndarray:
+        """Cubic (4-point Lagrange) interpolation of `param` to the epochs `mjd`.
+
+        Cubic rather than linear because C04 UT1 still contains the zonal tides: linear
+        interpolation over one day would leave errors of ~20 µs from the fortnightly term.
+        UT1-UTC is interpolated with leap-second steps removed, then restored.
+        """
+        y = self.values[param]
+        if param == "ut1":
+            steps = _leap_steps(y)
+            return _lagrange4(self.mjd, y - steps, mjd) + _step_at(self.mjd, steps, mjd)
+        return _lagrange4(self.mjd, y, mjd)
+
+
+def read(path: Path | str) -> C04:
+    rows = []
+    for line in Path(path).read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 18:
+            continue
+        try:
+            rows.append([float(p) for p in parts[:20]])
+        except ValueError:
+            continue
+    if not rows:
+        raise ValueError(f"{path}: no 20 C04 data lines found")
+    a = np.array(rows)
+    order = np.argsort(a[:, _VALUE_COLS["mjd"]])
+    a = a[order]
+    return C04(
+        mjd=a[:, _VALUE_COLS["mjd"]],
+        values={k: a[:, c] for k, c in _VALUE_COLS.items() if k != "mjd"},
+        errors={k: a[:, c] for k, c in _ERROR_COLS.items()},
+    )
+
+
+def _leap_steps(ut1_utc: np.ndarray) -> np.ndarray:
+    """Cumulative leap-second steps (+1 s each) found as jumps in UT1-UTC."""
+    jumps = np.diff(ut1_utc)
+    leaps = np.where(jumps > 0.5, 1.0, 0.0)
+    return np.concatenate([[0.0], np.cumsum(leaps)])
+
+
+def _step_at(x: np.ndarray, steps: np.ndarray, xi) -> np.ndarray:
+    # A leap second applies from 0h UTC of the day whose C04 row first shows it.
+    idx = np.clip(np.searchsorted(x, np.asarray(xi, dtype=float), side="right") - 1, 0, len(x) - 1)
+    return steps[idx]
+
+
+def _lagrange4(x: np.ndarray, y: np.ndarray, xi) -> np.ndarray:
+    xi = np.atleast_1d(np.asarray(xi, dtype=float))
+    out = np.full(xi.shape, np.nan)
+    inside = (xi >= x[0]) & (xi <= x[-1])
+    j = np.clip(np.searchsorted(x, xi[inside]) - 2, 0, len(x) - 4)
+    xs = np.stack([x[j + k] for k in range(4)], axis=1)
+    ys = np.stack([y[j + k] for k in range(4)], axis=1)
+    t = xi[inside][:, None]
+    acc = np.zeros(t.shape[0])
+    for k in range(4):
+        basis = np.ones(t.shape[0])
+        for m in range(4):
+            if m != k:
+                basis *= (t[:, 0] - xs[:, m]) / (xs[:, k] - xs[:, m])
+        acc += basis * ys[:, k]
+    out[inside] = acc
+    return out

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IVS AC Monitor</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+  <script src="stats.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>IVS AC Monitor</h1>
+      <p class="sub">Quality of IVS analysis-centre products · <span id="generated"></span></p>
+    </div>
+    <nav class="tabs" aria-label="Pages">
+      <a class="tab active" href="#eop" aria-current="page">EOP</a>
+      <span class="tab disabled" title="Planned: SINEX milestone">Baselines</span>
+      <span class="tab disabled" title="Planned: SINEX milestone">Stations</span>
+      <span class="tab disabled" title="Planned">Completeness</span>
+    </nav>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>
+    DEMO DATA: synthetic values for previewing the layout. Not real AC results.
+  </div>
+
+  <main>
+    <section class="filters" aria-label="Filters">
+      <label>Period
+        <select id="f-range">
+          <option value="90">Last 90 days</option>
+          <option value="365">Last 12 months</option>
+          <option value="430" selected>Last 14 months</option>
+          <option value="1095">Last 3 years</option>
+          <option value="all">Since 2020</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      <span id="custom-range" hidden>
+        <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
+      </span>
+      <label>Parameter <select id="f-param"></select></label>
+      <label>Reference
+        <select id="f-ref">
+          <option value="IVS">IVS combined</option>
+          <option value="C04">IERS 20 C04</option>
+        </select>
+      </label>
+      <fieldset id="f-types"><legend>Sessions</legend></fieldset>
+      <label class="check"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
+    </section>
+    <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="t-title">Statistics</h2>
+        <a id="ccivs-link" target="_blank" rel="noopener">Compare on ccivs.bkg.bund.de ↗</a>
+      </div>
+      <div class="table-wrap">
+        <table id="stats">
+          <thead><tr>
+            <th data-k="name">AC</th><th data-k="n">N</th><th data-k="offset">Offset</th>
+            <th data-k="sigma">σ</th><th data-k="rms">RMS</th><th data-k="wrms">WRMS</th>
+            <th data-k="medsig">median formal err.</th><th data-k="ratio">WRMS / formal</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">Offset: weighted mean (weights 1/σ²); σ: its formal error; RMS: plain RMS of the
+        residuals; WRMS: weighted RMS about the offset. WRMS / formal ≫ 1 means formal errors are optimistic.</p>
+    </section>
+
+    <div class="grid2">
+      <section class="card"><h2>Offset ± σ by AC</h2><div id="c-offset" class="chart"></div></section>
+      <section class="card"><h2>WRMS by AC</h2><div id="c-wrms" class="chart"></div></section>
+    </div>
+
+    <section class="card">
+      <h2>Residual time series</h2>
+      <p class="note">One panel per AC, same scale. Hover a point for session and formal error.</p>
+      <div id="c-series"></div>
+    </section>
+  </main>
+
+  <footer>Data: IVS Combination Centre (BKG/DGFI-TUM), IVS data centres, IERS 20 C04.
+    Source: <a href="https://github.com/benediktsoja/IVSACoMonitor">IVSACoMonitor</a></footer>
+  <script src="app.js"></script>
+</body>
+</html>

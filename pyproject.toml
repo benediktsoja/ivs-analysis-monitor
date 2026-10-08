@@ -1,0 +1,22 @@
+[project]
+name = "ivsmon"
+version = "0.1.0"
+description = "Quality monitoring of IVS analysis-centre products"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "pyyaml>=6", "requests>=2.28"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+ivsmon = "ivsmon.cli:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["ivsmon*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
