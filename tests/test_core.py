@@ -96,3 +96,16 @@ def test_demo_payload_shape():
     assert {"R1", "R4", "VO"} <= set(payload["sessions"]["type"])
     # combined solution is not compared with itself
     assert not any(s["ac"] == cfg.combined_ac and s["ref"] == "IVS" for s in payload["series"])
+
+
+def test_c04_file_preference(tmp_path):
+    """The configured C04 source wins; the former hpiers file is the fallback."""
+    from ivsmon.cli import _c04_files
+    cfg = config.load()
+    (tmp_path / "c04").mkdir()
+    old = tmp_path / "c04" / "eopc04.1962-now"
+    old.write_text("x")
+    assert _c04_files(cfg, tmp_path) == [old]
+    new = tmp_path / "c04" / "EOP_20u24_C04_one_file_1962-now.txt"
+    new.write_text("x")
+    assert _c04_files(cfg, tmp_path) == [new, old]

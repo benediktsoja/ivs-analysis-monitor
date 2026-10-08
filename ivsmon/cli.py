@@ -57,6 +57,13 @@ def _fetch_trf(cfg, args) -> None:
     logging.info("trf: %d SINEX files extracted", n)
 
 
+def _c04_files(cfg, data: Path) -> list[Path]:
+    """C04 files in order of preference: the configured source(s), then the former hpiers file."""
+    from .fetch import targets
+    names = [name for _, name in targets(cfg.sources.get("c04", {}))] + ["eopc04.1962-now"]
+    return [p for p in dict.fromkeys(data / "c04" / n for n in names) if p.exists()]
+
+
 def cmd_build(cfg, args) -> int:
     from . import ops, vgos
     from .parsers import c04 as c04_mod
@@ -74,8 +81,14 @@ def cmd_build(cfg, args) -> int:
             logging.warning("build: skipping %s (AC %r not in config)", f.name, ac)
             continue
         records += [r for r in eoxy.read(f, ac) if r.mjd >= start]
-    c04_path = args.data / "c04" / "eopc04.1962-now"
-    c04 = c04_mod.read(c04_path) if c04_path.exists() else None
+    c04 = None
+    for c04_path in _c04_files(cfg, args.data):
+        try:
+            c04 = c04_mod.read(c04_path)
+            logging.info("build: C04 from %s", c04_path.name)
+            break
+        except (OSError, ValueError) as e:
+            logging.warning("build: %s: %s", c04_path, e)
     if c04 is None:
         logging.warning("build: no C04 file, C04 comparison skipped")
 
