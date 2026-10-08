@@ -1,0 +1,22 @@
+# IVS Analysis Monitor
+
+Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md).
+
+## Workflow
+
+- The owner wants every finished change merged into `main` without asking: commit on the
+  working branch, run `pytest`, then push the branch and fast-forward/merge it into `main`.
+  Pushing `main` deploys the site (GitHub Pages via `.github/workflows/update.yml`).
+- Site: https://benediktsoja.github.io/ivs-analysis-monitor/
+
+## Checks before pushing
+
+- `pytest` (includes regression tests that reproduce published ccivs statistics).
+- For site changes: `python -m ivsmon build` (or `demo`), serve `site/` and look at both views
+  (`#eop`, `#ops`) in light and dark mode.
+
+## Notes
+
+- ccivs.bkg.bund.de resets connections under fast requests; keep the `delay` settings in
+  `config/monitor.yaml`. A full first fetch takes ~45 min.
+- Statistic definitions must stay identical in `ivsmon/stats.py` and `site/stats.js`.
