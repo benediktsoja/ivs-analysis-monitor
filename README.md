@@ -3,7 +3,7 @@
 Site: https://benediktsoja.github.io/ivs-analysis-monitor/ (after Pages is enabled)
 
 Quality monitoring of IVS analysis-centre (AC) products for the IVS Analysis Coordinator:
-EOP vs IERS 20 C04 and vs the IVS combined solution, baseline and station repeatability, and
+EOP vs IERS EOP 20u24 C04 and vs the IVS combined solution, baseline and station repeatability, and
 formal errors, for R1, R4 and VGOS VO sessions. See [DESIGN.md](DESIGN.md).
 
 The site is static (GitHub Pages). A daily GitHub Actions job mirrors new products, computes

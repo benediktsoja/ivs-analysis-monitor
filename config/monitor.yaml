@@ -77,6 +77,8 @@ sources:
     delay: 1
   ccivs_timeliness:
     files: [{url: 'https://ccivs.bkg.bund.de/index.php?uri=timeliness', name: timeliness.html}]
+  # IERS EOP 20u24 C04: since 2026-02-05 (version 4) the hpiers 20 C04 series takes the pole
+  # from ITRF2020-u2024 (hpiers.obspm.fr/iers/eop/eopc04/updateC04.txt); same path as before.
   c04:
     files: [https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now]
   # Reference frame for the station positions (NNT/NNR datum).

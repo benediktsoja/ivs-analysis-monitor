@@ -206,7 +206,7 @@
     const shown = rows.flatMap((r) => r.pts.map((q) => q.mjd));
     const span = shown.length ? `${d(Math.min(...shown))} – ${d(Math.max(...shown))}` : "no sessions";
     $("t-title").textContent =
-      `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "C04"} [${unit}] · ${span} · ${f.types.join(", ")}`;
+      `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "EOP 20u24 C04"} [${unit}] · ${span} · ${f.types.join(", ")}`;
     // ccivs has separate pages for the rapid (R1/R4) and VGOS series and for the C04 comparison.
     const series = f.types.length === 1 && f.types[0] === "VO" ? "vgos" : "rapid";
     $("ccivs-link").href = data.ccivs_url.replace("{series}", series)

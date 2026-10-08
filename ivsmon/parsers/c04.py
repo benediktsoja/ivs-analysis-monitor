@@ -1,4 +1,5 @@
-"""IERS 20 C04 (eopc04.1962-now) reader and interpolation to session epochs."""
+"""IERS EOP 20u24 C04 (eopc04.1962-now, the 20 C04 series aligned to ITRF2020-u2024 since
+version 4 of 2026-02-05) reader and interpolation to session epochs."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-# Columns of the 20 C04 file after YR MM DD HH:
+# Columns of the C04 file after YR MM DD HH:
 # MJD x(") y(") UT1-UTC(s) dX(") dY(") xrt yrt LOD(s) then the same 8 errors.
 _VALUE_COLS = {"mjd": 4, "xpol": 5, "ypol": 6, "ut1": 7, "dx": 8, "dy": 9}
 _ERROR_COLS = {"xpol": 13, "ypol": 14, "ut1": 15, "dx": 16, "dy": 17}
@@ -50,7 +51,7 @@ def read(path: Path | str) -> C04:
         except ValueError:
             continue
     if not rows:
-        raise ValueError(f"{path}: no 20 C04 data lines found")
+        raise ValueError(f"{path}: no C04 data lines found")
     a = np.array(rows)
     order = np.argsort(a[:, _VALUE_COLS["mjd"]])
     a = a[order]
