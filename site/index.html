@@ -6,6 +6,7 @@
   <title>IVS Analysis Monitor</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <script>try { const t = localStorage.getItem("ivsmon-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* no storage */ }</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.0/plotly.min.js"></script>
   <script src="stats.js"></script>
 </head>
@@ -15,6 +16,7 @@
       <h1>IVS Analysis Monitor</h1>
       <p class="sub">Quality of IVS AC products · <span id="generated"></span></p>
     </div>
+    <div class="top-right">
     <nav class="tabs" aria-label="Pages">
       <span class="tab-group" role="group" aria-label="24h sessions">
         <span class="tab-group-label">24h</span>
@@ -31,6 +33,8 @@
         <a class="tab" href="#iops">Operations</a>
       </span>
     </nav>
+    <button type="button" id="theme" class="theme-btn" title="Colour theme" aria-label="Colour theme">◐</button>
+    </div>
   </header>
 
   <div id="demo-banner" class="banner" hidden>

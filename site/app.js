@@ -447,6 +447,20 @@
       render();
       window.addEventListener("hashchange", () => { applyState(readHash()); render(); });
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+      // Theme switch: automatic (system) -> light -> dark; the choice is kept in this browser.
+      const THEMES = { auto: ["◐", "automatic (system)"], light: ["☀", "light"], dark: ["☾", "dark"] };
+      const show = (t) => { btn.textContent = THEMES[t][0]; btn.title = `Colour theme: ${THEMES[t][1]} (click to switch)`; btn.setAttribute("aria-label", btn.title); };
+      const btn = $("theme");
+      const cur = () => document.documentElement.dataset.theme || "auto";
+      show(cur());
+      btn.addEventListener("click", () => {
+        const next = { auto: "light", light: "dark", dark: "auto" }[cur()];
+        if (next === "auto") delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = next;
+        try { localStorage.setItem("ivsmon-theme", next); } catch (e) { /* no storage */ }
+        show(next);
+        render();  // plots take their colours from the CSS variables
+      });
     })
     .catch((e) => {
       document.querySelector("main").textContent = "Could not load the data (" + e.message + ").";
