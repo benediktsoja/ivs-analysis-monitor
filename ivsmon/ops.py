@@ -29,7 +29,13 @@ def _mjd(d: date) -> int:
 
 
 # Cell status codes in ops.json
-STATUS = {0: "no contribution", 1: "combined", 2: "submitted, not combined"}
+STATUS = {
+    0: "no contribution",
+    1: "combined",
+    2: "arrived after the combination",       # SINEX arrived after the protocol was created
+    3: "arrived in time, not combined",
+    4: "submitted, not in the combined series",  # no protocol to tell whether late
+}
 
 
 def build(cfg: Config, protocol_dir: Path, timeliness_html: Path | None,
@@ -82,7 +88,10 @@ def build(cfg: Config, protocol_dir: Path, timeliness_html: Path | None,
                 status = 0
             arr = arrival.get((s, ac))
             if status == 0 and arr is not None:
-                status = 2  # submitted, but not part of the combination
+                if p is None or p.created is None:
+                    status = 4
+                else:
+                    status = 2 if arr > p.created.date() else 3
             cols["i"].append(index[s])
             cols["a"].append(a_idx)
             cols["st"].append(status)
@@ -102,6 +111,8 @@ def build(cfg: Config, protocol_dir: Path, timeliness_html: Path | None,
             "type": [cfg.session_type(c) for c in codes],
             "mjd": [start_mjd[c] for c in codes],
             "protocol": [s in protocols for s in codes],
+            "combined_after": [(_mjd(protocols[s].created.date()) - start_mjd[s])
+                               if s in protocols and protocols[s].created else None for s in codes],
         },
         "status": STATUS,
         "cells": cols,

@@ -45,7 +45,9 @@
       return {
         name: r.ac.name, sessions: c.length, combined: combined.length,
         share: c.length ? (100 * combined.length) / c.length : NaN,
-        notcomb: c.filter((x) => x.st === 2).length,
+        late: c.filter((x) => x.st === 2).length,
+        notcomb: c.filter((x) => x.st === 3).length,
+        noproto: c.filter((x) => x.st === 4).length,
         lat50: median(c.map((x) => num(x.lat))), lat90: quantile(c.map((x) => num(x.lat)), 0.9),
         w: median(combined.map((x) => num(x.w))), vf: median(combined.map((x) => num(x.vf))),
         sc: mean(combined.map((x) => num(x.sc))), scs: std(combined.map((x) => num(x.sc))),
@@ -65,12 +67,12 @@
     for (const it of items) {
       const tr = document.createElement("tr");
       const cells = [it.name, String(it.sessions), String(it.combined), h.fmt(it.share, 0) + " %",
-        String(it.notcomb), h.fmt(it.lat50, 0), h.fmt(it.lat90, 0), h.fmt(it.w), h.fmt(it.vf),
+        String(it.late), String(it.notcomb), String(it.noproto), h.fmt(it.lat50, 0), h.fmt(it.lat90, 0), h.fmt(it.w), h.fmt(it.vf),
         h.fmt(it.sc), h.fmt(it.scs)];
       cells.forEach((c, k) => {
         const td = document.createElement("td");
         td.textContent = c;
-        if (k === 4 && it.notcomb > 0) { td.classList.add("flag"); td.title = "Submitted but not used in the combination"; }
+        if (k === 5 && it.notcomb > 0) { td.classList.add("flag"); td.title = "Arrived before the combination but not used"; }
         tr.append(td);
       });
       tb.append(tr);
@@ -89,31 +91,37 @@
         const k = col.get(c.i);
         z[j][k] = c.st;
         const d = h.mjdToDate(S.mjd[c.i]).toISOString().slice(0, 10);
+        const ca = S.combined_after[c.i];
         text[j][k] = `<b>${ops.status[c.st]}</b><br>${S.code[c.i].toUpperCase()} (${S.type[c.i]}) ${d}` +
+          (ca !== null ? `<br>combination run after ${ca} d` : "") +
           (c.w !== null ? `<br>weight ${c.w}` : "") + (c.vf !== null ? `<br>variance factor ${c.vf}` : "") +
           (c.nobs !== null ? `<br>${c.nobs} obs` : "") + (c.sc !== null ? `<br>scale ${c.sc} ± ${c.scs} ppb` : "") +
           (c.lat !== null ? `<br>arrived after ${c.lat} d` : "");
       }
     });
-    const none = h.css("--grid"), comb = h.css("--series"), sub = "#fab219";
+    const none = h.css("--grid"), comb = h.css("--series"), late = "#fab219", unused = "#d03b3b",
+      noproto = h.css("--muted");
     Plotly.react("c-matrix", [{
       type: "heatmap", x, y, z, text, hoverinfo: "text", hovertemplate: "%{text}<extra>%{y}</extra>",
-      zmin: 0, zmax: 2, showscale: false, xgap: 1, ygap: 2,
-      colorscale: [[0, none], [0.33, none], [0.34, comb], [0.66, comb], [0.67, sub], [1, sub]],
+      zmin: 0, zmax: 4, showscale: false, xgap: 1, ygap: 2,
+      colorscale: [[0, none], [0.19, none], [0.2, comb], [0.39, comb], [0.4, late], [0.59, late],
+        [0.6, unused], [0.79, unused], [0.8, noproto], [1, noproto]],
     }], h.baseLayout({
-      height: 60 + 24 * Math.max(y.length, 1),
-      margin: { l: 56, r: 16, t: 28, b: 24 },
+      height: 84 + 24 * Math.max(y.length, 1),
+      margin: { l: 56, r: 16, t: 52, b: 24 },
       xaxis: { type: "category", showticklabels: false, ticks: "" },
       yaxis: { autorange: "reversed", type: "category" },
       annotations: [{
         xref: "paper", yref: "paper", x: 0, y: 1.0, yanchor: "bottom", showarrow: false, align: "left",
-        text: `<span style="color:${comb}">■</span> combined   <span style="color:${sub}">■</span> submitted, not combined   ` +
+        text: `<span style="color:${comb}">■</span> combined   <span style="color:${late}">■</span> arrived after the combination   ` +
+          `<span style="color:${unused}">■</span> arrived in time, not combined   ` +
+          `<span style="color:${noproto}">■</span> submitted, no protocol (before 2023)<br>` +
           `<span style="color:${none}">■</span> no contribution     ${x.length} sessions, time runs left → right`,
       }],
     }), h.config);
   }
 
-  function renderBox(div, rows, key, unit, h, onlyCombined) {
+  function renderBox(div, rows, key, unit, h, onlyCombined, maxX) {
     const color = h.css("--series");
     const traces = rows.map((r) => ({
       type: "box", orientation: "h", name: r.ac.name,
@@ -124,7 +132,8 @@
     if (!traces.length) return empty(div, "No data for this selection.");
     Plotly.react(div, traces, h.baseLayout({
       yaxis: { autorange: "reversed", gridcolor: h.css("--grid") },
-      xaxis: { title: { text: unit }, gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis"), zerolinewidth: 1.5 },
+      xaxis: { title: { text: unit }, gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis"), zerolinewidth: 1.5,
+        range: maxX ? [0, maxX] : undefined },
       margin: { l: 56, r: 16, t: 8, b: 44 },
     }), h.config);
   }
@@ -135,7 +144,9 @@
     if (!panels.length) return empty("c-vf", "No variance factors for this selection (protocols exist from 2023).");
     const n = panels.length, traces = [], annotations = [];
     const all = panels.flatMap((p) => p.pts.map((c) => c.vf));
-    const top = Math.max(2, quantile(all, 0.98) * 1.1 || 2);
+    // Robust common range so a few extreme sessions do not flatten every panel.
+    const top = Math.min(Math.max(2, (quantile(all, 0.95) || 2) * 1.3), 5);
+    const over = (p) => p.pts.filter((c) => c.vf > top).length;
     panels.forEach((p, k) => {
       const ax = k === 0 ? "" : String(k + 1);
       traces.push({
@@ -145,7 +156,8 @@
         hovertemplate: `<b>%{y:.2f}</b><br>%{customdata}<br>%{x|%Y-%m-%d}<extra>${p.r.ac.name}</extra>`,
       });
       annotations.push({
-        text: `<b>${p.r.ac.name}</b>  median ${h.fmt(median(p.pts.map((c) => c.vf)))}`,
+        text: `<b>${p.r.ac.name}</b>  median ${h.fmt(median(p.pts.map((c) => c.vf)))}` +
+          (over(p) ? ` · ${over(p)} above ${h.fmt(top, 1)}` : ""),
         xref: "paper", yref: "y" + ax + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom",
         showarrow: false, font: { size: 12, color: h.css("--ink") },
       });
@@ -176,7 +188,7 @@
     const sel = select(ops, f);
     renderTable(sel.rows, h);
     renderMatrix(ops, sel, h);
-    renderBox("c-lat", sel.rows, "lat", "days", h, false);
+    renderBox("c-lat", sel.rows, "lat", "days", h, false, 120);  // later arrivals are reprocessing
     renderBox("c-scale", sel.rows, "sc", "ppb", h, true);
     renderVf(ops, sel, h);
   }

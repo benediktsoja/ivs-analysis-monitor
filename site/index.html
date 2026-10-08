@@ -96,7 +96,7 @@
           <table id="ops-stats">
             <thead><tr>
               <th data-k="name">AC</th><th data-k="sessions">Sessions</th><th data-k="combined">Combined</th>
-              <th data-k="share">Share</th><th data-k="notcomb">Submitted, not combined</th>
+              <th data-k="share">Share</th><th data-k="late">Arrived late</th><th data-k="notcomb">In time, not combined</th><th data-k="noproto">Submitted, not combined (no protocol)</th>
               <th data-k="lat50">Latency median [d]</th><th data-k="lat90">Latency 90 % [d]</th>
               <th data-k="w">Weight median</th><th data-k="vf">Variance factor median</th>
               <th data-k="sc">Scale mean [ppb]</th><th data-k="scs">Scale std [ppb]</th>
@@ -106,7 +106,8 @@
         </div>
         <p class="note">From the ccivs combination protocols (2023 onwards; earlier R1/R4 sessions from the
           individual series), the ccivs timeliness table (arrival of the SINEX at the data centre, R1/R4 only)
-          and the per-AC scale w.r.t. the a priori TRF. Weight: final weighting factor in the combination.</p>
+          and the per-AC scale w.r.t. the a priori TRF. Weight: final weighting factor in the combination.
+          Arrived late: the SINEX reached the data centre after the combination was run (protocol creation date).</p>
       </section>
       <section class="card">
         <h2>Contributions per session</h2>
@@ -114,7 +115,7 @@
         <div id="c-matrix"></div>
       </section>
       <div class="grid2">
-        <section class="card"><h2>Latency by AC [days after session start]</h2><div id="c-lat" class="chart"></div></section>
+        <section class="card"><h2>Latency by AC [days after session start, 0–120 d shown]</h2><div id="c-lat" class="chart"></div></section>
         <section class="card"><h2>Scale w.r.t. a priori TRF by AC [ppb]</h2><div id="c-scale" class="chart"></div></section>
       </div>
       <section class="card"><h2>Variance factor over time</h2>
