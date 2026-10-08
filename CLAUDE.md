@@ -13,11 +13,13 @@ Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md
 ## Checks before pushing
 
 - `pytest` (includes regression tests that reproduce published ccivs statistics).
-- For site changes: `python -m ivsmon build` (or `demo`), serve `site/` and look at both views
-  (`#eop`, `#ops`) in light and dark mode.
+- For site changes: `python -m ivsmon build` (or `demo`), serve `site/` and look at the views
+  (`#dash`, `#eop`, `#ops`, `#sta`, `#bl`) in light and dark mode.
 
 ## Notes
 
 - ccivs.bkg.bund.de resets connections under fast requests; keep the `delay` settings in
   `config/monitor.yaml`. A full first fetch takes ~45 min.
+- Dashboard thresholds (`site/dash.js`) were set from a backtest (each rule ~3 % check / ~1 % problem
+  on normal EOP series); re-check that rate when changing them.
 - Statistic definitions must stay identical in `ivsmon/stats.py` and `site/stats.js`.

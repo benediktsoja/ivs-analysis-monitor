@@ -1,5 +1,5 @@
-// IVS Analysis Monitor. Loads data/eop.json and data/ops.json; shared filters drive the EOP and
-// Operations views (ops.js). The view and all filters are kept in the URL hash.
+// IVS Analysis Monitor. Loads data/eop.json and data/ops.json; shared filters drive the Dashboard
+// (dash.js), EOP and Operations (ops.js) views. The view and all filters are kept in the URL hash.
 (function () {
   "use strict";
   const { summarize, median } = window.IvsStats;
@@ -8,13 +8,13 @@
   const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
   const $ = (id) => document.getElementById(id);
 
-  let data, ops = null, trf = null, trfLoading = null, view = "eop", sort = { k: "wrms", asc: true };
+  let data, ops = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(eop|ops|sta|bl)\??(.*)$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|bl)\??(.*)$/);
     if (m) view = m[1];
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
@@ -77,7 +77,8 @@
     $("f-acs").append(all);
 
     if (state.comp) $("f-comp").value = state.comp;
-    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
+    if (state.recent) $("f-recent").value = state.recent;
+    for (const id of ["f-recent", "f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
       $(id).addEventListener("change", render);
     }
     document.querySelectorAll("#stats th").forEach((th) =>
@@ -94,7 +95,7 @@
     const set = (id, v) => { if (v !== undefined && v !== "") $(id).value = v; };
     if (state.param && data.params[state.param]) $("f-param").value = state.param;
     set("f-ref", state.ref); set("f-range", state.range); set("f-from", state.from);
-    set("f-to", state.to); set("f-comp", state.comp);
+    set("f-to", state.to); set("f-comp", state.comp); set("f-recent", state.recent);
     if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
     if (state.robust !== undefined) $("f-robust").checked = state.robust !== "0";
     if (state.types) {
@@ -132,6 +133,7 @@
     writeHash({
       param: f.param, ref: f.ref, range, types: f.types.join(","), acs: f.acs.join(","),
       clip: f.clip ? "1" : "0", robust: f.robust ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
+      recent: $("f-recent").value,
     });
     return f;
   }
@@ -323,16 +325,22 @@
   function render() {
     const f = currentFilters();
     showView();
+    $("custom-range").hidden = view === "dash" || f.range !== "custom";
     const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems };
     if (view === "ops") {
       if (ops) window.IvsOps.render(ops, f, helpers);
       return;
     }
+    if (view === "dash") {
+      if (!$("f-recent").value) $("f-recent").value = "90";
+      window.IvsDash.render(data, ops, trf, f, helpers);
+      if (!trf) loadTrf();
+      return;
+    }
     if (view === "sta" || view === "bl") {
       if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
       // Station and baseline data are large; load them the first time one of these tabs opens.
-      trfLoading = trfLoading || load("data/trf.json").then((d) => { trf = d; render(); })
-        .catch((e) => { trfLoading = null; document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/trf.json (" + e.message + ")."; });
+      loadTrf();
       return;
     }
     const unit = data.params[f.param].unit;
@@ -340,6 +348,11 @@
     const items = renderTable(rows, unit, f);
     renderBars(items, unit);
     renderSeries(rows, unit);
+  }
+
+  function loadTrf() {
+    trfLoading = trfLoading || load("data/trf.json").then((d) => { trf = d; render(); })
+      .catch((e) => { trfLoading = null; document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/trf.json (" + e.message + ")."; });
   }
 
   const load = (url) => fetch(url, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });

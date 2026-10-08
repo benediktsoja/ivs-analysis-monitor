@@ -432,5 +432,11 @@
     else renderBaselines(trf, f, h);
   }
 
-  window.IvsTrf = { render };
+  // Select the series shown in the detail plot (used by links from the dashboard).
+  function pick(view, ac, key) {
+    if (view === "sta") pickSta = { ac, key };
+    else pickBl = { ac, key, user: true };
+  }
+
+  window.IvsTrf = { render, pick };
 })();

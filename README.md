@@ -37,6 +37,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [ ] AC-submitted eoxy from OPAR (ACs' own formal errors, VO before Sep 2024)
 - [x] Stations and Baselines pages from the AC session SINEX files (OPAR), NNT/NNR datum
       w.r.t. ITRF2020-u2024
-- [ ] Completeness / latency, alerts
+- [x] Dashboard: traffic-light status per AC (delivery, combination, latency, variance factor,
+      EOP, station and baseline repeatability) and per station, recent window vs the two years before
+- [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.
