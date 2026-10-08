@@ -91,3 +91,17 @@ def test_vgos_vs_finals(tmp_path):
     assert rows["C04"].v == pytest.approx(-100.0)
     assert rows["FINALS"].v == pytest.approx(-140.0)
     assert rows["FINALS"].e == pytest.approx(np.hypot(np.sqrt(30.0**2 - 10.0**2), 20.0))
+
+
+def test_vgos_formal_errors_from_three_sigmas(tmp_path):
+    """σ_IVS and σ_AC follow exactly from the AC − IVS, AC − C04 and IVS − C04 sigmas."""
+    from ivsmon import vgos
+    cfg = config.load()
+    s_ac, s_ivs, s_c04 = 30.0, 10.0, 45.0
+    line = lambda sig: f"MJD;date;year;residual;sigma;session\n61000.5;x;x;0.0;{sig};vo6001\n"
+    (tmp_path / "plotly_BKG.xpol").write_text(line(np.hypot(s_ac, s_ivs)))
+    (tmp_path / "plotly_BKG.c04.xpol").write_text(line(np.hypot(s_ac, s_c04)))
+    (tmp_path / "plotly_COMBI.c04.xpol").write_text(line(np.hypot(s_ivs, s_c04)))
+    f = {(r.ac, r.ref): r.f for r in vgos.residuals(tmp_path, cfg, None)}
+    assert f[("bkg", "IVS")] == pytest.approx(s_ac, rel=1e-6)
+    assert f[("ivs", "C04")] == pytest.approx(s_ivs, rel=1e-5)

@@ -436,7 +436,6 @@
   const MIN_TYPE = 10;
 
   function sessionMetrics(data, ops, trf, f, from, priorFrom, h) {
-    const vgos = h.obsSystems().find((x) => x.key === "vgos");
     const ivs = data.combined_ac;
     const types = new Set(f.types);
     const rows = new Map();  // code -> {code, type, mjd, m: {...}}
@@ -488,8 +487,8 @@
           if (!inRange(S.mjd[i], S.type[i]) || c.v[k] === null) continue;
           vals.push([i, c.v[k]]);
           // The IVS formal error alone: C04's own errors jump to mas on some days.
-          // VGOS formal errors are only recovered from the residual sigma (vgos.py): unreliable.
-          if (c.f[k] > 0 && !vgos.has(S.type[i])) sigVals.push([i, c.f[k]]);
+          // VO: recovered from the three ccivs residual sigmas (vgos.py)
+          if (c.f[k] > 0) sigVals.push([i, c.f[k]]);
         }
         perParam.c04.push({ p, label, unit, z: byType(vals), raw: new Map(vals) });
         // Formal error relative to the type's median (a ratio, not a robust z: always > 0).
@@ -608,7 +607,7 @@
         const v = r.m[k], g = ref.get(r.type + "|" + k);
         const text = r.t && r.t[k] !== undefined ? r.t[k] : Number.isFinite(v) && show ? show(v) : "–";
         if (!Number.isFinite(v)) {
-          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > c04End ? "no C04 yet" : k === "sig" && r.type === "VO" ? "n/a" : "–";
+          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > c04End ? "no C04 yet" : "–";
           return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : "no data")] };
         }
         if (!g || g.n < MIN_TYPE) return { status: "none", text, why: [r.x[k], `only ${g ? g.n : 0} earlier ${r.type} sessions to compare with`] };
