@@ -22,11 +22,20 @@ class Config:
     sources: dict[str, dict] = field(default_factory=dict)
     ac_aliases: dict[str, str] = field(default_factory=dict)
     trf: dict = field(default_factory=dict)
+    intensive_types: dict[str, re.Pattern] = field(default_factory=dict)
 
     def session_type(self, code: str) -> str | None:
         """Session type for an IVS session code, or None if the type is not monitored."""
         code = code.strip().lower()
         for name, pattern in self.session_types.items():
+            if pattern.match(code):
+                return name
+        return None
+
+    def intensive_type(self, code: str) -> str | None:
+        """Intensive programme for an IVS session code, or None if not monitored."""
+        code = code.strip().lower()
+        for name, pattern in self.intensive_types.items():
             if pattern.match(code):
                 return name
         return None
@@ -51,4 +60,5 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
         sources=raw.get("sources", {}),
         ac_aliases={k.lower(): v.lower() for k, v in raw.get("ac_aliases", {}).items()},
         trf=raw.get("trf", {}),
+        intensive_types={k: re.compile(v, re.I) for k, v in raw.get("intensive_types", {}).items()},
     )

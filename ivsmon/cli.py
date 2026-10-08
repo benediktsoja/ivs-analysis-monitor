@@ -57,6 +57,12 @@ def _fetch_trf(cfg, args) -> None:
     logging.info("trf: %d SINEX files extracted", n)
 
 
+def _targets(cfg, source: str) -> list[tuple[str, str]]:
+    from .fetch import targets
+    src = cfg.sources.get(source, {})
+    return targets({k: v for k, v in src.items() if k != "index"})
+
+
 def _c04_files(cfg, data: Path) -> list[Path]:
     """C04 files in order of preference: the configured source(s), then the former hpiers file."""
     from .fetch import targets
@@ -92,9 +98,25 @@ def cmd_build(cfg, args) -> int:
     if c04 is None:
         logging.warning("build: no C04 file, C04 comparison skipped")
 
-    rows = eop.residuals(records, cfg, c04) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04)
+    from .parsers import finals as finals_mod
+    refs = {}
+    for _, fname in _targets(cfg, "finals"):
+        path = args.data / "finals" / fname
+        if path.exists():
+            refs["USNO"] = finals_mod.read(path)
+            break
+    if not refs:
+        logging.warning("build: no USNO finals file, USNO comparison skipped")
+
+    rows = eop.residuals(records, cfg, c04, refs) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04)
     path = eop.write_json(eop.payload(rows, cfg), args.out, "eop.json")
     logging.info("wrote %s (%d records from %d files, %d residuals)", path, len(records), len(files), len(rows))
+
+    from . import intensives
+    irecs = intensives.load(cfg, args.data / "eopi", start)
+    irows = intensives.residuals(irecs, cfg, c04, refs)
+    path = eop.write_json(intensives.payload(irows, cfg), args.out, "eopi.json")
+    logging.info("wrote %s (%d intensive solutions, %d residuals)", path, len(irecs), len(irows))
 
     ops_data = ops.build(cfg, args.data / "ccivs_protocols",
                          args.data / "ccivs_timeliness" / "timeliness.html", records)

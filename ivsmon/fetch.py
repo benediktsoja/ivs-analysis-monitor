@@ -6,6 +6,9 @@ A source (config/monitor.yaml) lists its files in one of three ways:
 - ``files``: explicit URLs, or ``{url, name}`` to choose the local file name
 - ``template`` + ``expand``: URL template expanded over the product of the given lists
 
+With ``latest_per`` (a regex whose first group is the series key, e.g. the AC prefix of
+``usn2025b.eopi.gz``) an index source keeps only the newest file name per key.
+
 Each file is fetched with a conditional GET (If-Modified-Since), so unchanged files cost one
 request and no transfer. ``refresh_days`` limits re-checks to files whose name carries a date
 (yyyymmdd) within that many days; older files are taken as final once downloaded.
@@ -77,7 +80,17 @@ def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
             url = src["template"].format(**dict(zip(keys, combo)))
             out.append((url, unquote(url.rsplit("/", 1)[-1])))
     if "index" in src:
-        out += _links(client, src["index"], src["pattern"])
+        links = _links(client, src["index"], src["pattern"])
+        if "latest_per" in src:
+            # Versioned series (usn2025a, usn2025b, ...): only the newest file per key.
+            rx, newest = re.compile(src["latest_per"]), {}
+            for url, fname in links:
+                m = rx.search(fname)
+                key = m.group(1) if m else fname
+                if key not in newest or fname > newest[key][1]:
+                    newest[key] = (url, fname)
+            links = sorted(newest.values(), key=lambda t: t[1])
+        out += links
     return out
 
 

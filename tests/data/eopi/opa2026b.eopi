@@ -1,0 +1,38 @@
+# VLBI Earth Orientation Solution OPA2026b
+#
+# Column   Units   Meaning
+#    1     days    Modified Julian date
+#    2     arcsec  X pole coordinate
+#    3     arcsec  Y pole coordinate
+#    4     sec     UT1-TAI
+#    5     mas     Celestial pole offset dX wrt IAU 2006
+#    6     mas     Celestial pole offset dY wrt IAU 2006
+#    7     arcsec  Formal uncertainty of X pole coordinate
+#    8     arcsec  Formal uncertainty of Y pole coordinate
+#    9     sec     Formal uncertainty of UT1-TAI
+#   10     mas     Formal uncertainty of celestial pole offset dX
+#   11     mas     Formal uncertainty of celestial pole offset dY
+#   12     --      Correlation between X and Y
+#   13     --      Correlation between X and UT1-TAI
+#   14     --      Correlation between Y and UT1-TAI
+#   15     --      Correlation between dX and dY
+#   16     --      Number of used observations in the session
+#   17     --      6-character session identifier
+#   18     hours   Session duration
+#   19     asc/day X pole coordinate rate
+#   20     asc/day Y pole coordinate rate
+#   21     ms      Excess of length of day
+#   22             Field not used
+#   23             Field not used
+#   24     asc/day Formal uncertainty of X pole coordinate rate
+#   25     asc/day Formal uncertainty of Y pole coordinate rate
+#   26     ms      Formal uncertainty of excess of length of day
+#   27             Field not used
+#   28             Field not used
+#   29     ps      Postfit rms delay
+#   30     --      Processing type: rapid or global
+#   31     --      Array structure
+#
+61317.26015  0.000000  0.000000    -37.0243755     0.000     0.000  0.000000  0.000000      0.0000057     0.000     0.000     0.00  0.00  0.00  0.00    71 p2026277    1.48  0.000000  0.000000  0.000000  -0   -0   0.000000  0.000000  0.000000  -0   -0    27.36   rapid   HnMk
+61317.33329  0.000000  0.000000    -37.0244428     0.000     0.000  0.000000  0.000000      0.0000030     0.000     0.000     0.00  0.00  0.00  0.00    35 q26277      0.99  0.000000  0.000000  0.000000  -0   -0   0.000000  0.000000  0.000000  -0   -0    27.41   rapid   MkWz
+61318.29142  0.000000  0.000000    -37.0252133     0.000     0.000  0.000000  0.000000      0.0000150     0.000     0.000     0.00  0.00  0.00  0.00    94 z26278      0.98  0.000000  0.000000  0.000000  -0   -0   0.000000  0.000000  0.000000  -0   -0    41.63   rapid   HbHtKeYg

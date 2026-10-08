@@ -9,7 +9,22 @@ session_types:
   R1: '^r1\d{3,4}$'
   R4: '^r4\d{3,4}$'
   VO: '^vo\d{4}$'
-  # INT1: '^i\d{5}$'   # enable together with the eopi source below
+
+# Intensive (1 h UT1) programmes, Intensives tab, AC series from ivsproducts/eopi/. INT1 and INT2
+# are the classic programmes; the others are named by their code prefix (rename freely).
+intensive_types:
+  INT1: '^i\d{5}$'
+  INT2: '^q\d{5}$'
+  INT3: '^k\d{5}$'
+  INT-v: '^v\d{5}$'
+  INT-b: '^b\d{5}$'
+  INT-c: '^c\d{5}$'
+  INT-p: '^p(\d{5}|\d{7})$'
+  INT-ii: '^ii\d{4}$'
+  INT-z: '^z\d{5}$'
+  INT-s: '^s\d{5}$'
+  INT-m: '^m\d{5}$'
+  INT-g: '^g\d{5}$'
 
 # Display names of the analysis centres; file prefixes are matched case-insensitively.
 analysis_centres:
@@ -27,6 +42,7 @@ analysis_centres:
   usno: USNO
   vie: VIE
   iaa: IAA
+  gsi: GSI        # Intensives only
   ivs: IVS        # combined solution (pseudo-AC)
 
 combined_ac: ivs
@@ -82,6 +98,18 @@ sources:
   c04:
     files:
       - https://datacenter.iers.org/data/latestVersion/EOP_20u24_C04_one_file_1962-now.txt
+    delay: 1
+  # USNO rapid EOP (IERS Rapid Service / Prediction Centre, Bulletin A): finals2000A.all from the
+  # IERS data centre; rapid values only, predictions are dropped.
+  finals:
+    files:
+      - https://datacenter.iers.org/data/latestVersion/finals.all.iau2000.txt
+    delay: 1
+  # AC Intensive UT1 series: newest version per AC (file prefix) from OPAR.
+  eopi:
+    index: https://ivsopar.obspm.fr/vlbi/ivsproducts/eopi/
+    pattern: '^(?:[a-z]{3}\d{4}[a-z]|gsiint\d[a-z])\.eopi\.gz$'
+    latest_per: '^([a-z]{3})'
     delay: 1
   # Reference frame for the station positions (NNT/NNR datum).
   itrf:

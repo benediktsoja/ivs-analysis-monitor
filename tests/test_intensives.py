@@ -1,0 +1,63 @@
+"""USNO finals2000A reader, Intensive (.eopi) readers and references, latest-version selection."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from ivsmon import config, eop, intensives
+from ivsmon.fetch import targets
+from ivsmon.parsers import eopi, finals
+
+DATA = Path(__file__).parent / "data"
+
+
+def test_finals_rapid_only():
+    f = finals.read(DATA / "finals_sample.txt")
+    # Rapid (I) rows only: the predictions (P) at MJD 61330 are dropped.
+    assert f.mjd.max() < 61300
+    k = int(np.where(f.mjd == 61290)[0][0])
+    assert f.values["xpol"][k] == pytest.approx(0.202440)
+    assert f.values["ut1"][k] == pytest.approx(0.0006853)
+    assert f.errors["ut1"][k] == pytest.approx(0.0000122)
+    assert f.values["dx"][k] == pytest.approx(0.455e-3)  # mas -> arcsec
+
+
+def test_eopi_layouts():
+    usn = {r.session: r for r in eopi.read(DATA / "eopi" / "usn2025b.eopi", "usno")}
+    gsf = {r.session: r for r in eopi.read(DATA / "eopi" / "gsf2023a.eopi", "gsfc")}
+    assert usn["i26279"].values["ut1"] == pytest.approx(-0.02689060)
+    assert usn["i26279"].sigmas["ut1"] == pytest.approx(8.2e-6)
+    assert gsf["i26279"].values["ut1"] == pytest.approx(-0.0268930)  # GETPAR 2.1 layout
+    # USNO and GSFC agree to a few µs for the same Intensive.
+    assert abs(usn["i26279"].values["ut1"] - gsf["i26279"].values["ut1"]) < 5e-6
+
+
+def test_eopi_opa_tai_to_utc():
+    opa = eopi.read(DATA / "eopi" / "opa2026b.eopi", "opa")
+    assert opa and all(abs(r.values["ut1"]) < 1 for r in opa)  # UT1-TAI (-37 s) converted
+    assert all(r.session[0].isalpha() for r in opa)             # code found despite fewer columns
+
+
+def test_median_reference():
+    cfg = config.load()
+    rec = lambda ac, v: eop.EopRecord(ac, "i26279", 61319.75, {"ut1": v}, {"ut1": 1e-5})
+    rows = intensives.residuals([rec("usno", 0.10003), rec("vie", 0.10000), rec("bkg", 0.10001)], cfg, None, {})
+    med = {r.ac: r.v for r in rows if r.ref == "MED"}
+    assert med["usno"] == pytest.approx(25.0)   # 0.10003 - median(0.10000, 0.10001), in µs
+    assert med["vie"] == pytest.approx(-20.0)
+
+
+def test_latest_per_ac(monkeypatch):
+    links = [(f"u/{n}", n) for n in ["usn2025a.eopi.gz", "usn2025b.eopi.gz", "bkg2025b.eopi.gz", "bkg2023a.eopi.gz"]]
+    monkeypatch.setattr("ivsmon.fetch._links", lambda client, page, pattern: links)
+    got = [n for _, n in targets({"index": "x", "pattern": ".", "latest_per": "^([a-z]{3})"})]
+    assert got == ["bkg2025b.eopi.gz", "usn2025b.eopi.gz"]
+
+
+def test_intensive_types():
+    cfg = config.load()
+    assert cfg.intensive_type("i26279") == "INT1"
+    assert cfg.intensive_type("q26277") == "INT2"
+    assert cfg.intensive_type("p2026279") == "INT-p"
+    assert cfg.intensive_type("r11276") is None and cfg.session_type("i26279") is None

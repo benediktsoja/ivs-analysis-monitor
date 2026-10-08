@@ -45,16 +45,22 @@ class Residual:
     f: float
 
 
-def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None) -> list[Residual]:
-    """AC − C04 (interpolated to the AC epoch) and AC − IVS (combined, same session)."""
-    recs = [r for r in records if cfg.session_type(r.session)]
+def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None,
+              refs: dict[str, C04] | None = None, type_of=None) -> list[Residual]:
+    """AC − C04 and AC − each series in `refs` (interpolated to the AC epoch, e.g. "USNO":
+    finals2000A), and AC − IVS (combined, same session). `type_of` selects the sessions
+    (default: the monitored 24h types)."""
+    type_of = type_of or cfg.session_type
+    recs = [r for r in records if type_of(r.session)]
     combined = {r.session: r for r in recs if r.ac == cfg.combined_ac}
     epochs = np.array([r.mjd for r in recs])
-    c04_ref, c04_err = {}, {}
-    if c04 is not None:  # interpolate once per parameter, vectorised over all records
-        for p in cfg.eop_params:
-            c04_ref[p] = c04.interpolate(epochs, p)
-            c04_err[p] = c04.error(epochs, p)
+    series = {"C04": c04, **(refs or {})}
+    interp = {}  # interpolate once per reference and parameter, vectorised over all records
+    for name, ref in series.items():
+        if ref is None:
+            continue
+        interp[name] = {p: (ref.interpolate(epochs, p), ref.error(epochs, p))
+                        for p in cfg.eop_params if p in ref.values}
 
     out = []
     for k, r in enumerate(recs):
@@ -62,10 +68,13 @@ def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None) -> list[Re
             if p not in r.values or not np.isfinite(r.values[p]):
                 continue
             sig = r.sigmas.get(p, np.nan)
-            if c04 is not None and np.isfinite(c04_ref[p][k]):
-                out.append(Residual(r.ac, "C04", p, r.session, r.mjd,
-                                    (r.values[p] - c04_ref[p][k]) * TO_DISPLAY,
-                                    np.hypot(sig, c04_err[p][k]) * TO_DISPLAY, sig * TO_DISPLAY))
+            for name, by_param in interp.items():
+                if p not in by_param:
+                    continue
+                val, err = by_param[p][0][k], by_param[p][1][k]
+                if np.isfinite(val):
+                    out.append(Residual(r.ac, name, p, r.session, r.mjd, (r.values[p] - val) * TO_DISPLAY,
+                                        np.hypot(sig, err) * TO_DISPLAY, sig * TO_DISPLAY))
             comb = combined.get(r.session)
             if r.ac != cfg.combined_ac and comb is not None and p in comb.values:
                 out.append(Residual(r.ac, "IVS", p, r.session, r.mjd,
@@ -75,9 +84,11 @@ def residuals(records: list[EopRecord], cfg: Config, c04: C04 | None) -> list[Re
     return out
 
 
-def payload(rows: list[Residual], cfg: Config) -> dict:
+def payload(rows: list[Residual], cfg: Config, type_of=None, types=None) -> dict:
     """The site's eop.json: sessions plus one columnar series per (ac, reference, param)."""
-    rows = [r for r in rows if cfg.session_type(r.session)]
+    type_of = type_of or cfg.session_type
+    types = types if types is not None else cfg.session_types
+    rows = [r for r in rows if type_of(r.session)]
     epoch: dict[str, float] = {}
     for r in rows:  # session epoch: the combined solution's if present, else the first seen
         if r.ac == cfg.combined_ac:
@@ -104,12 +115,12 @@ def payload(rows: list[Residual], cfg: Config) -> dict:
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper())} for a in ac_keys],
         "combined_ac": cfg.combined_ac,
-        "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in codes)],
+        "session_types": [t for t in types if any(type_of(c) == t for c in codes)],
         "params": cfg.eop_params,
         "ccivs_url": cfg.ccivs_residual_url,
         "sessions": {
             "code": codes,
-            "type": [cfg.session_type(c) for c in codes],
+            "type": [type_of(c) for c in codes],
             "mjd": [round(epoch[c], 4) for c in codes],
         },
         "series": list(series.values()),

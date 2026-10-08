@@ -1,0 +1,55 @@
+# GETPAR_EOP format version 2.1  of 2007.08.30
+
+# Earth orientation parameters from the VLBI solution
+# VLBI Calc/Solve solution
+# Spool file: 2023a_int_combined.spl
+# Analysis center: GSF ( NASA Goddard Space Flight Center )
+# Updated by APS at      2026.10.07-18:06:09  by user oper
+# Updated by APS at      2026.10.07-15:52:57  by user sbolotin
+# Updated by APS at      2026.10.07-15:06:16  by user oper
+# Updated by APS at      2026.10.07-04:36:19  by user oper
+# Updated by APS at      2026.10.06-16:35:39  by user oper
+# Updated by APS at      2026.10.06-15:24:57  by user sbolotin
+# Updated by APS at      2026.10.06-12:35:48  by user oper
+# Updated by APS at      2026.10.06-10:27:47  by user sbolotin
+# Updated by APS at      2026.10.06-00:47:21  by user oper
+# Updated by APS at      2026.10.05-22:06:32  by user oper
+# Updated by APS at      2026.10.05-17:06:29  by user oper
+# Updated by APS at      2026.10.05-13:23:35  by user sbolotin
+# Updated by APS at      2026.10.04-22:03:12  by user oper
+# Updated by APS at      2026.10.04-20:13:42  by user oper
+# Updated by APS at      2026.10.04-08:05:46  by user oper
+# Updated by APS at      2026.10.03-19:35:45  by user oper
+# Updated by APS at      2026.10.03-09:05:49  by user oper
+# Updated by APS at      2026.10.03-07:08:47  by user oper
+# Updated by APS at      2026.10.02-16:05:54  by user oper
+# Updated by APS at      2026.10.02-05:05:44  by user oper
+# Updated by APS at      2026.10.01-16:37:03  by user oper
+# Updated by APS at      2026.10.01-16:36:11  by user oper
+# Updated by APS at      2026.10.01-10:10:45  by user kbaver
+# Updated by APS at      2026.10.01-10:06:47  by user oper
+# Updated by APS at      2026.10.01-05:36:56  by user oper
+# Updated by APS at      2026.09.30-16:05:53  by user oper
+# Updated by APS at      2026.09.30-08:35:44  by user oper
+# Updated by APS at      2026.09.29-16:35:41  by user oper
+# Updated by APS at      2026.09.29-11:51:54  by user sbolotin
+# Updated by APS at      2026.09.29-11:40:40  by user oper
+# Updated by APS at      2026.09.28-16:36:31  by user oper
+# Updated by APS at      2026.09.28-15:42:58  by user sbolotin
+# Updated by APS at      2026.09.28-03:49:41  by user oper
+# Updated by APS at      2026.09.28-03:21:24  by user oper
+ 61317.260150 -0       -0       -0.0243651 -0       -0       -0       -0       0.0000064 -0      -0        31.70 0.0000 0.0000 0.0000 0.0000     75 p2026277  1.48 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  HnMk                                                            
+ 61317.333287 -0       -0       -0.0244267 -0       -0       -0       -0       0.0000048 -0      -0        36.32 0.0000 0.0000 0.0000 0.0000     35 q26277  0.99 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  MkWz                                                            
+ 61318.291424 -0       -0       -0.0252119 -0       -0       -0       -0       0.0000159 -0      -0        40.90 0.0000 0.0000 0.0000 0.0000     94 z26278  0.98 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  HbHtKeYg                                                        
+ 61318.291424 -0       -0       -0.0251986 -0       -0       -0       -0       0.0000424 -0      -0        40.97 0.0000 0.0000 0.0000 0.0000     10 z26278  0.98 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  HbHt                                                            
+ 61318.291424 -0       -0       -0.0252220 -0       -0       -0       -0       0.0000370 -0      -0        43.05 0.0000 0.0000 0.0000 0.0000     16 z26278  0.98 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  HtKe                                                            
+ 61318.291424 -0       -0       -0.0252054 -0       -0       -0       -0       0.0000257 -0      -0        23.46 0.0000 0.0000 0.0000 0.0000     21 z26278  0.98 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  HtYg                                                            
+ 61318.749803 -0       -0       -0.0256903 -0       -0       -0       -0       0.0000062 -0      -0        32.37 0.0000 0.0000 0.0000 0.0000     24 i26278  0.98 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  MkWz                                                            
+ 61318.749954 -0       -0       -0.0257513 -0       -0       -0       -0       0.0000070 -0      -0        40.31 0.0000 0.0000 0.0000 0.0000    114 s26278  1.00 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  GsMgWs                                                          
+ 61318.749954 -0       -0       -0.0256925 -0       -0       -0       -0       0.0000174 -0      -0        31.45 0.0000 0.0000 0.0000 0.0000     20 s26278  1.00 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  GsWs                                                            
+ 61318.749954 -0       -0       -0.0257527 -0       -0       -0       -0       0.0000068 -0      -0        33.09 0.0000 0.0000 0.0000 0.0000     65 s26278  1.00 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  MgWs                                                            
+ 61319.749745 -0       -0       -0.0268930 -0       -0       -0       -0       0.0000083 -0      -0        42.72 0.0000 0.0000 0.0000 0.0000     25 i26279  0.98 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  MkWz                                                            
+ 61319.843553 -0       -0       -0.0270348 -0       -0       -0       -0       0.0000080 -0      -0        31.99 0.0000 0.0000 0.0000 0.0000    142 s26279  0.99 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  GsMgWs                                                          
+ 61319.843553 -0       -0       -0.0270119 -0       -0       -0       -0       0.0000095 -0      -0        28.06 0.0000 0.0000 0.0000 0.0000     56 s26279  0.99 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  GsWs                                                            
+ 61319.843553 -0       -0       -0.0270354 -0       -0       -0       -0       0.0000103 -0      -0        35.54 0.0000 0.0000 0.0000 0.0000     46 s26279  0.99 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  MgWs                                                            
+ 61319.874838 -0       -0       -0.0270810 -0       -0       -0       -0       0.0000100 -0      -0        48.23 0.0000 0.0000 0.0000 0.0000     71 p2026279  1.49 -0        -0        -0         -0 -0 -0        -0        -0         -0 -0  HnMk                                                            

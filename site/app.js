@@ -8,13 +8,13 @@
   const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
   const $ = (id) => document.getElementById(id);
 
-  let data, ops = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
+  let data, ops = null, eopi = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|bl)\??(.*)$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|bl|int)\??(.*)$/);
     if (m) view = m[1];
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
@@ -33,9 +33,27 @@
   }
 
   // ---- filter controls -------------------------------------------------------
-  function chip(container, value, label, checked, cls) {
+  // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO; the
+  // Intensives view (no IVS combination) with C04, USNO and the median of the other ACs.
+  const REFS = {
+    eop: [["IVS", "IVS combined"], ["C04", "IERS EOP 20u24 C04"], ["USNO", "USNO finals (rapid)"]],
+    int: [["C04", "IERS EOP 20u24 C04"], ["USNO", "USNO finals (rapid)"], ["MED", "Median of the other ACs"]],
+  };
+  const REF_TITLE = { IVS: "IVS combined", C04: "EOP 20u24 C04", USNO: "USNO finals", MED: "median of the other ACs" };
+  function setRefOptions(v, want) {
+    const sel = $("f-ref"), list = REFS[v] || REFS.eop;
+    const cur = want || sel.value;
+    if (sel.dataset.set !== v) {
+      sel.replaceChildren(...list.map(([k, label]) => Object.assign(document.createElement("option"), { value: k, textContent: label })));
+      sel.dataset.set = v;
+    }
+    sel.value = list.some(([k]) => k === cur) ? cur : list[0][0];
+  }
+
+  function chip(container, value, label, checked, cls, views) {
     const lab = document.createElement("label");
     lab.className = "chip" + (cls ? " " + cls : "");
+    if (views) lab.dataset.view = views;
     const inp = document.createElement("input");
     inp.type = "checkbox"; inp.value = value; inp.checked = checked;
     inp.addEventListener("change", render);
@@ -51,21 +69,32 @@
       fp.append(o);
     }
     if (state.param && data.params[state.param]) fp.value = state.param;
-    if (state.ref) $("f-ref").value = state.ref;
+    setRefOptions(view === "int" ? "int" : "eop", state.ref);
     if (state.range) $("f-range").value = state.range;
     if (state.from) $("f-from").value = state.from;
     if (state.to) $("f-to").value = state.to;
     $("f-clip").checked = state.clip === "1";
     $("f-robust").checked = state.robust !== "0";
 
+    // Session-type chips: 24h types on the 24h views and the dashboard, programmes on Intensives.
+    const V24 = "dash eop ops sta bl";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
-    const types = state.types ? state.types.split(",") : allTypes;
-    for (const t of allTypes) chip($("f-types"), t, t, types.includes(t), "small");
+    const intTypes = eopi ? eopi.session_types : [];
+    const types = state.types ? state.types.split(",") : [...allTypes, ...intTypes];
+    for (const t of allTypes) chip($("f-types"), t, t, types.includes(t), "small", V24);
+    // Intensive programmes start with INT1 only when no state says otherwise: the others are many and small.
+    for (const t of intTypes) chip($("f-types"), t, t, state.types ? types.includes(t) : t === "INT1" || t === "INT2", "small", "int");
 
     const allAcs = [...data.acs];
     for (const a of ops ? ops.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
+    for (const a of eopi ? eopi.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
+    const in24 = new Set([...data.acs, ...(ops ? ops.acs : [])].map((a) => a.key));
+    const inInt = new Set((eopi ? eopi.acs : []).map((a) => a.key));
     const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
-    for (const a of allAcs) chip($("f-acs"), a.key, a.name, acs.includes(a.key));
+    for (const a of allAcs) {
+      const views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? "int" : ""].join(" ").trim();
+      chip($("f-acs"), a.key, a.name, acs.includes(a.key), "", views);
+    }
     const all = document.createElement("button");
     all.type = "button"; all.className = "chip small"; all.textContent = "all / none";
     all.addEventListener("click", () => {
@@ -139,7 +168,7 @@
   }
 
   // ---- data selection ----------------------------------------------------------
-  function select(f) {
+  function select(data, f) {
     const S = data.sessions;
     const types = new Set(f.types);
     const out = [];
@@ -169,7 +198,7 @@
   const fmt = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "–");
   const signed = (x) => (Number.isFinite(x) ? (x >= 0 ? "+" : "") + x.toFixed(2) : "–");
 
-  function renderTable(rows, unit, f) {
+  function renderTable(data, rows, unit, f) {
     const items = rows.filter((r) => r.st).map((r) => {
       const medsig = median(r.pts.map((p) => p.f));
       return { ...r.st, name: r.ac.name, key: r.ac.key, medsig, ratio: r.st.wrms / medsig, dropped: r.dropped };
@@ -206,9 +235,10 @@
     const shown = rows.flatMap((r) => r.pts.map((q) => q.mjd));
     const span = shown.length ? `${d(Math.min(...shown))} – ${d(Math.max(...shown))}` : "no sessions";
     $("t-title").textContent =
-      `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "EOP 20u24 C04"} [${unit}] · ${span} · ${f.types.join(", ")}`;
+      `${view === "int" ? "Intensives " : ""}${p.label}: AC − ${REF_TITLE[f.ref] || f.ref} [${unit}] · ${span} · ${f.types.filter((t) => data.session_types.includes(t)).join(", ")}`;
     // ccivs has separate pages for the rapid (R1/R4) and VGOS series and for the C04 comparison.
     const series = f.types.length === 1 && f.types[0] === "VO" ? "vgos" : "rapid";
+    $("ccivs-link").hidden = view === "int" || !(f.ref === "IVS" || f.ref === "C04");
     $("ccivs-link").href = data.ccivs_url.replace("{series}", series)
       .replace("{page}", f.ref === "C04" ? "c04" : "residuals").replace("{param}", p.ccivs || f.param);
     return items;
@@ -323,7 +353,11 @@
   }
 
   function render() {
+    if (view === "eop" || view === "int") setRefOptions(view);
     const f = currentFilters();
+    // The type chips of both groups are in the filter state; each view sees only its own.
+    const intSet = new Set(eopi ? eopi.session_types : []);
+    f.types = f.types.filter((t) => (view === "int") === intSet.has(t));
     showView();
     $("custom-range").hidden = view === "dash" || f.range !== "custom";
     const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems };
@@ -343,9 +377,12 @@
       loadTrf();
       return;
     }
-    const unit = data.params[f.param].unit;
-    const rows = select(f);
-    const items = renderTable(rows, unit, f);
+    const D = view === "int" ? eopi : data;
+    if (!D) { document.querySelector('[data-view="eop int"]').textContent = "Could not load data/eopi.json."; return; }
+    if (view === "int") f.param = "ut1";
+    const unit = D.params[f.param].unit;
+    const rows = select(D, f);
+    const items = renderTable(D, rows, unit, f);
     renderBars(items, unit);
     renderSeries(rows, unit);
   }
@@ -357,9 +394,9 @@
 
   const load = (url) => fetch(url, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
 
-  Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null)])
-    .then(([d, o]) => {
-      data = d; ops = o;
+  Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null)])
+    .then(([d, o, i]) => {
+      data = d; ops = o; eopi = i;
       $("generated").textContent = "updated " + d.generated.replace("T", " ").replace("+00:00", " UTC");
       $("demo-banner").hidden = !d.demo;
       buildControls(readHash());

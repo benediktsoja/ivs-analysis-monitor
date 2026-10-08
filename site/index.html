@@ -13,14 +13,18 @@
   <header class="top">
     <div>
       <h1>IVS Analysis Monitor</h1>
-      <p class="sub">Quality of IVS analysis-centre products — R1, R4, VGOS · <span id="generated"></span></p>
+      <p class="sub">Quality of IVS analysis-centre products — R1, R4, VGOS, Intensives · <span id="generated"></span></p>
     </div>
     <nav class="tabs" aria-label="Pages">
       <a class="tab active" href="#dash" aria-current="page">Dashboard</a>
-      <a class="tab" href="#eop">EOP</a>
-      <a class="tab" href="#ops">Operations</a>
-      <a class="tab" href="#sta">Stations</a>
-      <a class="tab" href="#bl">Baselines</a>
+      <span class="tab-group" role="group" aria-label="24h sessions">
+        <span class="tab-group-label">24h</span>
+        <a class="tab" href="#eop">EOP</a>
+        <a class="tab" href="#bl">Baselines</a>
+        <a class="tab" href="#sta">Stations</a>
+        <a class="tab" href="#ops">Operations</a>
+      </span>
+      <a class="tab" href="#int">Intensives</a>
     </nav>
   </header>
 
@@ -38,7 +42,7 @@
           <option value="180">Last 180 days</option>
         </select>
       </label>
-      <label data-view="eop ops sta bl">Period
+      <label data-view="eop ops sta bl int">Period
         <select id="f-range">
           <option value="90">Last 90 days</option>
           <option value="365">Last 12 months</option>
@@ -48,16 +52,11 @@
           <option value="custom">Custom…</option>
         </select>
       </label>
-      <span id="custom-range" data-view="eop ops sta bl" hidden>
+      <span id="custom-range" data-view="eop ops sta bl int" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
       <label data-view="eop">Parameter <select id="f-param"></select></label>
-      <label data-view="eop">Reference
-        <select id="f-ref">
-          <option value="IVS">IVS combined</option>
-          <option value="C04">IERS EOP 20u24 C04</option>
-        </select>
-      </label>
+      <label data-view="eop int">Reference <select id="f-ref"></select></label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
       <label data-view="sta">Component
         <select id="f-comp">
@@ -66,7 +65,7 @@
           <option value="e">East</option>
         </select>
       </label>
-      <label class="check" data-view="eop"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
+      <label class="check" data-view="eop int"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
       <label class="check" data-view="sta bl" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
     </section>
@@ -124,7 +123,7 @@
       </section>
     </div>
 
-    <div data-view="eop">
+    <div data-view="eop int">
     <section class="card">
       <div class="card-head">
         <h2 id="t-title">Statistics</h2>
@@ -140,12 +139,17 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="note">Same definitions as ccivs.bkg.bund.de: weights 1/σ² with σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub>;
+      <p class="note" data-view="eop">Same definitions as ccivs.bkg.bund.de: weights 1/σ² with σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub>;
         offset: weighted mean; σ: WRMS/√(N−1); RMS: unweighted RMS about the offset; WRMS: weighted RMS about the offset.
         Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.
         ccivs publishes R1/R4 (rapid) and VO (VGOS) in separate tables: select only R1+R4 or only VO to compare.
-        For VO the reference is the IVS VGOS combination. AC − C04: R1/R4 computed here against IERS EOP 20u24 C04;
+        For VO the reference is the IVS VGOS combination. USNO: rapid finals2000A (IERS Rapid Service / Prediction Centre,
+        Bulletin A), R1/R4 only (VO results come from ccivs as differences only). AC − C04: R1/R4 computed here against IERS EOP 20u24 C04;
         VO taken from the ccivs VGOS residuals, which use the C04 that ccivs uses.</p>
+      <p class="note" data-view="int">UT1−UTC of the AC Intensive solutions (ivsproducts/eopi, newest series version per AC).
+        There is no IVS combination of Intensives: references are IERS EOP 20u24 C04, the USNO rapid finals2000A
+        (Bulletin A, itself largely based on Intensives) and the median of the other ACs for the same session (at least
+        two). Same statistics as for the 24h sessions; σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub> (median: AC only).</p>
     </section>
 
     <div class="grid2">

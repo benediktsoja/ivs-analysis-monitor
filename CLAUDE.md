@@ -14,7 +14,7 @@ Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md
 
 - `pytest` (includes regression tests that reproduce published ccivs statistics).
 - For site changes: `python -m ivsmon build` (or `demo`), serve `site/` and look at the views
-  (`#dash`, `#eop`, `#ops`, `#sta`, `#bl`) in light and dark mode.
+  (`#dash`, `#eop`, `#bl`, `#sta`, `#ops`, `#int`) in light and dark mode.
 
 ## Notes
 
@@ -22,4 +22,6 @@ Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md
   `config/monitor.yaml`. A full first fetch takes ~45 min.
 - Dashboard thresholds (`site/dash.js`) were set from a backtest (each rule ~3 % check / ~1 % problem
   on normal EOP series); re-check that rate when changing them.
+- External EOP references (C04, USNO finals2000A) and the AC Intensive series are re-checked on
+  every fetch (conditional GET), i.e. daily by the scheduled run; a push build uses the cached copies.
 - Statistic definitions must stay identical in `ivsmon/stats.py` and `site/stats.js`.
