@@ -77,7 +77,7 @@ def _step_at(x: np.ndarray, steps: np.ndarray, xi) -> np.ndarray:
 def _lagrange4(x: np.ndarray, y: np.ndarray, xi) -> np.ndarray:
     xi = np.atleast_1d(np.asarray(xi, dtype=float))
     out = np.full(xi.shape, np.nan)
-    inside = (xi >= x[0]) & (xi <= x[-1])
+    inside = (xi >= x[1]) & (xi <= x[-2])  # keep the 4-point stencil centred
     j = np.clip(np.searchsorted(x, xi[inside]) - 2, 0, len(x) - 4)
     xs = np.stack([x[j + k] for k in range(4)], axis=1)
     ys = np.stack([y[j + k] for k in range(4)], axis=1)

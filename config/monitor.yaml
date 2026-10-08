@@ -31,6 +31,15 @@ analysis_centres:
 
 combined_ac: ivs
 
+# Other spellings of AC names used by ccivs (protocol codes, timeliness columns, CSV names).
+ac_aliases:
+  combi: ivs
+  dgf: dgfi
+  dgfi-tum: dgfi
+  gsf: gsfc
+  usn: usno
+  asi/cgs: asi
+
 # EOP parameters shown on the site; unit is the display unit of differences and sigmas.
 eop_params:
   xpol: {label: x pole, unit: µas, ccivs: xpol}
@@ -39,17 +48,34 @@ eop_params:
   dx:   {label: dX, unit: µas, ccivs: dX}
   dy:   {label: dY, unit: µas, ccivs: dY}
 
-ccivs_residual_url: 'https://ccivs.bkg.bund.de/index.php?uri=rapid/residuals/{param}'
+ccivs_residual_url: 'https://ccivs.bkg.bund.de/index.php?uri={series}/{page}/{param}'
 
-# Remote sources mirrored incrementally into data/raw/<name>/.
-# Either `index` (a page linking the files) + `pattern` (regex on the link), or `files`.
+# Remote sources mirrored incrementally into data/raw/<name>/ (see ivsmon/fetch.py).
+# ccivs resets connections when requests come too fast, hence `delay` (seconds).
 sources:
   # Combination Centre rapid series: combined + individual AC solutions (R1/R4) on common
   # a priori values and epochs. The results page links every current file.
   ccivs_rapid:
     index: https://ccivs.bkg.bund.de/index.php?uri=results/rapid
     pattern: '^/data/RAPID/(COMBI|INDIVIDUAL)/[^/]+\.eoxy$'
+    delay: 1
+  # VGOS (VO): no eoxy series are published, only residual CSVs (about the last two years):
+  # plotly_<AC>.<param> = combined minus AC, plotly_<AC>.c04.<param> = C04 minus AC.
+  ccivs_vgos:
+    template: 'https://ccivs.bkg.bund.de/data/VGOS/RESIDUALS/plotly_{ac}.{ref}{param}'
+    expand:
+      ac: [COMBI, ASI, AUS, BKG, DGFI, GFZ, GSFC, IAA, IGE, NMA, OPA, OSO, UAV, USNO, VIE]
+      ref: ['', 'c04.']
+      param: [xpol, ypol, dut1, dX, dY]
+    delay: 1
+  # Per-session combination protocols (2023 onwards on the archive page).
+  ccivs_protocols:
+    index: https://ccivs.bkg.bund.de/index.php?uri=more/archive
+    pattern: '/mail/mail_\d{8}-[a-z0-9]+\.txt$'
+    min_date: 2020-01-01
+    refresh_days: 60
+    delay: 1
+  ccivs_timeliness:
+    files: [{url: 'https://ccivs.bkg.bund.de/index.php?uri=timeliness', name: timeliness.html}]
   c04:
     files: [https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now]
-  # Next: VGOS residuals (ccivs data/VGOS/RESIDUALS/plotly_<AC>.<param>), AC-submitted eoxy
-  # from OPAR (https://ivsopar.obspm.fr/vlbi/ivsproducts/eops/), session protocols, timeliness.

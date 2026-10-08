@@ -1,13 +1,28 @@
-"""Incremental mirror of remote product directories (HTTP index pages)."""
+"""Incremental, polite mirror of remote product files.
+
+A source (config/monitor.yaml) lists its files in one of three ways:
+
+- ``index`` + ``pattern``: files linked from a page (directory index or ccivs results page)
+- ``files``: explicit URLs, or ``{url, name}`` to choose the local file name
+- ``template`` + ``expand``: URL template expanded over the product of the given lists
+
+Each file is fetched with a conditional GET (If-Modified-Since), so unchanged files cost one
+request and no transfer. ``refresh_days`` limits re-checks to files whose name carries a date
+(yyyymmdd) within that many days; older files are taken as final once downloaded.
+``delay`` (seconds between requests) keeps us under the servers' rate limits: ccivs resets
+connections when requests come too fast.
+"""
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import re
 import time
+from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import urljoin, unquote
+from urllib.parse import unquote, urljoin
 
 import requests
 
@@ -17,61 +32,97 @@ HREF = re.compile(r"""href=["']?([^"' >?#]+)""", re.I)
 USER_AGENT = "IVSAcoMonitor (+https://github.com/benediktsoja/IVSACoMonitor)"
 
 
-def list_links(session: requests.Session, page: str, pattern: str) -> list[str]:
-    """Absolute URLs of the files linked from `page` whose link matches `pattern`.
+class _Client:
+    def __init__(self, delay: float):
+        self.delay = delay
+        self.session = requests.Session()
+        self.session.headers["User-Agent"] = USER_AGENT
+        self._last = 0.0
 
-    `page` can be an HTML directory index or any page that links the files (ccivs blocks
-    directory listings but links every product from its results pages).
-    """
-    resp = session.get(page, timeout=60)
+    def get(self, url: str, headers=None, retries: int = 5) -> requests.Response:
+        for attempt in range(retries):
+            wait = self._last + self.delay - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                resp = self.session.get(url, headers=headers, timeout=120)
+                self._last = time.monotonic()
+                if resp.status_code in (200, 304, 404):
+                    return resp
+                resp.raise_for_status()
+            except requests.RequestException:
+                self._last = time.monotonic()
+                if attempt == retries - 1:
+                    raise
+                time.sleep(2 ** (attempt + 1))
+        raise AssertionError("unreachable")
+
+
+def _links(client: _Client, page: str, pattern: str) -> list[tuple[str, str]]:
+    resp = client.get(page)
     resp.raise_for_status()
     rx = re.compile(pattern)
     urls = {urljoin(page, h) for h in HREF.findall(resp.text) if not h.endswith("/") and rx.search(h)}
-    return sorted(urls)
+    return [(u, unquote(u.rsplit("/", 1)[-1])) for u in sorted(urls)]
 
 
-def _get(session: requests.Session, url: str, retries: int = 3) -> requests.Response:
-    for attempt in range(retries):
-        try:
-            resp = session.get(url, timeout=120)
-            resp.raise_for_status()
-            return resp
-        except requests.RequestException:
-            if attempt == retries - 1:
-                raise
-            time.sleep(2 ** (attempt + 1))
-    raise AssertionError("unreachable")
+def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
+    """(url, local name) pairs of a source."""
+    out = []
+    for f in src.get("files", []):
+        out.append((f["url"], f["name"]) if isinstance(f, dict) else (f, unquote(f.rsplit("/", 1)[-1])))
+    if "template" in src:
+        keys = list(src["expand"])
+        for combo in itertools.product(*(src["expand"][k] for k in keys)):
+            url = src["template"].format(**dict(zip(keys, combo)))
+            out.append((url, unquote(url.rsplit("/", 1)[-1])))
+    if "index" in src:
+        out += _links(client, src["index"], src["pattern"])
+    return out
+
+
+def _is_final(name: str, refresh_days: int | None) -> bool:
+    if refresh_days is None:
+        return False
+    m = re.search(r"(20\d{6})", name)
+    if not m:
+        return False
+    return (date.today() - datetime.strptime(m.group(1), "%Y%m%d").date()).days > refresh_days
 
 
 def mirror(name: str, src: dict, dest: Path) -> list[Path]:
-    """Download new or changed files of source `src` into dest/name. Returns changed files.
-
-    `src` has either `index` + `pattern` (files linked from a page) or `files` (URLs).
-    A file counts as changed when its Last-Modified/Content-Length differ from the
-    manifest; unchanged files cost one HEAD request.
-    """
+    """Download new or changed files of source `src` into dest/name. Returns changed files."""
     target = dest / name
     target.mkdir(parents=True, exist_ok=True)
     manifest_path = target / ".manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    client = _Client(float(src.get("delay", 0.0)))
+    min_date = str(src.get("min_date", "")).replace("-", "")
 
-    changed = []
-    with requests.Session() as s:
-        s.headers["User-Agent"] = USER_AGENT
-        urls = list(src.get("files", []))
-        if "index" in src:
-            urls += list_links(s, src["index"], src["pattern"])
-        for furl in urls:
-            fname = unquote(furl.rsplit("/", 1)[-1])
-            head = s.head(furl, timeout=60, allow_redirects=True)
-            stamp = f"{head.headers.get('Last-Modified', '')}|{head.headers.get('Content-Length', '')}"
-            local = target / fname
-            if manifest.get(fname) == stamp and local.exists():
+    changed, missing = [], 0
+    try:
+        for url, fname in targets(src, client):
+            m = re.search(r"(20\d{6})", fname)
+            if min_date and m and m.group(1) < min_date:
                 continue
-            local.write_bytes(_get(s, furl).content)
-            manifest[fname] = stamp
+            local = target / fname
+            if local.exists() and _is_final(fname, src.get("refresh_days")):
+                continue
+            headers = {}
+            if local.exists() and manifest.get(fname):
+                headers["If-Modified-Since"] = manifest[fname]
+            resp = client.get(url, headers=headers)
+            if resp.status_code == 304:
+                continue
+            if resp.status_code == 404:
+                missing += 1
+                continue
+            local.write_bytes(resp.content)
+            manifest[fname] = resp.headers.get("Last-Modified", "")
             changed.append(local)
-            log.info("%s: fetched %s", name, fname)
-
-    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+            log.debug("%s: fetched %s", name, fname)
+    finally:
+        manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    if missing:
+        log.info("%s: %d listed files not found (404)", name, missing)
     return changed

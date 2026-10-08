@@ -30,7 +30,7 @@ def payload():
     records = []
     for f in DATA.glob("*.eoxy"):
         records += eoxy.read(f, eoxy.ac_from_filename(f.name))
-    return eop.residuals(records, cfg, c04=None)
+    return eop.payload(eop.residuals(records, cfg, c04=None), cfg)
 
 
 @pytest.mark.parametrize("ac", CCIVS_XPOL)
@@ -60,3 +60,58 @@ def test_ac_from_filename():
     assert eoxy.ac_from_filename("dgfi25r1X.eoxy") == "dgfi"
     assert eoxy.ac_from_filename("ivs2025a.eoxy") == "ivs"
     assert eoxy.ac_from_filename("asi2025a.eoxy.gz") == "asi"
+
+
+# ---- session protocols, archive, timeliness, residual CSVs ---------------------------------
+
+from ivsmon.parsers import ccivs  # noqa: E402
+
+
+def test_protocol():
+    p = ccivs.parse_protocol((DATA / "mail_20260910-r41276.txt").read_text(encoding="latin-1"))
+    assert p.session == "r41276" and str(p.date) == "2026-09-10"
+    assert p.combi_n_obs == 10251
+    assert p.acs["AUS"].status == "no contribution" and p.acs["AUS"].weight is None
+    gfz = p.acs["GFZ"]
+    assert (gfz.status, gfz.weight, gfz.n_obs) == ("passed", 0.72, 1059)
+    assert gfz.variance_factor == pytest.approx(1.754662805186222)
+    assert (gfz.scale_ppb, gfz.scale_sigma_ppb) == (2.57, 0.88)
+    assert p.acs["ASI"].variance_factor == pytest.approx(0.973644034033361)  # Fortran D exponent
+
+
+def test_protocol_keeps_published_inconsistencies():
+    # ccivs lists a weighting factor for UAV although UAV is marked "no contribution"
+    p = ccivs.parse_protocol((DATA / "mail_20260319-r41251.txt").read_text(encoding="latin-1"))
+    assert p.acs["UAV"].status == "no contribution" and p.acs["UAV"].weight == 25.14
+
+
+def test_archive_and_timeliness():
+    rows = ccivs.parse_archive((DATA / "archive_head.html").read_text(encoding="latin-1"))
+    assert rows[0][1] == "r41276" and str(rows[0][2]) == "2026-09-30"
+    t = ccivs.parse_timeliness((DATA / "timeliness_head.html").read_text(encoding="latin-1"))
+    assert ("ASI/CGS", "r11277", __import__("datetime").date(2026, 10, 6)) in t
+    assert {c for c, _, _ in t} <= {"ASI/CGS", "AUS", "BKG", "DGFI-TUM", "GFZ", "GSFC", "IGE",
+                                    "NMA", "OPA", "OSO", "UAV", "USNO", "VIE", "COMBI"}
+
+
+def test_residual_csv_sign():
+    rows = ccivs.read_residual_csv(DATA / "plotly_BKG.vgos.xpol")
+    first = (DATA / "plotly_BKG.vgos.xpol").read_text().splitlines()[1].split(";")
+    assert rows[0].session == first[5] and rows[0].value == -float(first[3])  # AC minus combined
+
+
+def test_ac_minus_c04_matches_ccivs():
+    """Our C04 interpolation and residual sigmas reproduce ccivs' own AC − C04 residuals."""
+    from ivsmon.parsers import c04 as c04_mod
+
+    cfg = config.load()
+    c04 = c04_mod.read(DATA / "eopc04.tail")
+    rows = eop.residuals(eoxy.read(DATA / "bkg25r1X.eoxy", "bkg"), cfg, c04)
+    ours = {r.session: r for r in rows if r.ref == "C04" and r.param == "xpol"}
+    # stay 2 days inside the trimmed C04 so the 4-point interpolation is centred as with full C04
+    theirs = [r for r in ccivs.read_residual_csv(DATA / "plotly_BKG.rapid.c04.xpol")
+              if r.session in ours and c04.mjd[0] + 2 < r.mjd < c04.mjd[-1] - 2]
+    assert len(theirs) > 20
+    for t in theirs:
+        assert ours[t.session].v == pytest.approx(t.value, abs=0.02)
+        assert ours[t.session].e == pytest.approx(t.sigma, rel=0.02)

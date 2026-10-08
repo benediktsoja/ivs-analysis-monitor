@@ -30,6 +30,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--page); color: var(--ink); }
 a { color: var(--series); }
 .top { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: end; justify-content: space-between;

@@ -16,9 +16,9 @@
     </div>
     <nav class="tabs" aria-label="Pages">
       <a class="tab active" href="#eop" aria-current="page">EOP</a>
+      <a class="tab" href="#ops">Operations</a>
       <span class="tab disabled" title="Planned: SINEX milestone">Baselines</span>
       <span class="tab disabled" title="Planned: SINEX milestone">Stations</span>
-      <span class="tab disabled" title="Planned">Completeness</span>
     </nav>
   </header>
 
@@ -41,18 +41,19 @@
       <span id="custom-range" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
-      <label>Parameter <select id="f-param"></select></label>
-      <label>Reference
+      <label data-view="eop">Parameter <select id="f-param"></select></label>
+      <label data-view="eop">Reference
         <select id="f-ref">
           <option value="IVS">IVS combined</option>
           <option value="C04">IERS 20 C04</option>
         </select>
       </label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
-      <label class="check"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
+      <label class="check" data-view="eop"><input type="checkbox" id="f-clip"> drop &gt;5·WRMS outliers</label>
     </section>
     <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
 
+    <div data-view="eop">
     <section class="card">
       <div class="card-head">
         <h2 id="t-title">Statistics</h2>
@@ -83,10 +84,48 @@
       <p class="note">One panel per AC, same scale. Error bars and hover: AC formal error.</p>
       <div id="c-series"></div>
     </section>
+    </div>
+
+    <div data-view="ops" hidden>
+      <section class="card">
+        <div class="card-head">
+          <h2>Contribution, weighting and timeliness by AC</h2>
+          <a href="https://ccivs.bkg.bund.de/index.php?uri=more/archive" target="_blank" rel="noopener">Combination protocols on ccivs ↗</a>
+        </div>
+        <div class="table-wrap">
+          <table id="ops-stats">
+            <thead><tr>
+              <th data-k="name">AC</th><th data-k="sessions">Sessions</th><th data-k="combined">Combined</th>
+              <th data-k="share">Share</th><th data-k="notcomb">Submitted, not combined</th>
+              <th data-k="lat50">Latency median [d]</th><th data-k="lat90">Latency 90 % [d]</th>
+              <th data-k="w">Weight median</th><th data-k="vf">Variance factor median</th>
+              <th data-k="sc">Scale mean [ppb]</th><th data-k="scs">Scale std [ppb]</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note">From the ccivs combination protocols (2023 onwards; earlier R1/R4 sessions from the
+          individual series), the ccivs timeliness table (arrival of the SINEX at the data centre, R1/R4 only)
+          and the per-AC scale w.r.t. the a priori TRF. Weight: final weighting factor in the combination.</p>
+      </section>
+      <section class="card">
+        <h2>Contributions per session</h2>
+        <p class="note">Hover a cell for status, weighting factor, variance factor and latency.</p>
+        <div id="c-matrix"></div>
+      </section>
+      <div class="grid2">
+        <section class="card"><h2>Latency by AC [days after session start]</h2><div id="c-lat" class="chart"></div></section>
+        <section class="card"><h2>Scale w.r.t. a priori TRF by AC [ppb]</h2><div id="c-scale" class="chart"></div></section>
+      </div>
+      <section class="card"><h2>Variance factor over time</h2>
+        <p class="note">One panel per AC. Values far from 1 mean the AC's formal errors do not match its own residuals.</p>
+        <div id="c-vf"></div></section>
+    </div>
   </main>
 
   <footer>Data: IVS Combination Centre (BKG/DGFI-TUM), IVS data centres, IERS 20 C04.
     Source: <a href="https://github.com/benediktsoja/IVSACoMonitor">IVSACoMonitor</a></footer>
+  <script src="ops.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

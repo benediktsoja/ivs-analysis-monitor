@@ -1,4 +1,5 @@
-// IVS AC Monitor: EOP page. Loads data/eop.json and renders filters, table and charts.
+// IVS AC Monitor. Loads data/eop.json and data/ops.json; shared filters drive the EOP and
+// Operations views (ops.js). The view and all filters are kept in the URL hash.
 (function () {
   "use strict";
   const { summarize, median } = window.IvsStats;
@@ -7,18 +8,26 @@
   const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
   const $ = (id) => document.getElementById(id);
 
-  let data, sort = { k: "wrms", asc: true };
+  let data, ops = null, view = "eop", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const p = new URLSearchParams(location.hash.replace(/^#eop\??/, ""));
-    return Object.fromEntries(p.entries());
+    const m = location.hash.match(/^#(eop|ops)\??(.*)$/);
+    if (m) view = m[1];
+    return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
   function writeHash(state) {
-    const p = new URLSearchParams(state);
-    history.replaceState(null, "", "#eop?" + p.toString());
+    history.replaceState(null, "", `#${view}?` + new URLSearchParams(state).toString());
+  }
+  function showView() {
+    document.querySelectorAll("[data-view]").forEach((el) => (el.hidden = el.dataset.view !== view));
+    document.querySelectorAll(".tabs a").forEach((a) => {
+      const on = a.getAttribute("href") === "#" + view;
+      a.classList.toggle("active", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
   }
 
   // ---- filter controls -------------------------------------------------------
@@ -46,11 +55,14 @@
     if (state.to) $("f-to").value = state.to;
     $("f-clip").checked = state.clip === "1";
 
-    const types = state.types ? state.types.split(",") : data.session_types;
-    for (const t of data.session_types) chip($("f-types"), t, t, types.includes(t), "small");
+    const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
+    const types = state.types ? state.types.split(",") : allTypes;
+    for (const t of allTypes) chip($("f-types"), t, t, types.includes(t), "small");
 
-    const acs = state.acs ? state.acs.split(",") : data.acs.map((a) => a.key);
-    for (const a of data.acs) chip($("f-acs"), a.key, a.name, acs.includes(a.key));
+    const allAcs = [...data.acs];
+    for (const a of ops ? ops.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
+    const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
+    for (const a of allAcs) chip($("f-acs"), a.key, a.name, acs.includes(a.key));
     const all = document.createElement("button");
     all.type = "button"; all.className = "chip small"; all.textContent = "all / none";
     all.addEventListener("click", () => {
@@ -75,7 +87,7 @@
     const checked = (id) => [...$(id).querySelectorAll("input:checked")].map((i) => i.value);
     const range = $("f-range").value;
     $("custom-range").hidden = range !== "custom";
-    const lastMjd = Math.max(...data.sessions.mjd);
+    const lastMjd = Math.max(...data.sessions.mjd, ...(ops ? ops.sessions.mjd : []));
     let from = -Infinity, to = Infinity;
     if (range === "custom") {
       if ($("f-from").value) from = dateToMjd(new Date($("f-from").value));
@@ -160,7 +172,10 @@
     const p = data.params[f.param];
     $("t-title").textContent =
       `${p.label}: AC − ${f.ref === "IVS" ? "IVS combined" : "C04"} [${unit}]`;
-    $("ccivs-link").href = data.ccivs_url.replace("{param}", p.ccivs || f.param);
+    // ccivs has separate pages for the rapid (R1/R4) and VGOS series and for the C04 comparison.
+    const series = f.types.length === 1 && f.types[0] === "VO" ? "vgos" : "rapid";
+    $("ccivs-link").href = data.ccivs_url.replace("{series}", series)
+      .replace("{page}", f.ref === "C04" ? "c04" : "residuals").replace("{param}", p.ccivs || f.param);
     return items;
   }
 
@@ -247,6 +262,11 @@
 
   function render() {
     const f = currentFilters();
+    showView();
+    if (view === "ops") {
+      if (ops) window.IvsOps.render(ops, f, { css, baseLayout, config, mjdToDate, fmt });
+      return;
+    }
     const unit = data.params[f.param].unit;
     const rows = select(f);
     const items = renderTable(rows, unit, f);
@@ -254,17 +274,19 @@
     renderSeries(rows, unit);
   }
 
-  fetch("data/eop.json")
-    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then((d) => {
-      data = d;
+  const load = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
+
+  Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null)])
+    .then(([d, o]) => {
+      data = d; ops = o;
       $("generated").textContent = "updated " + d.generated.replace("T", " ").replace("+00:00", " UTC");
       $("demo-banner").hidden = !d.demo;
       buildControls(readHash());
       render();
+      window.addEventListener("hashchange", () => { readHash(); render(); });
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
     })
     .catch((e) => {
-      document.querySelector("main").textContent = "Could not load data/eop.json (" + e.message + ").";
+      document.querySelector("main").textContent = "Could not load the data (" + e.message + ").";
     });
 })();

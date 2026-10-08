@@ -89,7 +89,7 @@ def test_c04_leap_second(tmp_path):
 def test_demo_payload_shape():
     cfg = config.load()
     records, c04 = generate(cfg)
-    payload = eop.residuals(records, cfg, c04)
+    payload = eop.payload(eop.residuals(records, cfg, c04), cfg)
     refs = {s["ref"] for s in payload["series"]}
     assert refs == {"C04", "IVS"}
     assert all(len(s["i"]) == len(s["v"]) == len(s["e"]) for s in payload["series"])

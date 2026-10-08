@@ -28,6 +28,7 @@ def cmd_fetch(cfg, args) -> int:
 
 
 def cmd_build(cfg, args) -> int:
+    from . import ops, vgos
     from .parsers import c04 as c04_mod
     from .parsers import eoxy
 
@@ -47,8 +48,15 @@ def cmd_build(cfg, args) -> int:
     c04 = c04_mod.read(c04_path) if c04_path.exists() else None
     if c04 is None:
         logging.warning("build: no C04 file, C04 comparison skipped")
-    path = eop.write(eop.residuals(records, cfg, c04), args.out)
-    logging.info("wrote %s (%d records from %d files)", path, len(records), len(files))
+
+    rows = eop.residuals(records, cfg, c04) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04)
+    path = eop.write_json(eop.payload(rows, cfg), args.out, "eop.json")
+    logging.info("wrote %s (%d records from %d files, %d residuals)", path, len(records), len(files), len(rows))
+
+    ops_data = ops.build(cfg, args.data / "ccivs_protocols",
+                         args.data / "ccivs_timeliness" / "timeliness.html", records)
+    path = eop.write_json(ops_data, args.out, "ops.json")
+    logging.info("wrote %s (%d sessions)", path, len(ops_data["sessions"]["code"]))
     return 0
 
 
@@ -56,7 +64,7 @@ def cmd_demo(cfg, args) -> int:
     from .demo import generate
 
     records, c04 = generate(cfg)
-    path = eop.write(eop.residuals(records, cfg, c04), args.out, demo=True)
+    path = eop.write_json(eop.payload(eop.residuals(records, cfg, c04), cfg), args.out, "eop.json", demo=True)
     logging.info("wrote %s (%d records, synthetic)", path, len(records))
     return 0
 

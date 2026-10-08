@@ -20,6 +20,7 @@ class Config:
     eop_params: dict[str, dict]
     ccivs_residual_url: str
     sources: dict[str, dict] = field(default_factory=dict)
+    ac_aliases: dict[str, str] = field(default_factory=dict)
 
     def session_type(self, code: str) -> str | None:
         """Session type for an IVS session code, or None if the type is not monitored."""
@@ -29,8 +30,11 @@ class Config:
                 return name
         return None
 
-    def ac_name(self, prefix: str) -> str | None:
-        return self.analysis_centres.get(prefix.lower())
+    def ac_key(self, name: str) -> str | None:
+        """Config key for an AC name in any ccivs spelling ('DGF', 'DGFI-TUM', 'COMBI', ...)."""
+        k = name.strip().lower()
+        k = self.ac_aliases.get(k, k)
+        return k if k in self.analysis_centres else None
 
 
 def load(path: Path | str = DEFAULT_CONFIG) -> Config:
@@ -44,4 +48,5 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
         eop_params=raw["eop_params"],
         ccivs_residual_url=raw["ccivs_residual_url"],
         sources=raw.get("sources", {}),
+        ac_aliases={k.lower(): v.lower() for k, v in raw.get("ac_aliases", {}).items()},
     )

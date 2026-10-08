@@ -18,15 +18,26 @@ Checked against the live servers on 2026-10-08.
 |---|---|---|---|
 | ccivs `index.php?uri=results/rapid` → `data/RAPID/COMBI/ivs2025a.eoxy`, `data/RAPID/INDIVIDUAL/<ac>25r1X.eoxy` | combined and per-AC rapid EOP series (R1/R4 since 2002). The per-AC series are computed by the Combination Centre from the AC normal equations, on common a priori values and epochs | AC − IVS and AC − C04 for R1/R4 | **done** |
 | IERS 20 C04 `hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now` | reference EOP | AC − C04 | **done** |
-| ccivs `data/VGOS/RESIDUALS/plotly_<AC>.<param>` | VGOS (VO) AC − combined residuals with sigma, CSV (only about the last 2 years; sign is COMBI − AC) | VO vs IVS | next |
+| ccivs `data/VGOS/RESIDUALS/plotly_<AC>.[c04.]<param>` | VGOS (VO) residuals AC vs combined and AC vs C04, with sigma, CSV (only about the last 2 years; stored as reference − AC) | VO vs IVS and vs C04 | **done** |
 | OPAR `vlbi/ivsproducts/eops/<ac>YYYYa.eoxy.gz` | eoxy files as submitted by each AC, all session types incl. VO, with the AC's own formal errors | VO vs C04; formal errors as reported by the ACs | next |
-| ccivs `data/newspaper/reports/mail/mail_<date>-<session>.txt` | per-session combination protocol: AC passed / no contribution, weighting factor, variance factor, scale (ppb) | completeness, AC weights, scale monitoring | next |
-| ccivs `index.php?uri=timeliness` | date each AC solution arrived at the data centre | latency | next |
+| ccivs `data/newspaper/reports/mail/mail_<date>-<session>.txt` (listed on `index.php?uri=more/archive`, 2023 onwards) | per-session combination protocol: AC passed / no contribution, weighting factor, variance factor, number of observations, scale (ppb) | Operations page | **done** |
+| ccivs `index.php?uri=timeliness` | date each AC SINEX arrived at the data centre (R1/R4) | latency | **done** |
 | OPAR `vlbi/ivsproducts/daily_sinex/` | per-session SINEX per AC | baseline and station repeatability | SINEX milestone |
 | ivscc `sessions/<year>/` | master schedule (session type, stations) | session metadata | as needed |
 
 Not reachable: BKG data centre (`ivs.bkg.bund.de`, connection reset). ccivs rejects plain
-directory listings, so files are found from the links on its results pages.
+directory listings, so files are found from the links on its results pages. ccivs also resets
+connections under fast request rates: the fetcher waits 1 s between requests and uses
+conditional GETs (ccivs answers 304), so a daily run costs a few minutes; the first full
+mirror takes about 45 minutes.
+
+Verified against ccivs' own numbers: AC − IVS statistics (x-pole table) and AC − C04
+residuals and sigmas (`plotly_BKG.c04.xpol`) are reproduced to 0.02 µas.
+
+Known quirks of the published data, shown as published: protocols sometimes give a weighting
+factor to an AC marked "no contribution"; protocols before ~Nov 2025 have no weighting
+section; the formal errors in the ccivs per-AC eoxy series are the Combination Centre's
+(e.g. UAV x-pole ≈ 1.2 mas).
 
 ## Metrics (computed per session × AC unless noted)
 
@@ -45,8 +56,9 @@ Statistics follow the ccivs definitions exactly (reproduced to 0.01 µas, see
 4. **Formal errors:** median and time series of the sigmas for EOP, station positions and
    baselines; also the WRMS/median-sigma ratio, which indicates whether the formal errors are
    realistic.
-5. **Operational:** submission completeness (session × AC matrix) and latency (time from the
-   database release to the AC file's appearance).
+5. **Operational** (Operations page): per session × AC status (combined / submitted but not
+   combined / no contribution), final weighting factor, variance factor, scale w.r.t. the a
+   priori TRF, and latency = arrival of the SINEX at the data centre − session start.
 
 SINEX note: when an AC provides normal equations, the system solves them under minimal
 no-net-translation/no-net-rotation (NNT/NNR) conditions. When it provides a solution with

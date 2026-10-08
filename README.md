@@ -12,6 +12,7 @@ the residual tables and redeploys.
 ```sh
 pip install -e .[dev]
 python -m ivsmon fetch      # mirror sources listed in config/monitor.yaml into data/raw/
+                            # (first run ~45 min: ccivs needs slow, paced requests)
 python -m ivsmon build      # parse + compute -> site/data/eop.json
 python -m ivsmon demo       # synthetic data -> site/data/eop.json
 python -m http.server -d site 8000
@@ -28,8 +29,10 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] Daily GitHub Actions job and Pages deployment
 - [x] eoxy reader; R1/R4 from the ccivs rapid series; statistics reproduce the ccivs
       x-pole table to 0.01 µas (`tests/test_ccivs.py`)
-- [ ] VO sessions (ccivs VGOS residuals, AC eoxy from OPAR)
-- [ ] Combination protocols (AC weights, variance factors, scale) and timeliness
+- [x] VO sessions from the ccivs VGOS residuals (vs IVS and vs C04, last ~2 years)
+- [x] Operations page: contribution matrix, weighting factors, variance factors, scale,
+      latency (ccivs combination protocols and timeliness table)
+- [ ] AC-submitted eoxy from OPAR (ACs' own formal errors, VO before Sep 2024)
 - [ ] SINEX: baseline and station repeatability
 - [ ] Completeness / latency, alerts
 

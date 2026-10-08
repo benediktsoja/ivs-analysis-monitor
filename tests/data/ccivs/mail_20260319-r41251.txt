@@ -1,0 +1,203 @@
+20260319-r41251  Combination report (created 2026-04-10T09:03:53)
+
+
+
+
+AC contribution
+---------------------------------------------------------------------------------------------------------
+BKG     20260319-r41251_bkg2025b.snx        passed
+ASI     20260319-r41251_asi2023a.snx        passed
+AUS     20260319-r41251_aus2023a.snx        passed
+DGF     20260319-r41251_dgf2023a.snx        no contribution
+GFZ     20260319-r41251_gfz2025e.snx        passed
+GSF     20260319-r41251_gsf2023a.snx        passed
+IAA     20260319-r41251_iaa2019a.snx        no contribution
+IGE     20260319-r41251_ige2025a.snx        passed
+NMA     20260319-r41251_nma2025a.snx        passed
+OPA     20260319-r41251_opa2024a.snx        no contribution
+OSO     20260319-r41251_oso2023a.snx        passed
+UAV     20260319-r41251_uav2023a.snx        no contribution
+USN     20260319-r41251_usn2025a.snx        no contribution
+VIE     20260319-r41251_vie2025b.snx        passed
+
+
+final weighting factors in COMBI
+---------------------------------------------------------------------------------------------------------
+final weighting factor for ASI  = 0.17
+final weighting factor for AUS  = 1.93
+final weighting factor for BKG  = 0.17
+final weighting factor for GFZ  = 0.58
+final weighting factor for GSF  = 0.17
+final weighting factor for IGE  = 0.23
+final weighting factor for NMA  = 0.23
+final weighting factor for OSO  = 5.83
+final weighting factor for UAV  = 25.14
+final weighting factor for USN  = 0.17
+final weighting factor for VIE  = 25.14
+---------------------------------------------------------------------------------------------------------
+
+
+ASI
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS                 3992
+ NUMBER OF UNKNOWNS                      881
+ WEIGHTED SQUARE SUM OF O-C      5.78947807275205D+16
+ SQUARE SUM OF RESIDUALS (VTPV)  3.18435065940508D+03
+ VARIANCE FACTOR                 9.46614971260026D-01
+ WRMS OF POSTFIT RESIDUALS       3.62024912760877D-11
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.44 [ppb]
+Scale_s: 0.77 [ppb]
+Scale: 2.8 [mm]
+---------------------------------------------------------------------------------------------------------
+
+AUS
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS           4985.000000000000000
+ NUMBER OF UNKNOWNS               1694.000000000000000
+ SQUARE SUM OF RESIDUALS (VTPV)   5620.105570399838143
+ VARIANCE FACTOR                     1.705129117232961
+ WEIGHTED SQUARE SUM OF O-C       7033.068933617323637
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.68 [ppb]
+Scale_s: 0.29 [ppb]
+Scale: 4.3 [mm]
+---------------------------------------------------------------------------------------------------------
+
+BKG
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS                 3865
+ NUMBER OF UNKNOWNS                      856
+ WEIGHTED SQUARE SUM OF O-C      7.03578137745221D+16
+ SQUARE SUM OF RESIDUALS (VTPV)  2.97035567475920D+03
+ VARIANCE FACTOR                 9.22630976747080D-01
+ WRMS OF POSTFIT RESIDUALS       3.23129992245956D-11
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.23 [ppb]
+Scale_s: 0.79 [ppb]
+Scale: 1.5 [mm]
+---------------------------------------------------------------------------------------------------------
+
+GFZ
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS                           3738
+ NUMBER OF UNKNOWNS                               1313
+ SQUARE SUM OF RESIDUALS (VTPV)  6.576642718165867E+03
+ VARIANCE FACTOR                 1.885505366446637E+00
+ WEIGHTED SQUARE SUM OF O-C      8.367800827837549E+03
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.13 [ppb]
+Scale_s: 0.45 [ppb]
+Scale: 0.8 [mm]
+---------------------------------------------------------------------------------------------------------
+
+GSF
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS                 3831
+ NUMBER OF UNKNOWNS                     1156
+ WEIGHTED SQUARE SUM OF O-C      1.27016017563265D+17
+ SQUARE SUM OF RESIDUALS (VTPV)  3.00475516847957D+03
+ VARIANCE FACTOR                 9.77796366298961D-01
+ WRMS OF POSTFIT RESIDUALS       2.58223153261724D-11
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: -0.91 [ppb]
+Scale_s: 0.68 [ppb]
+Scale: -5.8 [mm]
+---------------------------------------------------------------------------------------------------------
+
+IGE
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS           3501.000000000000000
+ NUMBER OF UNKNOWNS                882.000000000000000
+ SQUARE SUM OF RESIDUALS (VTPV)   3069.049037499386941
+ NUMBER OF DEGREES OF FREEDOM     2628.000000000000000
+ VARIANCE FACTOR                     1.167826878804942
+ WEIGHTED SQUARE SUM OF O-C       3853.205288922986256
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.50 [ppb]
+Scale_s: 0.38 [ppb]
+Scale: 3.2 [mm]
+---------------------------------------------------------------------------------------------------------
+
+NMA
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS           3507.000000000000000
+ NUMBER OF UNKNOWNS                882.000000000000000
+ SQUARE SUM OF RESIDUALS (VTPV)   3111.277117668420942
+ NUMBER OF DEGREES OF FREEDOM     2634.000000000000000
+ VARIANCE FACTOR                     1.181198602000160
+ WEIGHTED SQUARE SUM OF O-C       3920.949993778156568
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.53 [ppb]
+Scale_s: 0.44 [ppb]
+Scale: 3.4 [mm]
+---------------------------------------------------------------------------------------------------------
+
+OSO
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS                         3589
+ NUMBER OF UNKNOWNS                             1584
+ NUMBER OF DEGREES OF FREEDOM                   2768
+ VARIANCE FACTOR                1.64783538227728e+00
+ WEIGHTED SQUARE SUM OF O-C     5.89560080256724e+03
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.73 [ppb]
+Scale_s: 0.23 [ppb]
+Scale: 4.7 [mm]
+---------------------------------------------------------------------------------------------------------
+
+VIE
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS           4451.000000000000000
+ NUMBER OF UNKNOWNS               1157.000000000000000
+ SQUARE SUM OF RESIDUALS (VTPV)   7129.068438920217886
+ VARIANCE FACTOR                     2.160978611373209
+ WEIGHTED SQUARE SUM OF O-C       8737.532470148988068
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+Scale: 0.30 [ppb]
+Scale_s: 0.22 [ppb]
+Scale: 1.9 [mm]
+---------------------------------------------------------------------------------------------------------
+
+
+COMBI
+---------------------------------------------------------------------------------------------------------
++SOLUTION/STATISTICS
+
+ NUMBER OF OBSERVATIONS              43345
+ NUMBER OF UNKNOWNS                  10427
+ NUMBER OF DEGREES OF FREEDOM        32918
+ WEIGHTED SQUARE SUM OF O-C     2.672426224676004E+06
+-SOLUTION/STATISTICS
+---------------------------------------------------------------------------------------------------------
+
+
+
+---------------------------------------------------------------------------------------------------------
