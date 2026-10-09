@@ -357,8 +357,47 @@
     $("dash-acs-idle").textContent = idle.length ? `No data in the recent window or the two years before: ${idle.join(", ")}.` : "";
   }
 
-  function renderStations(trf, w, f, h) {
+  // Data yield of a station from the official IVS analysis reports: share of its scheduled
+  // observations used per session (0 when missed / not correlated / not used). Recent median
+  // against the station's sessions before (lower is worse), and the sessions without usable data.
+  function yieldIndex(ops, f) {
+    const out = new Map();
+    if (!ops || !ops.master || !ops.reports) return out;
+    const M = ops.master, types = new Set(f.types);
+    for (let i = 0; i < M.code.length; i++) {
+      const rp = (ops.reports[M.code[i]] || {}).ivs;
+      if (!rp || !rp.stations || !types.has(M.type[i])) continue;
+      for (const [n, [sch, , used, flag]] of Object.entries(rp.stations)) {
+        if (!sch) continue;
+        if (!out.has(n)) out.set(n, []);
+        out.get(n).push({ mjd: M.mjd[i], share: flag ? 0 : (100 * (used || 0)) / sch, flag, code: M.code[i] });
+      }
+    }
+    return out;
+  }
+  function yieldCell(pts, w) {
+    if (!pts || !pts.length) return { status: "none", text: "–", why: ["no IVS analysis report with this station"] };
+    const rec = pts.filter((p) => p.mjd >= w.from), pri = pts.filter((p) => p.mjd < w.from && p.mjd >= w.priorFrom);
+    if (!rec.length) return { status: "none", text: "–", why: ["no IVS analysis report in the recent window"] };
+    const v1 = rec.map((p) => p.share), v0 = pri.map((p) => p.share);
+    const m1 = median(v1), lost = rec.filter((p) => p.flag);
+    const why = [`median ${fmt(m1, 0)} % of the scheduled observations used in ${rec.length} recent sessions (IVS analysis reports)`,
+      ...lost.map((p) => `${p.code.toUpperCase()}: ${p.flag}`)];
+    const text = `${fmt(m1, 0)} %` + (lost.length ? ` (${lost.length} lost)` : "");
+    if (v0.length < MIN_TYPE) return { status: lost.length ? "warn" : "none", text, why: [...why, `only ${v0.length} earlier sessions to compare with`] };
+    // Backtest (90-day windows, 2025-26 reports): ratio rule ~2 % check; the problems are
+    // stations whose yield dropped to near zero.
+    const m0 = median(v0), ratio = m0 > 0 ? m1 / m0 : 1;
+    const s0 = pri.filter((p) => p.flag).length / pri.length, share = lost.length / rec.length;
+    const st = ratio < 0.4 ? "bad" : ratio < 0.65 ? "warn" : "good";
+    const sl = lost.length && share > Math.max(3 * s0, 0.4) ? "bad" : lost.length && share > Math.max(2 * s0, 0.2) ? "warn" : "good";
+    why.push(`before: median ${fmt(m0, 0)} % (N ${v0.length}), recent ×${fmt(ratio, 2)}; ${Math.round(100 * s0)} % of the sessions before without usable data`);
+    return { status: worst([st, sl]), text, why };
+  }
+
+  function renderStations(trf, ops, w, f, h) {
     const types = new Set(f.types), ivs = trf.combined_ac, S = trf.sessions;
+    const yld = yieldIndex(ops, f);
     const counts = {};
     const items = [];
     const recentOther = [];
@@ -392,7 +431,8 @@
             why: [`${nb} of ${acFlags.length} AC solutions flag the Up component as a problem`,
               ...acFlags.filter((x) => x.st !== "good").map((x) => `${ICON[x.st]} ${(trf.acs.find((a) => a.key === x.ac) || {}).name || x.ac}`)] }
         : { status: "none", text: "–", why: ["no AC series with enough sessions"] };
-      const cells = [...comps, blCell, acCell];
+      const yc = ops && ops.reports ? [yieldCell(yld.get(name), w)] : [];
+      const cells = [...comps, blCell, acCell, ...yc];
       const overall = worst(cells.map((c) => c.status));
       counts[overall] = (counts[overall] || 0) + 1;
       const tr = document.createElement("tr");
@@ -406,7 +446,7 @@
       const pick = (comp) => () => { window.IvsTrf.pick("sta", ivs, s.st); location.hash = `#sta?comp=${comp}&range=1095`; };
       cells.forEach((c, k) => {
         const td = document.createElement("td");
-        cell(td, c, k < 3 ? pick(["u", "n", "e"][k]) : k === 4 ? pick("u") : null);
+        cell(td, c, k < 3 ? pick(["u", "n", "e"][k]) : k === 4 ? pick("u") : k === 5 ? () => { location.hash = "#ops?range=365"; } : null);
         tr.append(td);
       });
       items.push({ tr, rank: RANK[overall], name, n: nRecent });
@@ -415,7 +455,8 @@
     table("dash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Sessions in the recent window"],
       ["Up"], ["North"], ["East"],
       ["Baselines", "Median over the station's baselines of the recent / earlier length WRMS (IVS combined)"],
-      ["ACs flagging Up", "AC solutions whose Up component is a problem for this station: many ACs means the station changed"]],
+      ["ACs flagging Up", "AC solutions whose Up component is a problem for this station: many ACs means the station changed"],
+      ...(ops && ops.reports ? [["Data yield", "Median share of the station's scheduled observations used in the official IVS analysis (recent sessions); lost = missed, not correlated or not used"]] : [])],
     items.map((x) => x.tr));
     tiles("dash-sta-tiles", counts, "stations");
     recentOther.sort((p, q) => q.lastM - p.lastM);
@@ -460,6 +501,19 @@
           r.m.acs = -(comb.get(i) || 0); r.x.acs = `${comb.get(i) || 0} of ${deliv.get(i) || 0} delivered ACs combined`;
           if (S.combined_after[i] !== null) { r.m.lat = S.combined_after[i]; r.x.lat = `combined ${S.combined_after[i]} days after the session`; }
         } else if (deliv.get(i)) r.x.acs = `${deliv.get(i)} ACs delivered, no combination protocol yet`;
+      }
+    }
+    // Observation efficiency: share of the scheduled observations used in the official IVS
+    // analysis (session analysis report), stored negated like the counts.
+    if (ops && ops.master && ops.reports) {
+      const M = ops.master;
+      for (let i = 0; i < M.code.length; i++) {
+        const rp = (ops.reports[M.code[i]] || {}).ivs;
+        if (!rp || !rp.scheduled || rp.used == null || !inRange(M.mjd[i], M.type[i])) continue;
+        const r = row(M.code[i], M.type[i], M.mjd[i]);
+        r.m.used = -100 * rp.used / rp.scheduled;
+        r.x.used = `${rp.used} of ${rp.scheduled} scheduled observations used (${rp.correlated ?? "–"} correlated, ${rp.recoverable ?? "–"} recoverable)` +
+          (rp.problems ? `\n${rp.problems.slice(0, 200)}` : "");
       }
     }
     // EOP: IVS combined vs C04 (normalized per type), its formal errors, AC agreement.
@@ -591,12 +645,13 @@
 
   // Counts (ACs, stations) are stored negated so that "higher is worse" holds for every metric;
   // their quantiles are labelled as quantiles of the counts.
-  const NEG = new Set(["acs", "sta"]);
+  const NEG = new Set(["acs", "sta", "used"]);
   const qLabel = (k, q) => `${NEG.has(k) ? +(100 - q).toFixed(1) : q} %`;
   const SES_COLS = [
     ["acs", "ACs", "ACs combined", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
     ["lat", "Combined after", "Days from the session to the combination", (v) => `${fmt(v, Number.isInteger(v) ? 0 : 1)} d`],
     ["sta", "Stations", "Stations in the IVS combined solution", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
+    ["used", "Obs used", "Share of the scheduled observations used in the official IVS analysis (session analysis report)", (v) => `${fmt(-v, 0)} %`],
     ["c04", "EOP vs C04", "IVS combined minus C04, largest parameter in robust σ of the session type", null],
     ["sig", "Formal errors", "IVS combined EOP formal errors, median over parameters relative to the type median", (v) => `×${v.toFixed(2)}`],
     ["agree", "AC agreement", "Robust spread of the AC EOP solutions about their median, relative to the type median", (v) => `×${v.toFixed(2)}`],
@@ -627,7 +682,7 @@
         const text = r.t && r.t[k] !== undefined ? r.t[k] : Number.isFinite(v) && show ? show(v) : "–";
         if (!Number.isFinite(v)) {
           const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > (c04End.get(r.type) ?? -Infinity) ? "no C04 yet" : "–";
-          return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : "no data")] };
+          return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : k === "used" ? "no IVS analysis report (yet)" : "no data")] };
         }
         if (!g || g.n < MIN_TYPE) return { status: "none", text, why: [r.x[k], `only ${g ? g.n : 0} earlier ${r.type} sessions to compare with`] };
         // Ties at the extremes (e.g. zero outliers) never count as unusual.
@@ -735,7 +790,7 @@
     renderCombined(data, ops, trf, w, wO, wI, f, h);
     renderAcs(data, ops, trf, w, wO, wT, f, h);
     renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days);
-    if (trf) renderStations(trf, wI, f, h);
+    if (trf) renderStations(trf, ops, wI, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }
 

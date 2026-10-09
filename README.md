@@ -45,6 +45,9 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
       median of the other ACs
 - [x] Intensives dashboard and operations page (IVS master schedule: programme, processing state,
       stations, removed stations; AC solutions per session)
+- [x] 24h master schedule and observation efficiency: observations scheduled → correlated →
+      recoverable → used per session type, station and AC (IVS session analysis reports);
+      dashboard cells for the obs-used share per session and the data yield per station
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.
