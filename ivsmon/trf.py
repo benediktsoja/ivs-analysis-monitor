@@ -149,6 +149,9 @@ def load_extracts(folder: Path) -> list[dict]:
     return out
 
 
+MIN_HELMERT = 5  # datum stations for the 7-parameter frame report
+FRAME_KEYS = ("tx", "ty", "tz", "rx", "ry", "rz", "sc")
+
 # ---- 3. analysis ------------------------------------------------------------------------------------
 
 def _design(x: np.ndarray) -> np.ndarray:
@@ -174,6 +177,37 @@ def align(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum: np.ndarray):
     S = np.eye(G.shape[0])
     S[:, rows] -= G @ A
     return xyz + (G @ p).reshape(-1, 3), S @ cov @ S.T
+
+
+MAS = 180 / np.pi * 3600e3  # rad -> mas
+RE = 6.371e6  # m
+
+
+def helmert(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum) -> tuple[np.ndarray, np.ndarray]:
+    """7-parameter similarity transformation of a solution w.r.t. the reference over the datum
+    stations, for reporting (IERS convention, from the reference to the solution). Returns the parameters
+    (Tx, Ty, Tz [mm], Rx, Ry, Rz [mas], scale [ppb]) and their formal errors, weighted with the
+    coordinate variances and propagated from the full covariance of the datum stations."""
+    datum = np.asarray(datum)
+    rows = (3 * datum[:, None] + np.arange(3)).reshape(-1)
+    x0 = ref[datum]
+    G = np.zeros((3 * len(datum), 7))
+    for k, (X, Y, Z) in enumerate(x0):
+        G[3 * k:3 * k + 3, :3] = np.eye(3)
+        # IERS convention x2 = x1 + T + D·x1 + R·x1 (x1 = reference, x2 = solution), where
+        # R·x1 = (R1, R2, R3) × x1
+        G[3 * k:3 * k + 3, 3:6] = [[0, Z, -Y], [-Z, 0, X], [Y, -X, 0]]
+        G[3 * k:3 * k + 3, 6] = (X, Y, Z)
+    d = (xyz - ref).reshape(-1)[rows]
+    Cd = cov[np.ix_(rows, rows)]
+    w = 1 / np.maximum(np.abs(np.diag(Cd)), (1e-4) ** 2)  # floor 0.1 mm
+    G[:, 3:] /= RE  # columns of similar size: rotations and scale per Earth radius
+    N = G.T @ (G * w[:, None])
+    A = np.linalg.solve(N, G.T * w)
+    p = A @ d
+    Q = A @ Cd @ A.T
+    k = np.array([1e3, 1e3, 1e3, MAS / RE, MAS / RE, MAS / RE, 1e9 / RE])
+    return p * k, np.sqrt(np.abs(np.diag(Q))) * k
 
 
 def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
@@ -213,6 +247,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
             smjd.append(round(mjd, 3))
 
     pos = defaultdict(list)   # (ac, station) -> [(session idx, mjd, dENU mm, sENU mm)]
+    frame = defaultdict(list)  # ac -> [(session idx, Helmert parameters, sigmas, datum stations)]
     bl = defaultdict(list)    # (ac, a, b) -> [(session idx, mjd, length m, sigma mm, ITRF length m or nan)]
     skipped = 0
     for d in extracts:
@@ -234,6 +269,9 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
             datum.pop(int(np.argmax(dev)))  # drop the worst datum station and align again
         if aligned:
             xa, Ca = aligned
+            if len(datum) >= MIN_HELMERT:
+                hp, hs = helmert(x, C, refx, datum)
+                frame[d["ac"]].append((sindex[d["session"]], hp, hs, len(datum)))
             # stations still far from ITRF2020-u2024 after alignment are broken: no baselines either
             for i, v in enumerate(r):
                 if v is not None and np.linalg.norm(xa[i] - refx[i]) > MAX_FROM_ITRF:
@@ -269,6 +307,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
 
     r1 = lambda a: [round(float(v), 1) for v in a]
     r2 = lambda a: [round(float(v), 2) for v in a]  # sigmas: 0.1 mm would round precise points to 0
+    rf = lambda k, a: [round(float(v), 4 if k[0] == "r" else 2) for v in a]  # rotations in mas
     pos_series = []
     for (ac, st), rows in pos.items():
         if len(rows) < min_sessions:
@@ -309,5 +348,9 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
                                                        {x for b in lengths for x in b.split("-")})},
         "baselines": lengths,
         "pos": pos_series,
+        "frame": [{"ac": ac, "i": [r[0] for r in rows], "n": [r[3] for r in rows],
+                   **{k: rf(k, [r[1][j] for r in rows]) for j, k in enumerate(FRAME_KEYS)},
+                   **{"s" + k: rf(k, [r[2][j] for r in rows]) for j, k in enumerate(FRAME_KEYS)}}
+                  for ac, rows in sorted(frame.items())],
         "bl": bl_series,
     }
