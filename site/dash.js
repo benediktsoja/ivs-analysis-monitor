@@ -478,6 +478,20 @@
   }
   const MIN_TYPE = 10;
 
+  // East–west extent: 360° minus the largest gap between the station longitudes; north–south:
+  // latitude range; longest chord between two stations [km].
+  function geometry(ll) {
+    if (ll.length < 2) return null;
+    const lon = ll.map((p) => ((p[1] % 360) + 360) % 360).sort((a, b) => a - b);
+    let gap = 360 - lon[lon.length - 1] + lon[0];
+    for (let k = 1; k < lon.length; k++) gap = Math.max(gap, lon[k] - lon[k - 1]);
+    const lat = ll.map((p) => p[0]);
+    const xyz = ll.map(([a, o]) => { const r = Math.PI / 180; return [Math.cos(a * r) * Math.cos(o * r), Math.cos(a * r) * Math.sin(o * r), Math.sin(a * r)]; });
+    let maxBl = 0;
+    for (let p = 0; p < xyz.length; p++) for (let q = p + 1; q < xyz.length; q++) maxBl = Math.max(maxBl, 6371 * Math.hypot(...xyz[p].map((v, k) => v - xyz[q][k])));
+    return { ew: 360 - gap, ns: Math.max(...lat) - Math.min(...lat), maxBl };
+  }
+
   function sessionMetrics(data, ops, trf, f, from, priorFrom, h) {
     const ivs = data.combined_ac;
     const types = new Set(f.types);
@@ -593,7 +607,7 @@
     }
     // Stations and baselines of the IVS combined solution.
     if (trf) {
-      const T = trf.sessions, nSta = new Map(), outl = new Map(), blz = new Map();
+      const T = trf.sessions, nSta = new Map(), outl = new Map(), blz = new Map(), staOf = new Map();
       // Median and robust scale of the series before the window (selected session types only);
       // values are judged about that median.
       const scaleOf = (s, vKey) => {
@@ -613,6 +627,8 @@
           const i = s.i[k];
           if (!inRange(T.mjd[i], T.type[i])) continue;
           nSta.set(i, (nSta.get(i) || 0) + 1);
+          if (!staOf.has(i)) staOf.set(i, []);
+          staOf.get(i).push(s.st);
           if (sc > 0 && Math.abs(s.u[k] - m) > 8 * sc) {
             if (!outl.has(i)) outl.set(i, []);
             outl.get(i).push(`${trf.stations[s.st] || s.st} Up ${s.u[k] >= 0 ? "+" : ""}${s.u[k].toFixed(0)} mm`);
@@ -630,6 +646,27 @@
           blz.get(i).push(Math.abs(s.v[k] - m) / sc);
         }
       }
+      // Network geometry: stations of the IVS combined solution, else the stations the master
+      // schedule kept in the session (sessions not combined yet).
+      const llh = trf.llh || {};
+      const byName = new Map(Object.entries(llh).map(([c, v]) => [v[2], c]));
+      const geo = (r, codes, src) => {
+        const g = geometry(codes.map((c) => llh[c]).filter(Boolean));
+        if (!g) return;
+        r.m.net = -g.ew; r.t = r.t || {}; r.t.net = `${codes.length} · ${Math.round(g.ew)}°`;
+        r.x.net = `${codes.length} stations (${src}): east–west extent ${Math.round(g.ew)}° of longitude, north–south ${Math.round(g.ns)}° of latitude, longest baseline ${fmt(g.maxBl / 1e3, 1)} thousand km`;
+      };
+      for (const [i, codes] of staOf) geo(row(T.code[i], T.type[i], T.mjd[i]), codes, "IVS combined solution");
+      if (ops && ops.master && ops.station_names) {
+        const M = ops.master, names = ops.station_names;
+        for (let i = 0; i < M.code.length; i++) {
+          if (!inRange(M.mjd[i], M.type[i]) || !(M.state[i] >= 1) || M.status[i] === "cancelled" || M.status[i] === "failed") continue;
+          const r = row(M.code[i], M.type[i], M.mjd[i]);
+          if (r.m.net !== undefined) continue;
+          const codes = M.stations[i].split(" ").filter(Boolean).map((c) => byName.get(names[c.toLowerCase()])).filter(Boolean);
+          if (codes.length >= 2) geo(r, codes, "master schedule");
+        }
+      }
       for (const [i, n] of nSta) {
         const r = row(T.code[i], T.type[i], T.mjd[i]);
         r.m.sta = -n; r.x.sta = `${n} stations in the IVS combined solution`;
@@ -645,12 +682,13 @@
 
   // Counts (ACs, stations) are stored negated so that "higher is worse" holds for every metric;
   // their quantiles are labelled as quantiles of the counts.
-  const NEG = new Set(["acs", "sta", "used"]);
+  const NEG = new Set(["acs", "sta", "used", "net"]);
   const qLabel = (k, q) => `${NEG.has(k) ? +(100 - q).toFixed(1) : q} %`;
   const SES_COLS = [
     ["acs", "ACs", "ACs combined", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
     ["lat", "Combined after", "Days from the session to the combination", (v) => `${fmt(v, Number.isInteger(v) ? 0 : 1)} d`],
     ["sta", "Stations", "Stations in the IVS combined solution", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
+    ["net", "Network", "Stations and east–west extent of the network (degrees of longitude covered); explains weak EOP, not counted in the status", (v) => `${Math.round(-v)}°`],
     ["used", "Obs used", "Share of the scheduled observations used in the official IVS analysis (session analysis report)", (v) => `${fmt(-v, 0)} %`],
     ["c04", "EOP vs C04", "IVS combined minus C04, largest parameter in robust σ of the session type", null],
     ["sig", "Formal errors", "IVS combined EOP formal errors, median over parameters relative to the type median", (v) => `×${v.toFixed(2)}`],
@@ -672,7 +710,7 @@
     for (const t of new Set(all.map((r) => r.type))) {
       for (const [k] of SES_COLS) {
         const v = prior.filter((r) => r.type === t).map((r) => r.m[k]).filter(Number.isFinite);
-        ref.set(t + "|" + k, { q: quant(v, 0.975), max: Math.max(...v), med: median(v), n: v.length });
+        ref.set(t + "|" + k, { q: quant(v, 0.975), q90: quant(v, 0.9), max: Math.max(...v), med: median(v), n: v.length });
       }
     }
     const counts = new Map();
@@ -685,6 +723,13 @@
           return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : k === "used" ? "no IVS analysis report (yet)" : "no data")] };
         }
         if (!g || g.n < MIN_TYPE) return { status: "none", text, why: [r.x[k], `only ${g ? g.n : 0} earlier ${r.type} sessions to compare with`] };
+        // Network: weak (check) when smaller than 90 % of the earlier sessions of the type; it
+        // explains other flags and does not count in the status.
+        if (k === "net") {
+          const weak = v > g.q90 && v > g.med;
+          return { status: weak ? "warn" : "good", text, weak, info: true,
+            why: [r.x[k], `${r.type} sessions before: median extent ${Math.round(-g.med)}°, ${Math.round(-g.q90)}° or less in 10 % (N ${g.n})`] };
+        }
         // Ties at the extremes (e.g. zero outliers) never count as unusual.
         let status = v > g.max && v > g.med ? "bad" : v > g.q && v > g.med ? "warn" : "good";
         // A named outlier station is always worth a look.
@@ -692,7 +737,9 @@
         const sh = (x) => (show ? show(x) : x.toFixed(1));
         return { status, text, why: [r.x[k], `${r.type} sessions before: median ${sh(g.med)}, ${qLabel(k, 97.5)} ${sh(g.q)}, worst ${sh(g.max)} (N ${g.n})`] };
       });
-      const overall = worst(cells.map((c) => c.status));
+      const net = cells.find((c) => c.info);
+      if (net && net.weak) for (const c of cells) if (!c.info && (c.status === "warn" || c.status === "bad")) c.why.push(`weak network: ${r.x.net}`);
+      const overall = worst(cells.filter((c) => !c.info).map((c) => c.status));
       if (!counts.has(r.type)) counts.set(r.type, {});
       const ct = counts.get(r.type); ct[overall] = (ct[overall] || 0) + 1;
       const tr = document.createElement("tr");
@@ -740,6 +787,11 @@
           continue;
         }
         const m1 = median(v1), q75 = quant(v0, 0.75), q90 = quant(v0, 0.9), m0 = median(v0);
+        if (k === "net") {  // context, not counted in the status
+          cells.push({ status: m1 > q75 && m1 > m0 ? "warn" : "good", info: true, text: sh(m1),
+            why: [`median east–west extent of ${v1.length} recent ${t} sessions: ${sh(m1)} (before: median ${sh(m0)}, 25 % at or below ${sh(q75)})`] });
+          continue;
+        }
         // Counts (ACs, stations) are stored negated: "higher is worse" for every metric.
         cells.push({
           status: m1 > q90 && m1 > m0 ? "bad" : m1 > q75 && m1 > m0 ? "warn" : "good",
@@ -748,7 +800,7 @@
             `${t} sessions before: median ${k === "c04" ? m0.toFixed(1) : sh(m0)}, ${qLabel(k, 75)} ${k === "c04" ? q75.toFixed(1) : sh(q75)}, ${qLabel(k, 90)} ${k === "c04" ? q90.toFixed(1) : sh(q90)} (N ${v0.length})`],
         });
       }
-      const overall = worst(cells.map((c) => c.status));
+      const overall = worst(cells.filter((c) => !c.info).map((c) => c.status));
       out[overall] = (out[overall] || 0) + 1;
       const tr = document.createElement("tr");
       const td0 = document.createElement("td"); td0.textContent = t;

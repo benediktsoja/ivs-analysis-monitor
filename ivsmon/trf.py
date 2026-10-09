@@ -336,6 +336,14 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
         bl_series.append({"ac": ac, "bl": f"{a}-{b}", "i": [r[0] for r in rows],
                           "v": r1(res), "s": r2(s)})
 
+    # geocentric latitude / longitude and IVS name of every station (network geometry on the dashboard)
+    llh = {}
+    for d in extracts:
+        for c, x in zip(d["codes"], d["xyz"]):
+            if c not in llh and np.isfinite(x).all() and np.linalg.norm(x) > 6e6:
+                X, Y, Z = x
+                llh[c] = [round(float(np.degrees(np.arctan2(Z, np.hypot(X, Y)))), 2), round(float(np.degrees(np.arctan2(Y, X))), 2),
+                          names.get(c, c)]
     acs = sorted({d["ac"] for d in extracts}, key=lambda a: (a == cfg.combined_ac, a))
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -347,6 +355,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
         "stations": {c: names.get(c, c) for c in sorted({s["st"] for s in pos_series} |
                                                        {x for b in lengths for x in b.split("-")})},
         "baselines": lengths,
+        "llh": {c: llh[c] for c in sorted(llh)},
         "pos": pos_series,
         "frame": [{"ac": ac, "i": [r[0] for r in rows], "n": [r[3] for r in rows],
                    **{k: rf(k, [r[1][j] for r in rows]) for j, k in enumerate(FRAME_KEYS)},

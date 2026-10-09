@@ -54,6 +54,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
       ITRF2020-u2024 from the alignment (Stations page)
 - [x] Intensive latency: database and AC Intensive SINEX submission times from the OPAR directory
       listings (Intensives operations page, dashboard latency cell)
+- [x] Network geometry per session (stations, east–west extent) in the dashboard Sessions and
+      Session types cards, as context for flagged EOP values
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.
