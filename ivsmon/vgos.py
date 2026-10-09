@@ -58,7 +58,8 @@ def _formal_errors(files: dict[tuple, dict], combi: str) -> dict[tuple, float]:
 def residuals(folder: Path, cfg: Config, c04: C04 | None, refs: dict[str, C04] | None = None) -> list[Residual]:
     """AC − IVS VGOS combination and AC − C04 from ccivs; with `refs` (e.g. FINALS:
     finals2000A) also AC − ref, rebuilt as (AC − C04) + (C04 − ref) with our C04 at the epoch.
-    That is exact when ccivs uses the same C04, as it does for the R1/R4 series (tests)."""
+    For the R1/R4 series our AC − C04 reproduces ccivs exactly for the pole; UT1 and dX/dY differ
+    by ~1.5 µs / ~2.5 µas rms (ccivs interpolates C04 slightly differently), and so does this."""
     files: dict[tuple, dict] = {}   # (ac, param, ref) -> {session: row}
     for path in sorted(folder.glob("plotly_*")):
         m = _NAME.match(path.name)

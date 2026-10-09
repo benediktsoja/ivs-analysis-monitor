@@ -114,4 +114,4 @@ def test_ac_minus_c04_matches_ccivs():
     assert len(theirs) > 20
     for t in theirs:
         assert ours[t.session].v == pytest.approx(t.value, abs=0.02)
-        assert ours[t.session].e == pytest.approx(t.sigma, rel=0.02)
+        assert ours[t.session].e == pytest.approx(t.sigma, rel=1e-4)

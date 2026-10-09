@@ -57,7 +57,7 @@ def read(path: Path | str, ac: str, min_mjd: float = 0.0) -> list[EopRecord]:
             if not sig > 0:
                 sig = np.nan
             # The session code follows nObs; OPA files have one correlation column fewer.
-            code = next((t.lower() for t in p[12:20] if t[:1].isalpha() and t.upper() != "NA"), None)
+            code = next((t.lower() for t in p[12:20] if t[:1].isalpha() and t.upper() not in ("NA", "NAN")), None)
             if code is None:
                 continue
             rec = EopRecord(ac=ac, session=code, mjd=mjd, values={"ut1": ut1}, sigmas={"ut1": sig})

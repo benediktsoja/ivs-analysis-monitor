@@ -75,17 +75,30 @@ def load(cfg: Config, folder: Path, min_mjd: float) -> list[eop.EopRecord]:
 def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: dict[str, C04]) -> list[eop.Residual]:
     out = eop.residuals(records, cfg, c04, refs, type_of=cfg.intensive_type)
     out = [r for r in out if r.param == "ut1" and r.ref != "IVS"]
+    # UT1-UTC changes by ~1 ms/day, so the ACs (whose epochs differ by minutes, and by days for a
+    # mislabelled solution) are compared as AC − reference at their own epochs: C04, else finals2000A.
+    series = [x for x in (c04, refs.get("FINALS")) if x is not None]
+    delta = {}
+    for r in records:
+        d = np.nan if series else float(r.values["ut1"])  # no reference: raw values
+        for ref in series:
+            d = float(r.values["ut1"] - ref.interpolate(np.array([r.mjd]), "ut1")[0])
+            if np.isfinite(d):
+                break
+        delta[id(r)] = d
     by_session: dict[str, list[eop.EopRecord]] = {}
     for r in records:
         by_session.setdefault(r.session, []).append(r)
     for recs in by_session.values():
         for r in recs:
-            others = [o.values["ut1"] for o in recs if o.ac != r.ac]
+            if not np.isfinite(delta[id(r)]):
+                continue
+            others = [delta[id(o)] for o in recs if o.ac != r.ac and np.isfinite(delta[id(o)])]
             if len(others) < MIN_OTHERS:
                 continue
             f = r.sigmas["ut1"]
             out.append(eop.Residual(r.ac, "MED", "ut1", r.session, r.mjd,
-                                    (r.values["ut1"] - float(np.median(others))) * eop.TO_DISPLAY,
+                                    (delta[id(r)] - float(np.median(others))) * eop.TO_DISPLAY,
                                     f * eop.TO_DISPLAY, f * eop.TO_DISPLAY))
     return out
 

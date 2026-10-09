@@ -34,8 +34,11 @@ class C04:
         return _lagrange4(self.mjd, y, mjd)
 
     def error(self, mjd, param: str) -> np.ndarray:
-        """Formal error of `param` at `mjd` (linear interpolation of the daily errors)."""
-        return np.interp(np.atleast_1d(np.asarray(mjd, dtype=float)), self.mjd, self.errors[param])
+        """Formal error of `param` at `mjd`: the error of the day the epoch falls on (as ccivs does;
+        interpolating between days differs from ccivs by up to 50 µs in UT1 where errors jump)."""
+        xi = np.atleast_1d(np.asarray(mjd, dtype=float))
+        idx = np.clip(np.searchsorted(self.mjd, xi, side="right") - 1, 0, len(self.mjd) - 1)
+        return self.errors[param][idx]
 
 
 def read(path: Path | str) -> C04:

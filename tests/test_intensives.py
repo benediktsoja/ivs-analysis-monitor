@@ -105,3 +105,18 @@ def test_vgos_formal_errors_from_three_sigmas(tmp_path):
     f = {(r.ac, r.ref): r.f for r in vgos.residuals(tmp_path, cfg, None)}
     assert f[("bkg", "IVS")] == pytest.approx(s_ac, rel=1e-6)
     assert f[("ivs", "C04")] == pytest.approx(s_ivs, rel=1e-5)
+
+
+def test_median_reference_different_epochs():
+    """ACs at different epochs: compared as AC − C04 at their own epoch (UT1 drifts ~1 ms/day)."""
+    from ivsmon.parsers.c04 import C04
+    cfg = config.load()
+    days = np.arange(61310.0, 61330.0)
+    drift = -1e-3  # s/day
+    c04 = C04(mjd=days, values={"ut1": 0.05 + drift * (days - 61310)}, errors={"ut1": np.full(days.shape, 1e-5)})
+    truth = lambda m: 0.05 + drift * (m - 61310)
+    recs = [eop.EopRecord(ac, "i26279", m, {"ut1": truth(m) + off}, {"ut1": 1e-5})
+            for ac, m, off in [("usno", 61319.75, 20e-6), ("vie", 61319.80, 0.0), ("bkg", 61319.70, 0.0), ("gsfc", 61314.75, 0.0)]]
+    med = {r.ac: r.v for r in intensives.residuals(recs, cfg, c04, {}) if r.ref == "MED"}
+    assert med["usno"] == pytest.approx(20.0, abs=0.5)   # an hour apart would be ~40 µs with raw values
+    assert med["gsfc"] == pytest.approx(0.0, abs=0.5)    # a mislabelled epoch (5 days) is harmless

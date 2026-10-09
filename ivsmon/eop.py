@@ -90,11 +90,15 @@ def payload(rows: list[Residual], cfg: Config, type_of=None, types=None) -> dict
     types = types if types is not None else cfg.session_types
     rows = [r for r in rows if type_of(r.session)]
     epoch: dict[str, float] = {}
-    for r in rows:  # session epoch: the combined solution's if present, else the first seen
+    for r in rows:  # session epoch: the combined solution's if present ...
         if r.ac == cfg.combined_ac:
             epoch[r.session] = r.mjd
-    for r in rows:
-        epoch.setdefault(r.session, r.mjd)
+    others: dict[str, list[float]] = {}
+    for r in rows:  # ... else the median over the ACs (one mislabelled AC solution cannot move it)
+        if r.session not in epoch:
+            others.setdefault(r.session, []).append(r.mjd)
+    for code, m in others.items():
+        epoch[code] = float(np.median(m))
     codes = sorted(epoch, key=lambda c: (epoch[c], c))
     index = {c: i for i, c in enumerate(codes)}
     ac_keys = sorted({r.ac for r in rows}, key=lambda a: (a == cfg.combined_ac, a))
