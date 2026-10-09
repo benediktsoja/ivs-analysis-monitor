@@ -125,3 +125,14 @@ footer { padding: 16px 24px 32px; color: var(--muted); font-size: 12px; }
   background: var(--surface); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
 .theme-btn:hover { color: var(--ink); }
 #generated.flag { color: var(--critical); font-weight: 600; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
+.kpi.link { cursor: pointer; }
+.kpi.link:hover { outline: 2px solid var(--axis); outline-offset: -2px; }
+.kpi-l { font-size: 12px; color: var(--ink-2); }
+.kpi-v { font-size: 22px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi-s { font-size: 11.5px; color: var(--muted); }
+.kpi.st-good { background: color-mix(in srgb, var(--good) 8%, transparent); }
+.kpi.st-warn { background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.kpi.st-bad { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.kpi.st-good .st-icon { color: var(--good); } .kpi.st-warn .st-icon { color: #b07800; } .kpi.st-bad .st-icon { color: var(--bad); }

@@ -83,6 +83,15 @@
     <div data-view="dash" hidden>
       <section class="card">
         <div class="card-head">
+          <h2>IVS combined solution</h2>
+          <label class="note">Reference <select id="ivs-ref"><option value="C04">IERS 20u24 C04</option><option value="FINALS">USNO finals2000A</option></select></label>
+        </div>
+        <div class="kpis" id="ivs-tiles"></div>
+        <div id="c-ivs-bands"></div>
+        <p class="note" id="ivs-plot-note"></p>
+      </section>
+      <section class="card">
+        <div class="card-head">
           <h2>Analysis centres</h2>
           <span class="note" id="dash-window"></span>
         </div>
@@ -283,6 +292,15 @@
       </section>
     </div>
     <div data-view="idash" hidden>
+      <section class="card">
+        <div class="card-head">
+          <h2>Intensive UT1 (median of the AC solutions)</h2>
+          <label class="note">Reference <select id="int-ref"><option value="C04">IERS 20u24 C04</option><option value="FINALS">USNO finals2000A</option></select></label>
+        </div>
+        <div class="kpis" id="int-tiles"></div>
+        <div id="c-int-bands"></div>
+        <p class="note" id="int-plot-note"></p>
+      </section>
       <section class="card">
         <div class="card-head">
           <h2>Analysis centres (Intensives)</h2>

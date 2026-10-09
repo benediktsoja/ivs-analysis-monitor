@@ -705,10 +705,177 @@
       `latest results: EOP ${age(w)}, protocols ${age(wO)}` + (trf ? `, SINEX ${age(wT)}` : "") +
       (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
     $("dash-window").classList.toggle("flag", stale);
+    renderCombined(data, ops, trf, w, wO, wT, f, h);
     renderAcs(data, ops, trf, w, wO, wT, f, h);
     renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days);
     if (trf) renderStations(trf, wT, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
+  }
+
+  // ---- Combined product: band plot and KPI tiles -----------------------------------------------
+  // Residuals in units of the product's own earlier robust scatter, per observing system (VGOS
+  // has a pole offset of ~0.2 mas against C04 and would otherwise always sit in the red).
+  const BAND = [2.5, 5];   // green below 2.5 σ, yellow to 5 σ (the latest-session check), red above
+  const YMAX = 7;
+
+  function bandPlot(div, panels, w, h, sysList) {
+    const x0 = Math.max(w.priorFrom, w.now - 365);
+    const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set();
+    const tint = (v, a) => `color-mix(in srgb, ${v} ${a}%, transparent)`;
+    const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
+    const rgba = (hex, a) => { const m = hex.match(/^#?(..)(..)(..)$/); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
+    panels.forEach((p, k) => {
+      const ax = k === 0 ? "" : String(k + 1);
+      // normalise per system with the earlier (prior window) median and robust scatter
+      const scale = new Map();
+      for (const sys of sysList) {
+        const pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= w.priorFrom && q.mjd < w.from).map((q) => q.v);
+        const ref = pri.length >= MIN_PRIOR ? pri : p.pts.filter((q) => sys.has(q.type)).map((q) => q.v);
+        const med = median(ref), rsd = 1.4826 * median(ref.map((x) => Math.abs(x - med)));
+        scale.set(sys.key, { med, rsd, n: pri.length });
+      }
+      const shown = [];
+      for (const q of p.pts) {
+        if (q.mjd < x0 || q.mjd > w.now) continue;
+        const sys = sysList.find((s) => s.has(q.type));
+        const sc = sys && scale.get(sys.key);
+        if (!sc || !(sc.rsd > 0)) continue;
+        shown.push({ ...q, z: (q.v - sc.med) / sc.rsd, sc });
+      }
+      const st = shown.map((q) => Math.abs(q.z));
+      traces.push(...h.bySystem(shown, (q) => q.type, (pts, sys) => ({
+        type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
+        x: pts.map((q) => h.mjdToDate(q.mjd)), y: pts.map((q) => Math.max(-YMAX * 0.97, Math.min(YMAX * 0.97, q.z))),
+        marker: { color: sys.color, size: 7, line: { color: h.css("--surface"), width: 1 },
+          symbol: pts.map((q) => (q.z > YMAX ? "triangle-up" : q.z < -YMAX ? "triangle-down" : "circle")) },
+        customdata: pts.map((q) => [q.code.toUpperCase(), q.type, q.v, q.z, q.sc.med, q.sc.rsd]),
+        hovertemplate: `<b>%{customdata[1]} %{customdata[0]}</b> %{x|%Y-%m-%d}<br>${p.label}: %{customdata[2]:+.1f} ${p.unit}` +
+          ` (%{customdata[3]:+.1f} σ)<br>earlier: median %{customdata[4]:+.1f}, σ %{customdata[5]:.1f} ${p.unit}<extra></extra>`,
+      }), legend));
+      // background bands
+      const yref = "y" + ax;
+      for (const [y0, y1, c, a] of [[-BAND[0], BAND[0], good, 0.10], [BAND[0], BAND[1], warn, 0.16], [-BAND[1], -BAND[0], warn, 0.16],
+        [BAND[1], YMAX, bad, 0.14], [-YMAX, -BAND[1], bad, 0.14]]) {
+        shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, yref, y0, y1, fillcolor: rgba(c, a), line: { width: 0 }, layer: "below" });
+      }
+      shapes.push({ type: "line", xref: "x", x0: h.mjdToDate(w.from), x1: h.mjdToDate(w.from), yref: yref + " domain", y0: 0, y1: 1,
+        line: { color: h.css("--axis"), width: 1.5, dash: "dot" } });
+      const nRed = shown.filter((q) => Math.abs(q.z) > BAND[1] && q.mjd >= w.from).length;
+      const nY = shown.filter((q) => Math.abs(q.z) > BAND[0] && Math.abs(q.z) <= BAND[1] && q.mjd >= w.from).length;
+      annotations.push({
+        text: `<b>${p.label}</b>` + (p.note ? `  ${p.note}` : "") + `  ·  recent: ${nRed} red, ${nY} yellow`,
+        xref: "paper", yref: yref + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom", showarrow: false,
+        font: { size: 12, color: h.css("--ink") },
+      });
+    });
+    annotations.push({ text: "recent window →", xref: "x", x: h.mjdToDate(w.from), xanchor: "left", yref: "paper", y: 1.0, yanchor: "bottom",
+      showarrow: false, font: { size: 11, color: h.css("--muted") } });
+    const layout = h.baseLayout({
+      height: 70 + 120 * n, showlegend: true, legend: h.legendTop, shapes, annotations,
+      grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.35 },
+      margin: { l: 44, r: 16, t: 40, b: 30 },
+      xaxis: { type: "date", range: [h.mjdToDate(x0), h.mjdToDate(w.now)], gridcolor: h.css("--grid") },
+    });
+    panels.forEach((_, k) => {
+      layout["yaxis" + (k === 0 ? "" : k + 1)] = { range: [-YMAX, YMAX], tickvals: [-5, -2.5, 0, 2.5, 5], gridcolor: "rgba(0,0,0,0)",
+        zerolinecolor: h.css("--axis"), title: k === Math.floor(n / 2) ? { text: "σ" } : undefined };
+    });
+    Plotly.react(div, traces, layout, h.config);
+  }
+
+  // KPI tiles: label, value, comparison line; background by status.
+  function kpis(id, items) {
+    $(id).replaceChildren(...items.map((a) => {
+      const d = document.createElement("div");
+      d.className = "kpi st-" + a.status;
+      d.title = [LABEL[a.status].toUpperCase(), ...(a.why || [])].join("\n");
+      d.innerHTML = `<span class="kpi-l"><span class="st-icon">${ICON[a.status]}</span> ${a.label}</span>` +
+        `<span class="kpi-v">${a.value}</span><span class="kpi-s">${a.sub || ""}</span>`;
+      if (a.link) { d.classList.add("link"); d.addEventListener("click", () => { location.hash = a.link; }); }
+      return d;
+    }));
+  }
+  const refSel = (id) => ($(id) && $(id).value) || "C04";
+  const lastArgs = {};
+  function bindRef(id, again) {
+    const el = $(id);
+    if (el && !el.dataset.bound) { el.dataset.bound = "1"; el.addEventListener("change", () => lastArgs[id] && again(...lastArgs[id])); }
+  }
+
+  // ---- 24h: IVS combined solution
+  function renderCombined(data, ops, trf, w, wO, wT, f, h) {
+    lastArgs["ivs-ref"] = [data, ops, trf, w, wO, wT, f, h];
+    bindRef("ivs-ref", renderCombined);
+    const ref = refSel("ivs-ref"), ivs = data.combined_ac, S = data.sessions, types = new Set(f.types);
+    const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
+    const panels = [], items = [];
+    for (const p of EOP_COLS.filter((k) => data.params[k])) {
+      const sr = data.series.find((x) => x.ac === ivs && x.ref === ref && x.param === p);
+      const pts = [];
+      if (sr) for (let k = 0; k < sr.i.length; k++) {
+        const i = sr.i[k];
+        if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.priorFrom) continue;
+        pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: sr.v[k], e: sr.e[k], f: sr.f[k] });
+      }
+      const unit = data.params[p].unit;
+      const a = assessBySystem(pts, w, unit, 1, h, w.active);
+      const rec = (sys) => pts.filter((q) => q.mjd >= w.from && sys.has(q.type));
+      const wr = h.obsSystems().map((sys) => { const st = summarize(rec(sys).map((q) => q.v), rec(sys).map((q) => q.e)); return st ? `${sys.key === "vgos" ? "VGOS" : "S/X"} ${fmt(st.wrms, 0)}` : null; }).filter(Boolean);
+      items.push({ label: `${data.params[p].label} vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status, value: wr[0] ? wr[0].split(" ")[1] + " " + unit : "–",
+        sub: `WRMS ${wr.join(" · ")} · ${a.text}`, why: a.why, link: `#eop?param=${p}&ref=${ref}&acs=${ivs}&range=1095` });
+      panels.push({ label: data.params[p].label, unit, pts });
+    }
+    // formal errors of the combination (vs its earlier median, S/X and VGOS together per type)
+    {
+      const ratios = [];
+      for (const p of EOP_COLS.filter((k) => data.params[k])) {
+        const sr = data.series.find((x) => x.ac === ivs && x.ref === "C04" && x.param === p);
+        if (!sr) continue;
+        for (const sys of h.obsSystems()) {
+          const v1 = [], v0 = [];
+          for (let k = 0; k < sr.i.length; k++) {
+            const i = sr.i[k];
+            if (!(sr.f[k] > 0) || !types.has(S.type[i]) || !sys.has(S.type[i]) || S.mjd[i] < w.priorFrom) continue;
+            (S.mjd[i] >= w.from ? v1 : v0).push(sr.f[k]);
+          }
+          if (v1.length >= MIN_RECENT && v0.length >= MIN_PRIOR) ratios.push(median(v1) / median(v0));
+        }
+      }
+      const q = median(ratios);
+      items.push({ label: "Formal errors", status: Number.isFinite(q) ? (q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good") : "none",
+        value: Number.isFinite(q) ? `×${q.toFixed(2)}` : "–", sub: "median recent / earlier, all parameters",
+        why: [`median over parameters and systems of the recent / earlier median formal error: ×${fmt(q, 2)}`] });
+    }
+    // combination: how fast, how many ACs
+    if (ops) {
+      const OS = ops.sessions, C = ops.cells, comb = new Map();
+      for (let k = 0; k < C.i.length; k++) if (C.st[k] === 1) comb.set(C.i[k], (comb.get(C.i[k]) || 0) + 1);
+      const sel = (a, b) => { const out = []; for (let i = 0; i < OS.code.length; i++) if (OS.protocol[i] && types.has(OS.type[i]) && OS.mjd[i] >= a && OS.mjd[i] < b) out.push(i); return out; };
+      const r = sel(wO.from, wO.now), p = sel(wO.priorFrom, wO.from);
+      const lat = (l) => median(l.map((i) => OS.combined_after[i] ?? NaN)), nac = (l) => median(l.map((i) => comb.get(i) || 0));
+      const l1 = lat(r), l0 = lat(p), n1 = nac(r), n0 = nac(p);
+      items.push({ label: "Combination", status: !Number.isFinite(l1) ? "none" : l1 > 2 * l0 && l1 > l0 + 7 ? "bad" : l1 > 1.5 * l0 && l1 > l0 + 3 ? "warn" : "good",
+        value: Number.isFinite(l1) ? `${fmt(l1, 0)} d` : "–", sub: `after the session (before ${fmt(l0, 0)} d) · ${r.length} sessions`,
+        why: [`median ${fmt(l1, 0)} days from the session to the combination over ${r.length} recent sessions (${fmt(l0, 0)} d before)`], link: "#ops?range=365" });
+      items.push({ label: "ACs combined", status: !Number.isFinite(n1) ? "none" : n1 <= n0 - 3 ? "bad" : n1 <= n0 - 2 ? "warn" : "good",
+        value: Number.isFinite(n1) ? fmt(n1, 0) : "–", sub: `median per session (before ${fmt(n0, 0)})`,
+        why: [`median ${fmt(n1, 0)} AC solutions per combination (${fmt(n0, 0)} before)`], link: "#ops?range=365" });
+    }
+    // station and baseline repeatability of the combined solution
+    if (trf) {
+      const ty = new Set(f.types);
+      const sta = trf.pos.filter((s) => s.ac === ivs).map((s) => ({ name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wT, ty), wT, "mm", 1, h) }));
+      const bl = trf.bl.filter((s) => s.ac === ivs).map((s) => ({ name: s.bl, a: assessBySystem(trfPts(trf, s, "v", "s", wT, ty), wT, "mm", 1, h) }));
+      for (const [label, c, link] of [["Stations (Up)", trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), "#sta?comp=u&range=1095"], ["Baselines", trfCell(bl, "baselines", "#bl?range=1095"), "#bl?range=1095"]]) {
+        items.push({ label, status: c.status, value: c.text, sub: "recent spread / earlier WRMS, median", why: c.why, link });
+      }
+    }
+    kpis("ivs-tiles", items);
+    $("ivs-plot-note").textContent = `IVS combined minus ${refName}, each point one session, in units of the earlier robust scatter of the same ` +
+      `product and observing system (legacy S/X, VGOS) over the two years before the recent window; green below ${BAND[0]} σ, ` +
+      `yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). Hover a point for the values. Last 12 months shown.` +
+      (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "");
+    bandPlot("c-ivs-bands", panels, w, h, h.obsSystems());
   }
 
 
@@ -754,6 +921,50 @@
     };
     const nDel = new Map();
     for (const set of byAc.values()) for (const i of set) nDel.set(i, (nDel.get(i) || 0) + 1);
+
+    // ---- Combined product: median of the AC solutions per session (no IVS Intensive combination)
+    {
+      lastArgs["int-ref"] = [eopi, f, h0];
+      bindRef("int-ref", renderInt);
+      const ref = refSel("int-ref"), src = ref === "C04" ? vals : valsF;
+      const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
+      const pts = [];
+      for (let i = 0; i < S.code.length; i++) {
+        if (!types.has(S.type[i]) || S.mjd[i] < w.priorFrom) continue;
+        const v = src.get(i) || [];
+        if (v.length >= 2) pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: median(v), e: 1 });
+      }
+      const a = assessBySystem(pts, w, "µs", 1, h, w.active);
+      const rec = pts.filter((q) => q.mjd >= w.from);
+      const rsd = (l) => { const m = median(l.map((q) => q.v)); return 1.4826 * median(l.map((q) => Math.abs(q.v - m))); };
+      const items = [{ label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
+        value: rec.length ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}&range=1095` }];
+      const sp1 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.from && S.mjd[i] < w.now).map(spreadOf).filter(Number.isFinite));
+      const sp0 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.priorFrom && S.mjd[i] < w.from).map(spreadOf).filter(Number.isFinite));
+      const q = sp1 / sp0;
+      items.push({ label: "AC agreement", status: Number.isFinite(q) ? (q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good") : "none",
+        value: Number.isFinite(sp1) ? `${fmt(sp1, 1)} µs` : "–", sub: `median AC spread per session (before ${fmt(sp0, 1)})`,
+        why: [`median robust spread of the AC values per session ${fmt(sp1, 1)} µs vs ${fmt(sp0, 1)} µs before: ×${fmt(q, 2)}`] });
+      // coverage: correlated sessions (master) with at least two AC solutions
+      const cov = (a0, b0) => {
+        let n = 0, k = 0;
+        for (let i = 0; i < M.code.length; i++) {
+          if (!types.has(M.type[i]) || M.mjd[i] < a0 || M.mjd[i] >= b0 || M.state[i] < 2 || M.status[i]) continue;
+          n++; if ((nDel.get(S.code.indexOf(M.code[i])) || 0) >= 2) k++;
+        }
+        return [k, n];
+      };
+      const [k1, n1] = cov(w.from, w.now), [k0, n0] = cov(w.priorFrom, w.from);
+      const c1 = n1 ? k1 / n1 : NaN, c0 = n0 ? k0 / n0 : NaN;
+      items.push({ label: "Coverage", status: !Number.isFinite(c1) ? "none" : c1 < c0 - 0.25 ? "bad" : c1 < c0 - 0.1 ? "warn" : "good",
+        value: Number.isFinite(c1) ? `${Math.round(100 * c1)} %` : "–", sub: `${k1} of ${n1} correlated sessions with ≥ 2 AC solutions (before ${Number.isFinite(c0) ? Math.round(100 * c0) : "–"} %)`,
+        why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?range=365" });
+      kpis("int-tiles", items);
+      $("int-plot-note").textContent = `Median of the AC UT1 solutions of each session (at least two) minus ${refName}, in units of the earlier robust ` +
+        `scatter (legacy S/X and VGOS programmes separately) over the two years before the recent window; green below ${BAND[0]} σ, yellow to ` +
+        `${BAND[1]} σ, red beyond. Hover a point for the values. Last 12 months shown.`;
+      bandPlot("c-int-bands", [{ label: "UT1−UTC", unit: "µs", pts }], w, h, intSystems());
+    }
 
     // ---- ACs
     const counts = {};
