@@ -78,14 +78,14 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
     # UT1-UTC changes by ~1 ms/day, so the ACs (whose epochs differ by minutes, and by days for a
     # mislabelled solution) are compared as AC − reference at their own epochs: C04, else finals2000A.
     series = [x for x in (c04, refs.get("FINALS")) if x is not None]
-    delta = {}
-    for r in records:
-        d = np.nan if series else float(r.values["ut1"])  # no reference: raw values
-        for ref in series:
-            d = float(r.values["ut1"] - ref.interpolate(np.array([r.mjd]), "ut1")[0])
-            if np.isfinite(d):
-                break
-        delta[id(r)] = d
+    ut1 = np.array([r.values["ut1"] for r in records])
+    d = np.full(len(records), np.nan) if series else ut1.copy()  # no reference: raw values
+    epochs = np.array([r.mjd for r in records])
+    for ref in series:  # first reference that covers the epoch
+        todo = ~np.isfinite(d)
+        if todo.any():
+            d[todo] = ut1[todo] - ref.interpolate(epochs[todo], "ut1")
+    delta = {id(r): float(v) for r, v in zip(records, d)}
     by_session: dict[str, list[eop.EopRecord]] = {}
     for r in records:
         by_session.setdefault(r.session, []).append(r)

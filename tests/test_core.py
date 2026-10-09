@@ -9,6 +9,7 @@ import pytest
 from ivsmon import config, eop, stats
 from ivsmon.demo import generate
 from ivsmon.parsers import c04 as c04_mod
+from ivsmon.parsers.zonal import ut1_zonal
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -62,7 +63,8 @@ def test_session_types():
 def _c04_file(tmp_path, ut1_jump_mjd=None):
     lines = ["# header"]
     for k, mjd in enumerate(range(60000, 60030)):
-        ut1 = 0.2 - 0.001 * k + (1.0 if ut1_jump_mjd and mjd >= ut1_jump_mjd else 0.0)
+        # like real C04: UT1 contains the zonal tides (removed and restored by the interpolation)
+        ut1 = 0.2 - 0.001 * k + float(ut1_zonal(mjd)[0]) + (1.0 if ut1_jump_mjd and mjd >= ut1_jump_mjd else 0.0)
         x = 0.1 + 1e-3 * np.sin(k / 5)
         vals = [2023, 1, 1, 0, mjd, x, 0.3, ut1, 1e-4, -1e-4, 0, 0, 0.001] + [3e-5] * 8
         lines.append(" ".join(f"{v:.9f}" if isinstance(v, float) else str(v) for v in vals))
@@ -82,8 +84,8 @@ def test_c04_cubic_interpolation(tmp_path):
 
 def test_c04_leap_second(tmp_path):
     c = c04_mod.read(_c04_file(tmp_path, ut1_jump_mjd=60015))
-    assert c.interpolate(60014.5, "ut1")[0] == pytest.approx(0.2 - 0.0145, abs=1e-9)
-    assert c.interpolate(60015.5, "ut1")[0] == pytest.approx(1.2 - 0.0155, abs=1e-9)
+    assert c.interpolate(60014.5, "ut1")[0] == pytest.approx(0.2 - 0.0145 + ut1_zonal(60014.5)[0], abs=1e-8)
+    assert c.interpolate(60015.5, "ut1")[0] == pytest.approx(1.2 - 0.0155 + ut1_zonal(60015.5)[0], abs=1e-8)
 
 
 def test_demo_payload_shape():

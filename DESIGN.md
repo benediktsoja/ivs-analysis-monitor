@@ -124,3 +124,18 @@ GitHub Actions (cron, daily)
 2. EOP pipeline (eops + C04 + master) and EOP page.
 3. SINEX pipeline, then the baseline and station pages.
 4. Formal errors, operational metrics, alerts.
+
+## EOP interpolation
+
+Reference series (IERS 20u24 C04, USNO finals2000A; daily values) are interpolated to the AC
+epoch following the IERS EOP Centre (IERS Gazette 13; `interp.f`, `UT1R.f`):
+
+- x, y, dX, dY: 4-point (cubic) Lagrange interpolation of the daily values.
+- UT1−UTC: leap seconds and the zonal tides (5 d to 18.6 y; Yoder et al. 1981 as in `UT1R.f`)
+  are removed, the smooth UT1R is interpolated with 4-point Lagrange, and both are restored at
+  the epoch (`ivsmon/parsers/zonal.py`). Against the ccivs AC − C04 residuals: linear 16.5 µs
+  rms, Lagrange on raw UT1 1.50 µs, with zonal tides removed 1.27 µs (test_ccivs).
+- The diurnal/sub-daily terms of `interp.f` (ocean tides, libration) are *not* added: VLBI 24h
+  and Intensive EOP are session averages without them, like C04 and finals2000A (adding them
+  gives 24 µs rms against ccivs).
+- Formal error of the reference: the value of the day the epoch falls on (as ccivs).

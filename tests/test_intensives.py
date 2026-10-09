@@ -113,8 +113,9 @@ def test_median_reference_different_epochs():
     cfg = config.load()
     days = np.arange(61310.0, 61330.0)
     drift = -1e-3  # s/day
-    c04 = C04(mjd=days, values={"ut1": 0.05 + drift * (days - 61310)}, errors={"ut1": np.full(days.shape, 1e-5)})
-    truth = lambda m: 0.05 + drift * (m - 61310)
+    from ivsmon.parsers.zonal import ut1_zonal
+    truth = lambda m: 0.05 + drift * (m - 61310) + ut1_zonal(m)[0]   # UT1 with zonal tides, as C04
+    c04 = C04(mjd=days, values={"ut1": np.array([truth(m) for m in days])}, errors={"ut1": np.full(days.shape, 1e-5)})
     recs = [eop.EopRecord(ac, "i26279", m, {"ut1": truth(m) + off}, {"ut1": 1e-5})
             for ac, m, off in [("usno", 61319.75, 20e-6), ("vie", 61319.80, 0.0), ("bkg", 61319.70, 0.0), ("gsfc", 61314.75, 0.0)]]
     med = {r.ac: r.v for r in intensives.residuals(recs, cfg, c04, {}) if r.ref == "MED"}

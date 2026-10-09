@@ -115,3 +115,20 @@ def test_ac_minus_c04_matches_ccivs():
     for t in theirs:
         assert ours[t.session].v == pytest.approx(t.value, abs=0.02)
         assert ours[t.session].e == pytest.approx(t.sigma, rel=1e-4)
+
+
+def test_ut1_minus_c04_close_to_ccivs():
+    """UT1: with the zonal tides removed before interpolation (IERS EOP Centre procedure) our
+    AC − C04 is within ~1.3 µs rms of ccivs (4-point Lagrange on raw UT1: 1.5 µs, linear: 16 µs)."""
+    import numpy as np
+    from ivsmon.parsers import c04 as c04_mod
+
+    cfg = config.load()
+    c04 = c04_mod.read(DATA / "eopc04.tail")
+    rows = eop.residuals(eoxy.read(DATA / "bkg25r1X.eoxy", "bkg"), cfg, c04)
+    ours = {r.session: r for r in rows if r.ref == "C04" and r.param == "ut1"}
+    theirs = [r for r in ccivs.read_residual_csv(DATA / "plotly_BKG.rapid.c04.dut1")
+              if r.session in ours and c04.mjd[0] + 2 < r.mjd < c04.mjd[-1] - 2]
+    assert len(theirs) > 20
+    d = np.array([ours[t.session].v - t.value for t in theirs])
+    assert np.sqrt(np.mean(d**2)) < 1.4 and np.abs(d).max() < 4.5

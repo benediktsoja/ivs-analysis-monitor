@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .zonal import ut1_zonal
+
 # Columns of the C04 file after YR MM DD HH:
 # MJD x(") y(") UT1-UTC(s) dX(") dY(") xrt yrt LOD(s) then the same 8 errors.
 _VALUE_COLS = {"mjd": 4, "xpol": 5, "ypol": 6, "ut1": 7, "dx": 8, "dy": 9}
@@ -23,14 +25,19 @@ class C04:
     def interpolate(self, mjd, param: str) -> np.ndarray:
         """Cubic (4-point Lagrange) interpolation of `param` to the epochs `mjd`.
 
-        Cubic rather than linear because C04 UT1 still contains the zonal tides: linear
-        interpolation over one day would leave errors of ~20 µs from the fortnightly term.
-        UT1-UTC is interpolated with leap-second steps removed, then restored.
+        UT1-UTC: leap seconds and the zonal tides (5 d - 18.6 y) are removed before interpolating
+        and restored at the epoch, as recommended by the IERS EOP Centre (interp.f, UT1R.f);
+        linear interpolation of raw UT1 would leave ~20 µs errors from the 13.7 d and 27.6 d terms.
         """
         y = self.values[param]
         if param == "ut1":
-            steps = _leap_steps(y)
-            return _lagrange4(self.mjd, y - steps, mjd) + _step_at(self.mjd, steps, mjd)
+            # IERS EOP Centre procedure: leap seconds and zonal tides out, interpolate the smooth
+            # UT1R, both back in at the epoch (zonal.py)
+            if getattr(self, "_ut1r", None) is None:  # computed once per series
+                steps = _leap_steps(y)
+                self._ut1r = (steps, y - steps - ut1_zonal(self.mjd))
+            steps, smooth = self._ut1r
+            return _lagrange4(self.mjd, smooth, mjd) + ut1_zonal(mjd) + _step_at(self.mjd, steps, mjd)
         return _lagrange4(self.mjd, y, mjd)
 
     def error(self, mjd, param: str) -> np.ndarray:
