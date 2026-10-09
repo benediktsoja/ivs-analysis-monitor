@@ -441,7 +441,17 @@
   Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null)])
     .then(([d, o, i]) => {
       data = d; ops = o; eopi = i;
-      $("generated").textContent = "updated " + d.generated.slice(0, 16).replace("T", " ") + " UTC";
+      // Time of the last data fetch (daily runs); the build time only when no fetch record exists.
+      const stamp = (iso) => iso.slice(0, 16).replace("T", " ") + " UTC";
+      const fetched = d.fetched && d.fetched.time;
+      const gen = $("generated");
+      gen.textContent = fetched ? "data fetched " + stamp(fetched) : "updated " + stamp(d.generated);
+      gen.title = `site built ${stamp(d.generated)}` + (d.fetched && d.fetched.failed.length ? ` · sources not reached: ${d.fetched.failed.join(", ")}` : "");
+      const ageH = fetched ? (Date.now() - Date.parse(fetched)) / 3600e3 : 0;
+      if (ageH > 36 || (d.fetched && d.fetched.failed.length)) {
+        gen.classList.add("flag");
+        gen.textContent += ageH > 36 ? ` (! ${Math.round(ageH / 24)} days ago)` : " (! some sources not reached)";
+      }
       $("demo-banner").hidden = !d.demo;
       buildControls(readHash());
       render();

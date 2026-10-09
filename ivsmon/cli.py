@@ -16,20 +16,26 @@ from .config import ROOT
 def cmd_fetch(cfg, args) -> int:
     from .fetch import mirror
 
-    failed = 0
+    failed = []
     for name, src in cfg.sources.items():
         try:
             changed = mirror(name, src, args.data)
             logging.info("%s: %d new/changed files", name, len(changed))
         except Exception as exc:  # keep going: one unreachable source must not stop the rest
             logging.error("%s: %s", name, exc)
-            failed += 1
+            failed.append(name)
+    # When the mirror was last refreshed (shown on the site, so a missed update is visible).
+    import json
+    from datetime import datetime, timezone
+    args.data.mkdir(parents=True, exist_ok=True)
+    (args.data / "fetched.json").write_text(json.dumps(
+        {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "failed": failed}))
     if not args.skip_trf:
         try:
             _fetch_trf(cfg, args)
         except Exception as exc:
             logging.error("trf: %s", exc)
-    return 1 if failed == len(cfg.sources) else 0
+    return 1 if len(failed) == len(cfg.sources) else 0
 
 
 def _protocol_files(cfg, folder: Path) -> dict[str, dict[str, str]]:
@@ -109,7 +115,12 @@ def cmd_build(cfg, args) -> int:
         logging.warning("build: no USNO finals2000A file, USNO finals2000A comparison skipped")
 
     rows = eop.residuals(records, cfg, c04, refs) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04, refs)
-    path = eop.write_json(eop.payload(rows, cfg), args.out, "eop.json")
+    data = eop.payload(rows, cfg)
+    fetched = args.data / "fetched.json"
+    if fetched.exists():
+        import json
+        data["fetched"] = json.loads(fetched.read_text())
+    path = eop.write_json(data, args.out, "eop.json")
     logging.info("wrote %s (%d records from %d files, %d residuals)", path, len(records), len(files), len(rows))
 
     from . import intensives

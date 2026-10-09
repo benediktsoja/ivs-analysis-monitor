@@ -124,3 +124,4 @@ footer { padding: 16px 24px 32px; color: var(--muted); font-size: 12px; }
 .theme-btn { font: inherit; font-size: 15px; line-height: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
   background: var(--surface); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
 .theme-btn:hover { color: var(--ink); }
+#generated.flag { color: var(--critical); font-weight: 600; }
