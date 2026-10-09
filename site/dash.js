@@ -718,7 +718,7 @@
   const BAND = [2.5, 5];   // green below 2.5 σ, yellow to 5 σ (the latest-session check), red above
   const YMAX = 7;
 
-  function bandPlot(div, panels, w, h, sysList) {
+  function bandPlot(div, panels, w, h, sysList, groupsOf) {
     const x0 = Math.max(w.priorFrom, w.now - 365);
     const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set();
     const tint = (v, a) => `color-mix(in srgb, ${v} ${a}%, transparent)`;
@@ -728,7 +728,7 @@
       const ax = k === 0 ? "" : String(k + 1);
       // normalise per system with the earlier (prior window) median and robust scatter
       const scale = new Map();
-      for (const sys of sysList) {
+      for (const sys of p.sysList || sysList) {
         const pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= w.priorFrom && q.mjd < w.from).map((q) => q.v);
         const ref = pri.length >= MIN_PRIOR ? pri : p.pts.filter((q) => sys.has(q.type)).map((q) => q.v);
         const med = median(ref), rsd = 1.4826 * median(ref.map((x) => Math.abs(x - med)));
@@ -737,7 +737,7 @@
       const shown = [];
       for (const q of p.pts) {
         if (q.mjd < x0 || q.mjd > w.now) continue;
-        const sys = sysList.find((s) => s.has(q.type));
+        const sys = (p.sysList || sysList).find((s) => s.has(q.type));
         const sc = sys && scale.get(sys.key);
         if (!sc || !(sc.rsd > 0)) continue;
         shown.push({ ...q, z: (q.v - sc.med) / sc.rsd, sc });
@@ -751,7 +751,7 @@
         customdata: pts.map((q) => [q.code.toUpperCase(), q.type, q.v, q.z, q.sc.med, q.sc.rsd]),
         hovertemplate: `<b>%{customdata[1]} %{customdata[0]}</b> %{x|%Y-%m-%d}<br>${p.label}: %{customdata[2]:+.1f} ${p.unit}` +
           ` (%{customdata[3]:+.1f} σ)<br>earlier: median %{customdata[4]:+.1f}, σ %{customdata[5]:.1f} ${p.unit}<extra></extra>`,
-      }), legend));
+      }), legend, p.groups));
       // background bands
       const yref = "y" + ax;
       for (const [y0, y1, c, a] of [[-BAND[0], BAND[0], good, 0.10], [BAND[0], BAND[1], warn, 0.16], [-BAND[1], -BAND[0], warn, 0.16],
@@ -768,8 +768,6 @@
         font: { size: 12, color: h.css("--ink") },
       });
     });
-    annotations.push({ text: "recent window →", xref: "x", x: h.mjdToDate(w.from), xanchor: "left", yref: "paper", y: 1.0, yanchor: "bottom",
-      showarrow: false, font: { size: 11, color: h.css("--muted") } });
     const layout = h.baseLayout({
       height: 70 + 120 * n, showlegend: true, legend: h.legendTop, shapes, annotations,
       grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.35 },
@@ -873,7 +871,7 @@
     kpis("ivs-tiles", items);
     $("ivs-plot-note").textContent = `IVS combined minus ${refName}, each point one session, in units of the earlier robust scatter of the same ` +
       `product and observing system (legacy S/X, VGOS) over the two years before the recent window; green below ${BAND[0]} σ, ` +
-      `yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). Hover a point for the values. Last 12 months shown.` +
+      `yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). Dotted line: start of the recent window. Hover a point for the values. Last 12 months shown.` +
       (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "");
     bandPlot("c-ivs-bands", panels, w, h, h.obsSystems());
   }
@@ -894,7 +892,7 @@
     return 1.4826 * median(v.map((x) => Math.abs(x - m)));
   };
 
-  function renderInt(eopi, f, h0) {
+  function renderInt(eopi, f, h0, data24) {
     const h = { ...h0, obsSystems: intSystems };
     const S = eopi.sessions, M = eopi.master, types = new Set(f.types);
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
@@ -924,7 +922,7 @@
 
     // ---- Combined product: median of the AC solutions per session (no IVS Intensive combination)
     {
-      lastArgs["int-ref"] = [eopi, f, h0];
+      lastArgs["int-ref"] = [eopi, f, h0, data24];
       bindRef("int-ref", renderInt);
       const ref = refSel("int-ref"), src = ref === "C04" ? vals : valsF;
       const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
@@ -934,11 +932,30 @@
         const v = src.get(i) || [];
         if (v.length >= 2) pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: median(v), e: 1 });
       }
+      // The official IVS UT1 product: the combination of the 24h sessions (there is no IVS
+      // combination of Intensives at ccivs or the data centres).
+      const pts24 = [];
+      if (data24) {
+        const s24 = data24.series.find((x) => x.ac === data24.combined_ac && x.ref === ref && x.param === "ut1"), S2 = data24.sessions;
+        if (s24) for (let k = 0; k < s24.i.length; k++) {
+          const i = s24.i[k];
+          if (s24.v[k] === null || S2.mjd[i] < w.priorFrom) continue;
+          pts24.push({ mjd: S2.mjd[i], code: S2.code[i], type: S2.type[i], v: s24.v[k], e: s24.e[k] });
+        }
+      }
       const a = assessBySystem(pts, w, "µs", 1, h, w.active);
       const rec = pts.filter((q) => q.mjd >= w.from);
       const rsd = (l) => { const m = median(l.map((q) => q.v)); return 1.4826 * median(l.map((q) => Math.abs(q.v - m))); };
-      const items = [{ label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
-        value: rec.length ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}&range=1095` }];
+      const h24 = { ...h0, obsSystems: h0.obsSystems };
+      const w24 = { ...w, active: new Set(["legacy", "vgos"]) };
+      const a24 = assessBySystem(pts24, w24, "µs", 1, h24, w24.active);
+      const rec24 = pts24.filter((q) => q.mjd >= w.from);
+      const items = [
+        { label: `IVS combined UT1 (24h) vs ${ref === "C04" ? "C04" : "finals"}`, status: a24.status,
+          value: rec24.length ? `${fmt(rsd(rec24), 1)} µs` : "–", sub: `robust scatter, R1/R4/VO · ${a24.text}`, why: a24.why,
+          link: `#eop?param=ut1&ref=${ref}&range=1095` },
+        { label: `Intensive UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
+          value: rec.length ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `median of the ACs, robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}&range=1095` }];
       const sp1 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.from && S.mjd[i] < w.now).map(spreadOf).filter(Number.isFinite));
       const sp0 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.priorFrom && S.mjd[i] < w.from).map(spreadOf).filter(Number.isFinite));
       const q = sp1 / sp0;
@@ -960,10 +977,14 @@
         value: Number.isFinite(c1) ? `${Math.round(100 * c1)} %` : "–", sub: `${k1} of ${n1} correlated sessions with ≥ 2 AC solutions (before ${Number.isFinite(c0) ? Math.round(100 * c0) : "–"} %)`,
         why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?range=365" });
       kpis("int-tiles", items);
-      $("int-plot-note").textContent = `Median of the AC UT1 solutions of each session (at least two) minus ${refName}, in units of the earlier robust ` +
+      $("int-plot-note").textContent = `Top: UT1 of the IVS combined solution (24h sessions) minus ${refName}. Bottom: the median of the AC UT1 ` +
+        `solutions of each Intensive (at least two; there is no IVS combination of Intensives) minus ${refName}. Both in units of the earlier robust ` +
         `scatter (legacy S/X and VGOS programmes separately) over the two years before the recent window; green below ${BAND[0]} σ, yellow to ` +
-        `${BAND[1]} σ, red beyond. Hover a point for the values. Last 12 months shown.`;
-      bandPlot("c-int-bands", [{ label: "UT1−UTC", unit: "µs", pts }], w, h, intSystems());
+        `${BAND[1]} σ, red beyond. Dotted line: start of the recent window. Hover a point for the values. Last 12 months shown.`;
+      bandPlot("c-int-bands", [
+        { label: "IVS combined UT1−UTC (24h sessions)", unit: "µs", pts: pts24, groups: h0.systemsFor(false), sysList: h0.obsSystems() },
+        { label: "Intensive UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) },
+      ], w, h, intSystems());
     }
 
     // ---- ACs

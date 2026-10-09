@@ -286,13 +286,15 @@
     const m = hex.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
     return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})` : hex;
   };
-  function systems() {
+  function systems() { return systemsFor(INT_VIEWS.has(view)); }
+  function systemsFor(intensives) {
     const group = (key, name, color, has) => ({ key, name, color, soft: soft(color, 0.3), has });
-    if (INT_VIEWS.has(view)) {
+    if (intensives) {
       const types = eopi ? eopi.session_types : [];
       const own = types.slice(0, 8), rest = new Set(types.slice(8));
       const out = own.map((t, k) => group(t, t, css(`--c${k + 1}`), (x) => x === t));
       if (rest.size) out.push(group("other", "other", css("--c-other"), (x) => rest.has(x)));
+      out.isInt = true;
       return out;
     }
     const types = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
@@ -304,13 +306,17 @@
   }
   // One trace per system for the points `pts` (typeOf(p) gives the session type); `make(sel, sys)`
   // builds the trace for the selected points. `legend` is a Set shared by the whole plot.
-  function bySystem(pts, typeOf, make, legend) {
+  // The grey "other" group is drawn first, i.e. below the named session types (legend order kept).
+  function bySystem(pts, typeOf, make, legend, groups) {
     const out = [];
-    for (const sys of systems()) {
+    const list = groups || systems();
+    const order = [...list.filter((g) => g.key === "other"), ...list.filter((g) => g.key !== "other")];
+    for (const sys of order) {
       const sel = pts.filter((p) => sys.has(typeOf(p)));
       if (!sel.length) continue;
       const t = make(sel, sys);
       t.name = sys.name; t.legendgroup = sys.key; t.showlegend = !legend.has(sys.key);
+      t.legendrank = (list.isInt ? 200 : 100) + list.indexOf(sys);
       legend.add(sys.key);
       out.push(t);
     }
@@ -397,7 +403,7 @@
     f.types = f.types.filter((t) => INT_VIEWS.has(view) === intSet.has(t));
     showView();
     $("custom-range").hidden = view === "dash" || view === "idash" || f.range !== "custom";
-    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, obsSystems };
+    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems };
     if (view === "ops") {
       if (ops) window.IvsOps.render(ops, f, helpers);
       return;
@@ -405,7 +411,7 @@
     if (view === "idash" || view === "iops") {
       if (!eopi) { document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/eopi.json."; return; }
       if (!$("f-recent").value) $("f-recent").value = "90";
-      if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers);
+      if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers, data);
       else window.IvsIops.render(eopi, f, helpers);
       return;
     }
@@ -445,8 +451,10 @@
       const stamp = (iso) => iso.slice(0, 16).replace("T", " ") + " UTC";
       const fetched = d.fetched && d.fetched.time;
       const gen = $("generated");
+      // Clickable: GitHub's page of the update workflow ("Run workflow" needs write access to the repository).
+      gen.href = "https://github.com/benediktsoja/ivs-analysis-monitor/actions/workflows/update.yml";
       gen.textContent = fetched ? "data fetched " + stamp(fetched) : "updated " + stamp(d.generated);
-      gen.title = `site built ${stamp(d.generated)}` + (d.fetched && d.fetched.failed.length ? ` · sources not reached: ${d.fetched.failed.join(", ")}` : "");
+      gen.title = `Click to start a data update on GitHub (Run workflow) · site built ${stamp(d.generated)}` + (d.fetched && d.fetched.failed.length ? ` · sources not reached: ${d.fetched.failed.join(", ")}` : "");
       const ageH = fetched ? (Date.now() - Date.parse(fetched)) / 3600e3 : 0;
       if (ageH > 36 || (d.fetched && d.fetched.failed.length)) {
         gen.classList.add("flag");
