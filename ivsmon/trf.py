@@ -213,7 +213,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
             smjd.append(round(mjd, 3))
 
     pos = defaultdict(list)   # (ac, station) -> [(session idx, mjd, dENU mm, sENU mm)]
-    bl = defaultdict(list)    # (ac, a, b) -> [(session idx, mjd, length m, sigma mm)]
+    bl = defaultdict(list)    # (ac, a, b) -> [(session idx, mjd, length m, sigma mm, ITRF length m or nan)]
     skipped = 0
     for d in extracts:
         x, C, codes = d["xyz"], d["cov"], d["codes"]
@@ -259,12 +259,16 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
                 J = np.concatenate([u, -u])
                 idx = [3 * i, 3 * i + 1, 3 * i + 2, 3 * j, 3 * j + 1, 3 * j + 2]
                 sig = float(np.sqrt(abs(J @ C[np.ix_(idx, idx)] @ J))) * 1e3
+                # ITRF2020-u2024 length at the epoch: carries the segment breaks (equipment
+                # changes, earthquakes) and the non-linear post-seismic motion of both stations
+                l_ref = float(np.linalg.norm(r[i] - r[j])) if r[i] is not None and r[j] is not None else np.nan
                 if sig > 0:
-                    bl[(d["ac"], a, b)].append((sindex[d["session"]], d["epoch"], L, sig))
+                    bl[(d["ac"], a, b)].append((sindex[d["session"]], d["epoch"], L, sig, l_ref))
     if skipped:
         log.info("trf: %d solutions without 3 consistent ITRF2020-u2024 stations (positions skipped)", skipped)
 
     r1 = lambda a: [round(float(v), 1) for v in a]
+    r2 = lambda a: [round(float(v), 2) for v in a]  # sigmas: 0.1 mm would round precise points to 0
     pos_series = []
     for (ac, st), rows in pos.items():
         if len(rows) < min_sessions:
@@ -275,7 +279,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
         res = np.column_stack([_detrend(t, d[:, k], np.maximum(s[:, k], 0.1)) for k in range(3)])
         pos_series.append({"ac": ac, "st": st, "i": [r[0] for r in rows],
                            "e": r1(res[:, 0]), "n": r1(res[:, 1]), "u": r1(res[:, 2]),
-                           "se": r1(s[:, 0]), "sn": r1(s[:, 1]), "su": r1(s[:, 2])})
+                           "se": r2(s[:, 0]), "sn": r2(s[:, 1]), "su": r2(s[:, 2])})
     bl_series, lengths = [], {}
     for (ac, a, b), rows in bl.items():
         if len(rows) < min_sessions:
@@ -283,10 +287,15 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
         t = np.array([r[1] for r in rows])
         L = np.array([r[2] for r in rows])
         s = np.array([r[3] for r in rows])
-        res = _detrend(t, (L - L.mean()) * 1e3, np.maximum(s, 0.1))
+        l_ref = np.array([r[4] for r in rows])
+        # Length minus the ITRF length when both stations are in ITRF2020-u2024 (a linear trend
+        # alone would leave ITRF steps and post-seismic curvature in the residuals), else the
+        # length itself; then a robust linear trend per baseline and AC.
+        y = (L - l_ref) if np.isfinite(l_ref).all() else (L - L.mean())
+        res = _detrend(t, y * 1e3, np.maximum(s, 0.1))
         lengths.setdefault(f"{a}-{b}", round(float(L.mean()) / 1e3, 1))
         bl_series.append({"ac": ac, "bl": f"{a}-{b}", "i": [r[0] for r in rows],
-                          "v": r1(res), "s": r1(s)})
+                          "v": r1(res), "s": r2(s)})
 
     acs = sorted({d["ac"] for d in extracts}, key=lambda a: (a == cfg.combined_ac, a))
     return {
