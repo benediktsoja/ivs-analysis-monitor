@@ -141,3 +141,32 @@ epoch following the IERS EOP Centre (IERS Gazette 13; `interp.f`, `UT1R.f`):
   and Intensive EOP are session averages without them, like C04 and finals2000A (adding them
   gives 24 µs rms against ccivs).
 - Formal error of the reference: the value of the day the epoch falls on (as ccivs).
+
+## Dashboard calibration
+
+The thresholds were checked with a backtest (October 2026): the site was loaded headless on the
+data as they would have looked at 20 dates between May 2024 and September 2026 (data cut at
+each date with realistic lags: C04 25 d, combination 21 d, SINEX 14 d, analysis reports 20 d,
+Intensives 3 d; clock set to the date), 90-day recent window, and the statuses of every cell
+were counted. Target: about 3 % check / 1 % problem per rule on normal data; higher rates must
+be traceable to real events.
+
+| Rule | check | problem | remark |
+|---|---|---|---|
+| Sessions: EOP vs C04, AC agreement, obs used, baselines, stations | 2–4 % | 1–2 % | per-type percentiles (97.5 % / worst) |
+| Sessions: formal errors | 7 % | 6 % | real: IVS combined EOP formal errors grew ×3–8 from mid-2025 |
+| Sessions: network (context only) | 10 % | – | by design: smaller than 90 % of the type |
+| Session types: sessions, station outliers | 0–2 % | 0–2 % | binomial test against the earlier rate (was 43 % / 13 %) |
+| Session types: medians vs earlier 75/90 % | 2–23 % | 0–17 % | flags only persistent changes (formal errors, baselines) |
+| AC combined (in time, not combined) | 4 % | 8 % | binomial (was 21 % / 18 %); problems: ACs repeatedly left out |
+| Station data yield | 3 % | 6 % | problems: stations down (median yield 0) |
+| Intensive sessions: AC spread, median vs C04 | 1–4 % | 0.3–1 % | per all sessions |
+| Intensive latency (SINEX at OPAR) | 22 % | 4 % | the checks are the GSFC/USNO slowdown (~20 h → ~50 h) in 2024-25 |
+| Intensive stations: removed | 0 % | 7 % | stations off for weeks |
+| Bands (IVS combined − C04) | 3 % | 1 % | x/y pole at 3 σ / 5 σ (was 2.5 σ: 6–7 %); dX/dY heavier tails (C04 nutation follows the IVS combination) |
+
+Counts of flagged items (not combined, sessions with an outlier, lost sessions, problem sessions
+of a type) use `countStatus`: check when k of n would occur in fewer than 2.5 % of windows at the
+earlier rate (binomial tail), problem below 0.5 %. The backtest scripts are not part of the
+repository; rerun them after changing a rule (load the site with truncated data, count the
+`st-*` classes per table column).

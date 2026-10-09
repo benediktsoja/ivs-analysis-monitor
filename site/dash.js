@@ -8,6 +8,16 @@
 
   const PRIOR_DAYS = 730;
   const MIN_RECENT = 3, MIN_PRIOR = 8;
+  // Counts of flagged items (sessions not combined, sessions with an outlier, ...) are judged
+  // against the earlier rate p: check when k or more out of n would happen in fewer than 2.5 %
+  // of windows (binomial tail), problem below 0.5 %.
+  function binomTail(k, n, p) {  // P(X >= k), X ~ Bin(n, p)
+    if (k <= 0) return 1;
+    let term = Math.pow(1 - p, n), cdf = 0;
+    for (let j = 0; j < k; j++) { cdf += term; term *= ((n - j) / (j + 1)) * (p / (1 - p)); }
+    return Math.max(0, 1 - cdf);
+  }
+  const countStatus = (k, n, p) => { const t = binomTail(k, n, Math.min(0.9, Math.max(p, 0.02))); return t < 0.005 ? "bad" : t < 0.025 ? "warn" : "good"; };
   const RANK = { none: 0, good: 1, warn: 2, bad: 3 };
   const LABEL = { none: "no data", good: "OK", warn: "check", bad: "problem" };
   const ICON = { none: "–", good: "✓", warn: "!", bad: "✕" };
@@ -199,7 +209,7 @@
         const s0 = d0.length ? d0.filter((c) => c.st === 1).length / d0.length : 1;
         const s1 = d1.filter((c) => c.st === 1).length / d1.length;
         out.push({
-          status: notcomb.length >= 3 || s1 < s0 - 0.3 ? "bad" : notcomb.length >= 1 || s1 < s0 - 0.15 ? "warn" : "good",
+          status: countStatus(notcomb.length, d1.length, 1 - s0),
           text: `${Math.round(100 * s1)} %`,
           why: [`${Math.round(100 * s1)} % of the recent solutions that arrived in time were combined (${Math.round(100 * s0)} % before)`,
             notcomb.length ? "in time, not combined: " + notcomb.map((c) => c.code.toUpperCase()).join(", ") : ""].filter(Boolean),
@@ -385,12 +395,12 @@
       ...lost.map((p) => `${p.code.toUpperCase()}: ${p.flag}`)];
     const text = `${fmt(m1, 0)} %` + (lost.length ? ` (${lost.length} lost)` : "");
     if (v0.length < MIN_TYPE) return { status: lost.length ? "warn" : "none", text, why: [...why, `only ${v0.length} earlier sessions to compare with`] };
-    // Backtest (90-day windows, 2025-26 reports): ratio rule ~2 % check; the problems are
-    // stations whose yield dropped to near zero.
+    // Backtest (90-day windows 2024-26): 5 % of the station windows have a median yield of 0
+    // (station down: problem); a ratio below 0.45 occurs in another ~4 % (check).
     const m0 = median(v0), ratio = m0 > 0 ? m1 / m0 : 1;
-    const s0 = pri.filter((p) => p.flag).length / pri.length, share = lost.length / rec.length;
-    const st = ratio < 0.4 ? "bad" : ratio < 0.65 ? "warn" : "good";
-    const sl = lost.length && share > Math.max(3 * s0, 0.4) ? "bad" : lost.length && share > Math.max(2 * s0, 0.2) ? "warn" : "good";
+    const s0 = pri.filter((p) => p.flag).length / pri.length;
+    const st = ratio < 0.25 ? "bad" : ratio < 0.45 ? "warn" : "good";
+    const sl = countStatus(lost.length, rec.length, s0);
     why.push(`before: median ${fmt(m0, 0)} % (N ${v0.length}), recent ×${fmt(ratio, 2)}; ${Math.round(100 * s0)} % of the sessions before without usable data`);
     return { status: worst([st, sl]), text, why };
   }
@@ -766,7 +776,9 @@
       const rec = recent.filter((r) => r.type === t), pri = prior.filter((r) => r.type === t);
       const ct = counts.get(t) || {};
       const nBad = ct.bad || 0, nWarn = ct.warn || 0;
-      const sesStatus = nBad >= 3 || nBad > 0.25 * rec.length ? "bad" : nBad || nWarn > 0.3 * rec.length ? "warn" : "good";
+      // Backtest 2024-26: 10 % of the sessions are a problem and 28 % at least a check in some
+      // column (many columns per session); more than that rate would give is flagged.
+      const sesStatus = worst([countStatus(nBad, rec.length, 0.10), countStatus(nBad + nWarn, rec.length, 0.28) === "bad" ? "warn" : countStatus(nBad + nWarn, rec.length, 0.28)]);
       const cells = [{ status: sesStatus, text: `${rec.length} (${nBad} problem, ${nWarn} check)`,
         why: [`${rec.length} sessions in the recent window: ${nBad} problem, ${nWarn} check (Sessions card)`] }];
       for (const [k, , title, show] of SES_COLS) {
@@ -776,7 +788,7 @@
           const s1 = v1.filter((x) => x > 0).length, s0 = v0.length ? v0.filter((x) => x > 0).length / v0.length : NaN;
           const share = v1.length ? s1 / v1.length : NaN;
           cells.push(!v1.length ? { status: "none", text: "–", why: ["no SINEX yet"] } : {
-            status: !Number.isFinite(s0) || v0.length < MIN_TYPE ? "none" : share > Math.max(3 * s0, 0.25) ? "bad" : share > Math.max(2 * s0, 0.1) ? "warn" : "good",
+            status: !Number.isFinite(s0) || v0.length < MIN_TYPE ? "none" : countStatus(s1, v1.length, s0),
             text: `${s1} of ${v1.length}`,
             why: [`${s1} of ${v1.length} sessions with a station outlier (${Number.isFinite(s0) ? Math.round(100 * s0) : "–"} % of the sessions before)`],
           });
@@ -849,7 +861,9 @@
   // ---- Combined product: band plot and KPI tiles -----------------------------------------------
   // Residuals in units of the product's own earlier robust scatter, per observing system (VGOS
   // has a pole offset of ~0.2 mas against C04 and would otherwise always sit in the red).
-  const BAND = [2.5, 5];   // green below 2.5 σ, yellow to 5 σ, red above (robust σ of the earlier residuals)
+  // green below 3 σ, yellow to 5 σ, red above (robust σ of the earlier residuals); backtest of the
+  // IVS combined − C04 series 2024-26: |z| > 3 for 3 % and > 5 for 1 % of the x/y pole sessions.
+  const BAND = [3, 5];
   const YMAX = 7;
 
   function bandPlot(div, panels, w, h, sysList, groupsOf) {
@@ -909,7 +923,7 @@
       xaxis: { type: "date", range: [h.mjdToDate(x0), h.mjdToDate(w.now)], gridcolor: h.css("--grid") },
     });
     panels.forEach((_, k) => {
-      layout["yaxis" + (k === 0 ? "" : k + 1)] = { range: [-YMAX, YMAX], tickvals: [-5, -2.5, 0, 2.5, 5], gridcolor: "rgba(0,0,0,0)",
+      layout["yaxis" + (k === 0 ? "" : k + 1)] = { range: [-YMAX, YMAX], tickvals: [-5, -3, 0, 3, 5], gridcolor: "rgba(0,0,0,0)",
         zerolinecolor: h.css("--axis"), title: k === Math.floor(n / 2) ? { text: "σ" } : undefined };
     });
     Plotly.react(div, traces, layout, h.config);
@@ -1123,7 +1137,8 @@
 
     // ---- ACs
     // Latency of the AC's Intensive SINEX at OPAR (only ACs that submit one): recent median vs
-    // the median before; problem when it doubled and grew by a day, check at 1.5x and 12 h.
+    // the median before; check when it doubled and grew by a day, problem at 3x and two days
+    // (backtest 2024-26: the checks are the GSFC/USNO slowdown from ~20 h to ~50 h in 2024-25).
     const L = eopi.latency || { db: {}, sinex: {} }, hasLat = Object.keys(L.sinex || {}).length > 0;
     const mIdx = new Map(M.code.map((c, i) => [c, i]));
     function intLatency(ac, w) {
@@ -1141,7 +1156,7 @@
       const m1 = median(v1), m0 = median(v0);
       const why = [`Intensive SINEX at OPAR a median ${fmt(m1, 1)} h after the session (${v1.length} recent sessions), ${fmt(m0, 1)} h before (N ${v0.length})`];
       if (v0.length < MIN_PRIOR) return { status: "none", text: `${fmt(m1, 0)} h`, why, link: "#iops?range=365" };
-      return { status: m1 > Math.max(2 * m0, m0 + 24) ? "bad" : m1 > Math.max(1.5 * m0, m0 + 12) ? "warn" : "good",
+      return { status: m1 > Math.max(3 * m0, m0 + 48) ? "bad" : m1 > Math.max(2 * m0, m0 + 24) ? "warn" : "good",
         text: `${fmt(m1, 0)} h`, why, link: "#iops?range=365" };
     }
     // Sessions missing from the eopi series that the AC did submit as Intensive SINEX.
