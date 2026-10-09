@@ -951,10 +951,7 @@
       const a24 = assessBySystem(pts24, w24, "µs", 1, h24, w24.active);
       const rec24 = pts24.filter((q) => q.mjd >= w.from);
       const items = [
-        { label: `IVS combined UT1 (24h) vs ${ref === "C04" ? "C04" : "finals"}`, status: a24.status,
-          value: rec24.length ? `${fmt(rsd(rec24), 1)} µs` : "–", sub: `robust scatter, R1/R4/VO · ${a24.text}`, why: a24.why,
-          link: `#eop?param=ut1&ref=${ref}&range=1095` },
-        { label: `Intensive UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
+        { label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
           value: rec.length ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `median of the ACs, robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}&range=1095` }];
       const sp1 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.from && S.mjd[i] < w.now).map(spreadOf).filter(Number.isFinite));
       const sp0 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.priorFrom && S.mjd[i] < w.from).map(spreadOf).filter(Number.isFinite));
@@ -976,15 +973,17 @@
       items.push({ label: "Coverage", status: !Number.isFinite(c1) ? "none" : c1 < c0 - 0.25 ? "bad" : c1 < c0 - 0.1 ? "warn" : "good",
         value: Number.isFinite(c1) ? `${Math.round(100 * c1)} %` : "–", sub: `${k1} of ${n1} correlated sessions with ≥ 2 AC solutions (before ${Number.isFinite(c0) ? Math.round(100 * c0) : "–"} %)`,
         why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?range=365" });
+      // For reference only (no status): UT1 of the IVS combined solution from the 24h sessions.
+      items.push({ label: "For reference: IVS combined UT1 (24h)", status: "none",
+        value: rec24.length ? `${fmt(rsd(rec24), 1)} µs` : "–", sub: `R1/R4/VO vs ${ref === "C04" ? "C04" : "finals"}, robust scatter · ${a24.text}`,
+        why: ["UT1 of the IVS combined solution of the 24h sessions over the recent window, for comparison; not judged here", ...a24.why],
+        link: `#eop?param=ut1&ref=${ref}&range=1095` });
       kpis("int-tiles", items);
-      $("int-plot-note").textContent = `Top: UT1 of the IVS combined solution (24h sessions) minus ${refName}. Bottom: the median of the AC UT1 ` +
-        `solutions of each Intensive (at least two; there is no IVS combination of Intensives) minus ${refName}. Both in units of the earlier robust ` +
+      $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
+        `minus ${refName}, in units of the earlier robust ` +
         `scatter (legacy S/X and VGOS programmes separately) over the two years before the recent window; green below ${BAND[0]} σ, yellow to ` +
         `${BAND[1]} σ, red beyond. Dotted line: start of the recent window. Hover a point for the values. Last 12 months shown.`;
-      bandPlot("c-int-bands", [
-        { label: "IVS combined UT1−UTC (24h sessions)", unit: "µs", pts: pts24, groups: h0.systemsFor(false), sysList: h0.obsSystems() },
-        { label: "Intensive UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) },
-      ], w, h, intSystems());
+      bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h, intSystems());
     }
 
     // ---- ACs

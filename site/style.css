@@ -139,3 +139,4 @@ footer { padding: 16px 24px 32px; color: var(--muted); font-size: 12px; }
 a.sync { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--axis); }
 a.sync::after { content: " ↻"; }
 a.sync:hover { color: var(--ink); border-bottom-color: var(--ink-2); }
+.kpi.st-none { background: transparent; border-style: dashed; } .kpi.st-none .kpi-v { color: var(--ink-2); }
