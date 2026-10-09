@@ -117,8 +117,19 @@
           increase; when most AC solutions flag the station as well, the station changed, not an AC.</p>
       </section>
       <section class="card">
+        <h2>Session types</h2>
+        <div class="tiles" id="dash-types-tiles"></div>
+        <div class="table-wrap">
+          <table id="dash-types" class="dash"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="note">Per session type, the median of each session metric over the recent window compared with the
+          sessions of the same type in the two years before: <span class="st-icon">!</span> above their 75th percentile,
+          <span class="st-icon">✕</span> above their 90th (a systematic change, not a single bad session). Sessions:
+          <span class="st-icon">!</span> any session a problem or more than 30 % to check, <span class="st-icon">✕</span>
+          three or more (or a quarter) problems. Station outliers: sessions with one, against the earlier share.</p>
+      </section>
+      <section class="card">
         <h2>Sessions</h2>
-        <div class="tiles" id="dash-ses-tiles"></div>
         <div class="table-wrap">
           <table id="dash-ses" class="dash"><thead></thead><tbody></tbody></table>
         </div>
@@ -283,6 +294,16 @@
           before. Delivery: the latest sessions of the programmes the AC usually analyses that at least two ACs already
           delivered. UT1 vs C04 / finals2000A / other ACs: robust spread, offset change and latest session of the
           residuals in units of the earlier WRMS; legacy S/X and VGOS programmes are judged separately.</p>
+      </section>
+      <section class="card">
+        <h2>Stations</h2>
+        <div class="tiles" id="idash-sta-tiles"></div>
+        <div class="table-wrap"><table id="idash-sta" class="dash"><thead></thead><tbody></tbody></table></div>
+        <p class="note" id="idash-sta-idle"></p>
+        <p class="note">Stations of the selected programmes in the recent window (IVS master schedule). Removed:
+          <span class="st-icon">!</span> / <span class="st-icon">✕</span> two or more removals and a share 10 / 25
+          points above the station's earlier share. UT1 vs C04 and AC spread of the sessions the station took part in,
+          recent vs earlier median: <span class="st-icon">!</span> ×1.5, <span class="st-icon">✕</span> ×2.</p>
       </section>
       <section class="card">
         <h2>Programmes</h2>

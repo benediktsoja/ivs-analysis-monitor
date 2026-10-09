@@ -632,18 +632,61 @@
       return tr;
     });
     table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...SES_COLS.map(([, a, b]) => [a, b])], trs);
-    // Tiles: one per session type.
-    const el = $("dash-ses-tiles");
-    el.replaceChildren();
-    for (const [t, ct] of [...counts].sort()) {
-      const st = worst(Object.keys(ct));
-      const d = document.createElement("div");
-      d.className = "tile st-" + st;
-      const n = Object.values(ct).reduce((p, q) => p + q, 0);
-      d.innerHTML = `<span class="tile-n">${t}</span><span class="tile-l"><span class="st-icon">${ICON[st]}</span> ${n} sessions · ` +
-        `${ct.bad || 0} problem · ${ct.warn || 0} check</span>`;
-      el.append(d);
-    }
+    renderTypes(prior, recent, counts, h);
+  }
+
+  // Session types card: per type, the median of each session metric in the recent window
+  // against the same type before (! above the earlier 75th percentile, ✕ above the 90th), and
+  // the sessions flagged in the Sessions card.
+  function renderTypes(prior, recent, counts, h) {
+    const types = [...new Set(recent.map((r) => r.type))].sort();
+    const out = {};
+    const rows = types.map((t) => {
+      const rec = recent.filter((r) => r.type === t), pri = prior.filter((r) => r.type === t);
+      const ct = counts.get(t) || {};
+      const nBad = ct.bad || 0, nWarn = ct.warn || 0;
+      const sesStatus = nBad >= 3 || nBad > 0.25 * rec.length ? "bad" : nBad || nWarn > 0.3 * rec.length ? "warn" : "good";
+      const cells = [{ status: sesStatus, text: `${rec.length} (${nBad} problem, ${nWarn} check)`,
+        why: [`${rec.length} sessions in the recent window: ${nBad} problem, ${nWarn} check (Sessions card)`] }];
+      for (const [k, , title, show] of SES_COLS) {
+        const v1 = rec.map((r) => r.m[k]).filter(Number.isFinite), v0 = pri.map((r) => r.m[k]).filter(Number.isFinite);
+        const sh = (x) => (show ? show(x) : x.toFixed(1));
+        if (k === "out") {
+          const s1 = v1.filter((x) => x > 0).length, s0 = v0.length ? v0.filter((x) => x > 0).length / v0.length : NaN;
+          const share = v1.length ? s1 / v1.length : NaN;
+          cells.push(!v1.length ? { status: "none", text: "–", why: ["no SINEX yet"] } : {
+            status: !Number.isFinite(s0) || v0.length < MIN_TYPE ? "none" : share > Math.max(3 * s0, 0.25) ? "bad" : share > Math.max(2 * s0, 0.1) ? "warn" : "good",
+            text: `${s1} of ${v1.length}`,
+            why: [`${s1} of ${v1.length} sessions with a station outlier (${Number.isFinite(s0) ? Math.round(100 * s0) : "–"} % of the sessions before)`],
+          });
+          continue;
+        }
+        if (v1.length < MIN_RECENT || v0.length < MIN_TYPE) {
+          cells.push({ status: "none", text: v1.length ? sh(median(v1)) : "–", why: [`${v1.length} recent / ${v0.length} earlier sessions with ${title.toLowerCase()}`] });
+          continue;
+        }
+        const m1 = median(v1), q75 = quant(v0, 0.75), q90 = quant(v0, 0.9), m0 = median(v0);
+        // Counts (ACs, stations) are stored negated: "higher is worse" for every metric.
+        cells.push({
+          status: m1 > q90 && m1 > m0 ? "bad" : m1 > q75 && m1 > m0 ? "warn" : "good",
+          text: k === "c04" ? m1.toFixed(1) : sh(m1),
+          why: [`median of ${v1.length} recent ${t} sessions: ${k === "c04" ? m1.toFixed(1) : sh(m1)}`,
+            `${t} sessions before: median ${k === "c04" ? m0.toFixed(1) : sh(m0)}, 75 % ${k === "c04" ? q75.toFixed(1) : sh(q75)}, 90 % ${k === "c04" ? q90.toFixed(1) : sh(q90)} (N ${v0.length})`],
+        });
+      }
+      const overall = worst(cells.map((c) => c.status));
+      out[overall] = (out[overall] || 0) + 1;
+      const tr = document.createElement("tr");
+      const td0 = document.createElement("td"); td0.textContent = t;
+      const ov = document.createElement("td");
+      cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
+      tr.append(td0, ov);
+      for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      return tr;
+    });
+    table("dash-types", [["Type"], ["Status"], ["Sessions", "Recent sessions: problem ✕ and check ! in the Sessions card"],
+      ...SES_COLS.map(([, a, b]) => [a, b + (a === "Station outliers" ? "" : " (median of the recent sessions)")])], rows);
+    tiles("dash-types-tiles", out, "types");
   }
 
   function render(data, ops, trf, f, h) {
@@ -817,6 +860,62 @@
     table("idash-prog", [["Programme"], ["Status"], ["Sessions", "Held in the recent window (cancelled or failed in brackets)"],
       ["Correlated"], ["With solution"], ["ACs per session"], ["AC spread", "Median robust spread of the AC UT1 values per session, relative to before"]], progRows);
     tiles("idash-prog-tiles", pcounts, "programmes");
+
+    // ---- Stations (master schedule + AC values of their sessions)
+    {
+      const st = new Map();  // station -> {rec: [...], pri: [...], rmRec, rmPri, progs}
+      const get = (c) => { if (!st.has(c)) st.set(c, { rec: [], pri: [], rmRec: 0, rmPri: 0, progs: new Set(), last: -Infinity }); return st.get(c); };
+      for (let i = 0; i < M.code.length; i++) {
+        if (!types.has(M.type[i]) || M.mjd[i] < w.priorFrom || M.mjd[i] > w.today) continue;
+        const recent = M.mjd[i] >= w.from;
+        for (const c of M.removed[i].split(" ").filter(Boolean)) get(c)[recent ? "rmRec" : "rmPri"]++;
+        if (!live(i)) continue;
+        for (const c of M.stations[i].split(" ").filter(Boolean)) {
+          const e = get(c);
+          (recent ? e.rec : e.pri).push(i);
+          if (recent) e.progs.add(M.type[i]);
+          e.last = Math.max(e.last, M.mjd[i]);
+        }
+      }
+      const offOf = (i) => { const v = vals.get(code2s.get(M.code[i])) || []; return v.length >= 2 ? Math.abs(median(v)) : NaN; };
+      const sprOf = (i) => { const si = code2s.get(M.code[i]); return si === undefined ? NaN : spreadOf(si); };
+      const ratioCell = (e, fn, label) => {
+        const v1 = e.rec.map(fn).filter(Number.isFinite), v0 = e.pri.map(fn).filter(Number.isFinite);
+        if (v1.length < MIN_RECENT || v0.length < MIN_PRIOR) return { status: "none", text: v1.length ? `${median(v1).toFixed(1)} µs` : "–", why: [`${v1.length} recent / ${v0.length} earlier sessions with ${label}`] };
+        const q = median(v1) / median(v0);
+        return { status: q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good", text: `×${q.toFixed(2)}`,
+          why: [`${label}: median ${median(v1).toFixed(1)} µs over ${v1.length} recent sessions vs ${median(v0).toFixed(1)} µs before`] };
+      };
+      const scounts = {}, idle = [];
+      const srows = [...st].map(([c, e]) => {
+        if (!e.rec.length) { if (e.pri.length) idle.push([c, e.last]); return null; }
+        const share = (rm, n) => (rm + n ? rm / (rm + n) : 0);
+        const r1 = share(e.rmRec, e.rec.length), r0 = share(e.rmPri, e.pri.length);
+        const cells = [
+          { status: e.rmRec >= 2 && r1 > r0 + 0.25 ? "bad" : e.rmRec >= 2 && r1 > r0 + 0.1 ? "warn" : "good",
+            text: e.rmRec ? `${e.rmRec} (${Math.round(100 * r1)} %)` : "0",
+            why: [`removed from ${e.rmRec} of ${e.rmRec + e.rec.length} scheduled sessions (${Math.round(100 * r0)} % before)`] },
+          ratioCell(e, offOf, "|median of the ACs − C04|"),
+          ratioCell(e, sprOf, "AC spread"),
+        ];
+        const overall = worst(cells.map((x) => x.status));
+        scounts[overall] = (scounts[overall] || 0) + 1;
+        const tr = document.createElement("tr");
+        const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
+        const ov = document.createElement("td");
+        cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((x) => x.status === overall && overall !== "good").flatMap((x) => x.why.slice(0, 1)) });
+        tr.append(t(c), ov, t(`${Math.round(w.today - e.last)} d ago`), t(String(e.rec.length)), t([...e.progs].join(", ")));
+        for (const x of cells) { const td = document.createElement("td"); cell(td, x); tr.append(td); }
+        return { tr, rank: RANK[overall], n: e.rec.length, c };
+      }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || (q.n - p.n) || p.c.localeCompare(q.c));
+      table("idash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Held in the recent window"], ["Programmes"],
+        ["Removed", "Removed from scheduled sessions in the recent window"],
+        ["UT1 vs C04", "Median |median of the ACs − C04| of the station's sessions, recent vs before"],
+        ["AC spread", "Median spread of the AC values of the station's sessions, recent vs before"]], srows.map((r) => r.tr));
+      tiles("idash-sta-tiles", scounts, "stations");
+      idle.sort((p, q) => q[1] - p[1]);
+      $("idash-sta-idle").textContent = idle.length ? "Not in the recent window (last session): " + idle.map(([c, m]) => `${c} (${Math.round(w.today - m)} d)`).join(", ") + "." : "";
+    }
 
     // ---- Sessions: flagged ones in the window, plus the latest few
     const today = w.today;
