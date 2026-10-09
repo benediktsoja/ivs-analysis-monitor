@@ -343,14 +343,16 @@
     }).filter(Boolean);
     rows.sort((p, q) => (p.comb - q.comb) || (q.rank - p.rank) || p.name.localeCompare(q.name));
     const P = (k) => (data.params[k] ? data.params[k].label : k);
-    table("dash-acs", [["AC"], ["Status"],
+    // Without ops.json there are no delivery/combination cells: leave their columns out too.
+    const opsHead = ops ? [
       ["Delivery", "Recent sessions that most ACs already delivered: delivered / due, or how many of the latest are missing"],
       ["Combined", "Share of the solutions that arrived in time that went into the combination"],
       ["Latency", "Median days from session start to arrival of the SINEX"],
-      ["Var. factor", "Median variance factor in the combination"],
-      ...EOP_COLS.filter((p) => data.params[p]).map((p) => [P(p), `${P(p)} vs IVS combined (IVS: vs C04): recent WRMS / earlier WRMS`]),
-      ["Stations Up", "Median over stations of the recent / earlier WRMS of the Up component"],
-      ["Baselines", "Median over baselines of the recent / earlier length WRMS"]], rows.map((r) => r.tr));
+      ["Var. factor", "Median variance factor in the combination"]] : [];
+    table("dash-acs", [["AC"], ["Status"], ...opsHead,
+      ...EOP_COLS.filter((p) => data.params[p]).map((p) => [P(p), `${P(p)} vs IVS combined (IVS: vs C04): robust spread of the recent residuals in units of the earlier WRMS, or the rule that triggered (offset change, latest session)`]),
+      ["Stations Up", "Median over stations of the robust spread of the recent Up residuals in units of the earlier WRMS"],
+      ["Baselines", "Median over baselines of the robust spread of the recent length residuals in units of the earlier WRMS"]], rows.map((r) => r.tr));
     tiles("dash-ac-tiles", counts, "ACs");
     $("dash-acs-idle").textContent = idle.length ? `No data in the recent window or the two years before: ${idle.join(", ")}.` : "";
   }
@@ -480,15 +482,20 @@
     for (const p of params) {
       const unit = data.params[p].unit, label = data.params[p].label;
       const c = data.series.find((x) => x.ac === ivs && x.ref === "C04" && x.param === p);
+      // IVS formal errors (f) are the same in every reference series; take them from the
+      // finals2000A series, which reaches newer sessions than C04 (VO: recovered from the three
+      // ccivs residual sigmas, vgos.py). C04's own errors jump to mas on some days, so f, not e.
+      const fs = data.series.find((x) => x.ac === ivs && x.ref === "FINALS" && x.param === p) || c;
       if (c) {
         const vals = [], sig = new Map(), sigVals = [];
         for (let k = 0; k < c.i.length; k++) {
           const i = c.i[k];
           if (!inRange(S.mjd[i], S.type[i]) || c.v[k] === null) continue;
           vals.push([i, c.v[k]]);
-          // The IVS formal error alone: C04's own errors jump to mas on some days.
-          // VO: recovered from the three ccivs residual sigmas (vgos.py)
-          if (c.f[k] > 0) sigVals.push([i, c.f[k]]);
+        }
+        if (fs) for (let k = 0; k < fs.i.length; k++) {
+          const i = fs.i[k];
+          if (inRange(S.mjd[i], S.type[i]) && fs.f[k] > 0) sigVals.push([i, fs.f[k]]);
         }
         perParam.c04.push({ p, label, unit, z: byType(vals), raw: new Map(vals) });
         // Formal error relative to the type's median (a ratio, not a robust z: always > 0).
@@ -497,7 +504,7 @@
         for (const [i, v] of sigVals) sig.set(i, v / med.get(S.type[i]));
         perParam.sig.push({ p, label, unit, r: sig, raw: new Map(sigVals) });
       }
-      // Spread of the AC solutions about the combination (1.4826 MAD across ACs).
+      // Spread of the AC solutions about their median (1.4826 MAD across ACs of AC − IVS).
       const acv = new Map();
       for (const s of data.series) {
         if (s.ref !== "IVS" || s.param !== p || s.ac === ivs || !f.acs.includes(s.ac)) continue;
@@ -533,21 +540,26 @@
     // Stations and baselines of the IVS combined solution.
     if (trf) {
       const T = trf.sessions, nSta = new Map(), outl = new Map(), blz = new Map();
-      const scaleOf = (s, vKey) => {  // robust scale of the series before the window
+      // Median and robust scale of the series before the window (selected session types only);
+      // values are judged about that median.
+      const scaleOf = (s, vKey) => {
         const v = [];
-        for (let k = 0; k < s.i.length; k++) if (T.mjd[s.i[k]] < from && T.mjd[s.i[k]] >= priorFrom) v.push(s[vKey][k]);
-        if (v.length < MIN_PRIOR) return NaN;
+        for (let k = 0; k < s.i.length; k++) {
+          const i = s.i[k];
+          if (T.mjd[i] < from && T.mjd[i] >= priorFrom && types.has(T.type[i])) v.push(s[vKey][k]);
+        }
+        if (v.length < MIN_PRIOR) return { m: NaN, sc: NaN };
         const m = median(v);
-        return 1.4826 * median(v.map((x) => Math.abs(x - m)));
+        return { m, sc: 1.4826 * median(v.map((x) => Math.abs(x - m))) };
       };
       for (const s of trf.pos) {
         if (s.ac !== ivs) continue;
-        const sc = scaleOf(s, "u");
+        const { m, sc } = scaleOf(s, "u");
         for (let k = 0; k < s.i.length; k++) {
           const i = s.i[k];
           if (!inRange(T.mjd[i], T.type[i])) continue;
           nSta.set(i, (nSta.get(i) || 0) + 1);
-          if (sc > 0 && Math.abs(s.u[k]) > 8 * sc) {
+          if (sc > 0 && Math.abs(s.u[k] - m) > 8 * sc) {
             if (!outl.has(i)) outl.set(i, []);
             outl.get(i).push(`${trf.stations[s.st] || s.st} Up ${s.u[k] >= 0 ? "+" : ""}${s.u[k].toFixed(0)} mm`);
           }
@@ -555,13 +567,13 @@
       }
       for (const s of trf.bl) {
         if (s.ac !== ivs) continue;
-        const sc = scaleOf(s, "v");
+        const { m, sc } = scaleOf(s, "v");
         if (!(sc > 0)) continue;
         for (let k = 0; k < s.i.length; k++) {
           const i = s.i[k];
           if (!inRange(T.mjd[i], T.type[i])) continue;
           if (!blz.has(i)) blz.set(i, []);
-          blz.get(i).push(Math.abs(s.v[k]) / sc);
+          blz.get(i).push(Math.abs(s.v[k] - m) / sc);
         }
       }
       for (const [i, n] of nSta) {
@@ -577,13 +589,17 @@
     return [...rows.values()];
   }
 
+  // Counts (ACs, stations) are stored negated so that "higher is worse" holds for every metric;
+  // their quantiles are labelled as quantiles of the counts.
+  const NEG = new Set(["acs", "sta"]);
+  const qLabel = (k, q) => `${NEG.has(k) ? +(100 - q).toFixed(1) : q} %`;
   const SES_COLS = [
-    ["acs", "ACs", "ACs combined", (v) => String(-v)],
-    ["lat", "Combined after", "Days from the session to the combination", (v) => `${v} d`],
-    ["sta", "Stations", "Stations in the IVS combined solution", (v) => String(-v)],
+    ["acs", "ACs", "ACs combined", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
+    ["lat", "Combined after", "Days from the session to the combination", (v) => `${fmt(v, Number.isInteger(v) ? 0 : 1)} d`],
+    ["sta", "Stations", "Stations in the IVS combined solution", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
     ["c04", "EOP vs C04", "IVS combined minus C04, largest parameter in robust σ of the session type", null],
     ["sig", "Formal errors", "IVS combined EOP formal errors, median over parameters relative to the type median", (v) => `×${v.toFixed(2)}`],
-    ["agree", "AC agreement", "Spread of the AC EOP solutions about the combination, relative to the type median", (v) => `×${v.toFixed(2)}`],
+    ["agree", "AC agreement", "Robust spread of the AC EOP solutions about their median, relative to the type median", (v) => `×${v.toFixed(2)}`],
     ["bl", "Baselines", "Median |residual| of the session's baseline lengths in robust σ of each baseline", (v) => v.toFixed(2)],
     ["out", "Station outliers", "Stations with an Up residual beyond 8 robust σ of their own series", null],
   ];
@@ -591,8 +607,11 @@
   function renderSessions(data, ops, trf, f, h, end, days) {
     const from = Math.floor(end) + 1 - days, priorFrom = from - PRIOR_DAYS;
     const all = sessionMetrics(data, ops, trf, f, from, priorFrom, h);
-    let c04End = -Infinity;
-    for (const x of data.series) if (x.ac === data.combined_ac && x.ref === "C04") for (const i of x.i) c04End = Math.max(c04End, data.sessions.mjd[i]);
+    const c04End = new Map();  // per session type (VO C04 residuals come from ccivs and end earlier)
+    for (const x of data.series) if (x.ac === data.combined_ac && x.ref === "C04") for (const i of x.i) {
+      const t = data.sessions.type[i];
+      c04End.set(t, Math.max(c04End.get(t) ?? -Infinity, data.sessions.mjd[i]));
+    }
     const prior = all.filter((r) => r.mjd < from), recent = all.filter((r) => r.mjd >= from).sort((p, q) => q.mjd - p.mjd);
     const ref = new Map();  // type|metric -> {q, max, med, n}
     for (const t of new Set(all.map((r) => r.type))) {
@@ -607,7 +626,7 @@
         const v = r.m[k], g = ref.get(r.type + "|" + k);
         const text = r.t && r.t[k] !== undefined ? r.t[k] : Number.isFinite(v) && show ? show(v) : "–";
         if (!Number.isFinite(v)) {
-          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > c04End ? "no C04 yet" : "–";
+          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > (c04End.get(r.type) ?? -Infinity) ? "no C04 yet" : "–";
           return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : "no data")] };
         }
         if (!g || g.n < MIN_TYPE) return { status: "none", text, why: [r.x[k], `only ${g ? g.n : 0} earlier ${r.type} sessions to compare with`] };
@@ -616,7 +635,7 @@
         // A named outlier station is always worth a look.
         if (k === "out" && v > 0) status = worst([status, v >= 2 ? "bad" : "warn"]);
         const sh = (x) => (show ? show(x) : x.toFixed(1));
-        return { status, text, why: [r.x[k], `${r.type} sessions before: median ${sh(g.med)}, 97.5 % ${sh(g.q)}, worst ${sh(g.max)} (N ${g.n})`] };
+        return { status, text, why: [r.x[k], `${r.type} sessions before: median ${sh(g.med)}, ${qLabel(k, 97.5)} ${sh(g.q)}, worst ${sh(g.max)} (N ${g.n})`] };
       });
       const overall = worst(cells.map((c) => c.status));
       if (!counts.has(r.type)) counts.set(r.type, {});
@@ -671,7 +690,7 @@
           status: m1 > q90 && m1 > m0 ? "bad" : m1 > q75 && m1 > m0 ? "warn" : "good",
           text: k === "c04" ? m1.toFixed(1) : sh(m1),
           why: [`median of ${v1.length} recent ${t} sessions: ${k === "c04" ? m1.toFixed(1) : sh(m1)}`,
-            `${t} sessions before: median ${k === "c04" ? m0.toFixed(1) : sh(m0)}, 75 % ${k === "c04" ? q75.toFixed(1) : sh(q75)}, 90 % ${k === "c04" ? q90.toFixed(1) : sh(q90)} (N ${v0.length})`],
+            `${t} sessions before: median ${k === "c04" ? m0.toFixed(1) : sh(m0)}, ${qLabel(k, 75)} ${k === "c04" ? q75.toFixed(1) : sh(q75)}, ${qLabel(k, 90)} ${k === "c04" ? q90.toFixed(1) : sh(q90)} (N ${v0.length})`],
         });
       }
       const overall = worst(cells.map((c) => c.status));
@@ -698,6 +717,14 @@
     const oEnd = ops ? latest(ops.sessions, f, (i) => delivered.has(i)) : NaN;
     const wO = ops ? windows(f, h, oEnd, data.sessions) : w;
     const wT = trf ? windows(f, h, latest(trf.sessions, f), data.sessions) : w;
+    // Cards built on the IVS combined SINEX: window anchored at its latest session (AC SINEX
+    // files arrive earlier than the combination).
+    let wI = wT;
+    if (trf) {
+      const ivsS = new Set(trf.pos.filter((s) => s.ac === data.combined_ac).flatMap((s) => s.i));
+      const e = latest(trf.sessions, f, (i) => ivsS.has(i));
+      if (Number.isFinite(e)) wI = windows(f, h, e, data.sessions);
+    }
     const age = (x) => (Number.isFinite(x.end) ? `${d(x.end)} (${Math.round(x.today - x.end)} d ago)` : "–");
     // Results normally lag 2-4 weeks; much older means the update or the data flow stalled.
     const stale = Number.isFinite(eEnd) && w.today - eEnd > 45;
@@ -705,17 +732,17 @@
       `latest results: EOP ${age(w)}, protocols ${age(wO)}` + (trf ? `, SINEX ${age(wT)}` : "") +
       (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
     $("dash-window").classList.toggle("flag", stale);
-    renderCombined(data, ops, trf, w, wO, wT, f, h);
+    renderCombined(data, ops, trf, w, wO, wI, f, h);
     renderAcs(data, ops, trf, w, wO, wT, f, h);
     renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days);
-    if (trf) renderStations(trf, wT, f, h);
+    if (trf) renderStations(trf, wI, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }
 
   // ---- Combined product: band plot and KPI tiles -----------------------------------------------
   // Residuals in units of the product's own earlier robust scatter, per observing system (VGOS
   // has a pole offset of ~0.2 mas against C04 and would otherwise always sit in the red).
-  const BAND = [2.5, 5];   // green below 2.5 σ, yellow to 5 σ (the latest-session check), red above
+  const BAND = [2.5, 5];   // green below 2.5 σ, yellow to 5 σ, red above (robust σ of the earlier residuals)
   const YMAX = 7;
 
   function bandPlot(div, panels, w, h, sysList, groupsOf) {
@@ -820,10 +847,10 @@
       const rec = (sys) => pts.filter((q) => q.mjd >= w.from && sys.has(q.type));
       const wr = h.obsSystems().map((sys) => { const st = summarize(rec(sys).map((q) => q.v), rec(sys).map((q) => q.e)); return st ? `${sys.key === "vgos" ? "VGOS" : "S/X"} ${fmt(st.wrms, 0)}` : null; }).filter(Boolean);
       items.push({ label: `${data.params[p].label} vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status, value: wr[0] ? wr[0].split(" ")[1] + " " + unit : "–",
-        sub: `WRMS ${wr.join(" · ")} · ${a.text}`, why: a.why, link: `#eop?param=${p}&ref=${ref}&acs=${ivs}&range=1095` });
+        sub: `WRMS ${wr.join(" · ")} · ${a.text}`, why: a.why, link: `#eop?param=${p}&ref=${ref}&range=1095` });
       panels.push({ label: data.params[p].label, unit, pts });
     }
-    // formal errors of the combination (vs its earlier median, S/X and VGOS together per type)
+    // formal errors of the combination: recent vs earlier median, per parameter and observing system
     {
       const ratios = [];
       for (const p of EOP_COLS.filter((k) => data.params[k])) {
@@ -895,6 +922,7 @@
   function renderInt(eopi, f, h0, data24) {
     const h = { ...h0, obsSystems: intSystems };
     const S = eopi.sessions, M = eopi.master, types = new Set(f.types);
+    const live = (i) => M.status[i] !== "cancelled" && M.status[i] !== "failed";  // 'released' counts as held
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     const end = latest(S, f);
     const w = windows(f, h, end, S);
@@ -963,7 +991,7 @@
       const cov = (a0, b0) => {
         let n = 0, k = 0;
         for (let i = 0; i < M.code.length; i++) {
-          if (!types.has(M.type[i]) || M.mjd[i] < a0 || M.mjd[i] >= b0 || M.state[i] < 2 || M.status[i]) continue;
+          if (!types.has(M.type[i]) || M.mjd[i] < a0 || M.mjd[i] >= b0 || M.state[i] < 2 || !live(i)) continue;
           n++; if ((nDel.get(S.code.indexOf(M.code[i])) || 0) >= 2) k++;
         }
         return [k, n];
@@ -987,14 +1015,19 @@
     }
 
     // ---- ACs
+    const INT_GRACE = 7;
+    const activeAcs = acs.filter((a) => [...byAc.get(a.key)].some((i) => S.mjd[i] >= w.from)).length;
+    const minDue = Math.max(2, Math.ceil(0.4 * activeAcs));
     const counts = {};
     const rows = acs.map((ac) => {
       const cells = [];
-      // Delivery: sessions of the AC's usual programmes that at least two ACs delivered.
+      // Delivery: sessions of the AC's usual programmes that at least 40 % of the active ACs
+      // (and at least two) delivered, older than a week before the latest results: ACs deliver
+      // Intensives in batches, a few days late is normal.
       const mine = byAc.get(ac.key);
       const due = [];
       for (let i = 0; i < S.code.length; i++) {
-        if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now || !types.has(S.type[i]) || (nDel.get(i) || 0) < 2) continue;
+        if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now - INT_GRACE || !types.has(S.type[i]) || (nDel.get(i) || 0) < minDue) continue;
         due.push(i);
       }
       const usual = new Set([...types].filter((t) => {
@@ -1013,7 +1046,7 @@
         cells.push({
           status: behind >= 3 || r1 < r0 - 0.3 ? "bad" : behind >= 1 || r1 < r0 - 0.15 ? "warn" : "good",
           text: behind === rec.length && Number.isFinite(lastMine) ? `none since ${d(lastMine).slice(0, 7)}` : behind ? `${behind} behind` : `${rec.length - missed.length}/${rec.length}`,
-          why: [`${rec.length - missed.length} of ${rec.length} recent sessions of ${[...usual].join(", ")} that at least two ACs delivered (${Math.round(100 * r0)} % before)`,
+          why: [`${rec.length - missed.length} of ${rec.length} recent sessions of ${[...usual].join(", ")} that at least ${minDue} ACs delivered, older than ${INT_GRACE} days (${Math.round(100 * r0)} % before)`,
             behind ? "latest not delivered: " + rec.slice(0, behind).map((i) => S.code[i].toUpperCase()).join(", ") : "latest delivered",
             missed.length ? "missing: " + missed.slice(0, 8).map((i) => S.code[i].toUpperCase()).join(", ") : ""].filter(Boolean),
           link: "#iops?range=365",
@@ -1048,7 +1081,6 @@
     tiles("idash-ac-tiles", counts, "ACs");
 
     // ---- Programmes (master schedule)
-    const live = (i) => M.status[i] !== "cancelled" && M.status[i] !== "failed";
     const code2s = new Map(S.code.map((c, i) => [c, i]));
     const pcounts = {};
     const progRows = f.types.map((t) => {
@@ -1099,8 +1131,8 @@
       for (let i = 0; i < M.code.length; i++) {
         if (!types.has(M.type[i]) || M.mjd[i] < w.priorFrom || M.mjd[i] > w.today) continue;
         const recent = M.mjd[i] >= w.from;
+        if (!live(i)) continue;  // as the Operations page: removals from held sessions only
         for (const c of M.removed[i].split(" ").filter(Boolean)) get(c)[recent ? "rmRec" : "rmPri"]++;
-        if (!live(i)) continue;
         for (const c of M.stations[i].split(" ").filter(Boolean)) {
           const e = get(c);
           (recent ? e.rec : e.pri).push(i);
@@ -1171,7 +1203,7 @@
         : M.status[i] === "cancelled" ? { status: "none", text: "cancelled", why: ["cancelled (master schedule)"] }
         : { status: M.state[i] < 2 && age > 21 ? "warn" : "good", text: step, why: [`${step}, ${Math.round(age)} days after the session` + (M.state[i] < 2 && age > 21 ? ": not correlated after three weeks" : "")] };
       const n = si !== undefined ? nDel.get(si) || 0 : 0;
-      const nCell = M.status[i] ? { status: "none", text: "–", why: [""] }
+      const nCell = !live(i) ? { status: "none", text: "–", why: [""] }
         : n ? { status: "good", text: String(n), why: [`${n} AC solutions`] }
         : { status: age > 30 && M.state[i] >= 2 ? "warn" : "none", text: age > 30 && M.state[i] >= 2 ? "0" : "pending", why: ["no AC solution yet"] };
       const sp = { status: pgrade(m.spread, p && p.spread), text: Number.isFinite(m.spread) ? `${m.spread.toFixed(1)} µs` : "–",

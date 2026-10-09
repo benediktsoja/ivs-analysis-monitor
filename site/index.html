@@ -109,10 +109,11 @@
           worse counts; ACs are compared with the IVS combination, the IVS combination with C04. Stations Up and Baselines:
           median over the AC's stations/baselines, or more than 15 % / 30 % of them a problem.
           With only one or two recent sessions only the latest is judged; an EOP series that stopped while other ACs
-          delivered shows "none since". Delivery: <span class="st-icon">!</span> the latest session that most ACs delivered is missing,
-          <span class="st-icon">✕</span> the latest three. Combined: sessions that arrived in time but were not combined.
-          Latency <span class="st-icon">!</span> / <span class="st-icon">✕</span> 1.5× / 2× the earlier median,
-          variance factor 1.5×/2× off the earlier median.</p>
+          delivered shows "none since". Delivery (sessions that at least 40 % of the ACs, and at least three, delivered): <span class="st-icon">!</span> the latest
+          is missing or the delivered share dropped by 15 points, <span class="st-icon">✕</span> the latest three or 30 points.
+          Combined: <span class="st-icon">!</span> one session that arrived in time but was not combined (or a 15-point drop),
+          <span class="st-icon">✕</span> three (30 points). Latency <span class="st-icon">!</span> / <span class="st-icon">✕</span>
+          1.5× and +3 days / 2× and +7 days the earlier median; variance factor 1.5× / 2× off the earlier median.</p>
       </section>
       <section class="card">
         <h2>Stations (IVS combined solution)</h2>
@@ -147,7 +148,7 @@
           97.5 % of them, <span class="st-icon">✕</span> worse than all of them; a station outlier is always at least
           <span class="st-icon">!</span>, two or more <span class="st-icon">✕</span>. ACs: number of AC solutions combined
           ("pending" before the combination). EOP vs C04, formal errors and AC agreement use the IVS combined EOP;
-          AC agreement is the spread of the AC solutions about the combination. Baselines and station outliers use
+          AC agreement is the robust spread of the AC solutions about their median. Baselines and station outliers use
           the IVS combined SINEX. Hover a cell for the values.</p>
       </section>
     </div>
@@ -276,7 +277,7 @@
       </section>
       <section class="card">
         <h2>WRMS vs baseline length</h2>
-        <p class="note">One panel per AC, same scale (2.5× the median AC fit at the longest baseline); grey: IVS combined.
+        <p class="note">One panel per AC, same scale (2.5× the median AC fit of the first selected session type at the longest baseline); grey: IVS combined.
           Triangles on the top edge are baselines above the scale. Click a point for the time series.</p>
         <div id="c-bl-panels"></div>
       </section>
@@ -309,8 +310,10 @@
         <div class="tiles" id="idash-ac-tiles"></div>
         <div class="table-wrap"><table id="idash-acs" class="dash"><thead></thead><tbody></tbody></table></div>
         <p class="note">Same rules as the 24h dashboard: each cell compares the recent window with the AC's own two years
-          before. Delivery: the latest sessions of the programmes the AC usually analyses that at least two ACs already
-          delivered. UT1 vs C04 / finals2000A / other ACs: robust spread, offset change and latest session of the
+          before. Delivery: the latest sessions of the programmes the AC usually analyses that at least 40 % of the active
+          ACs (at least two) already delivered and that are older than a week before the latest results;
+          <span class="st-icon">!</span> the latest is missing or the delivered share dropped by 15 points,
+          <span class="st-icon">✕</span> the latest three or 30 points. UT1 vs C04 / finals2000A / other ACs: robust spread, offset change and latest session of the
           residuals in units of the earlier WRMS; legacy S/X and VGOS programmes are judged separately.</p>
       </section>
       <section class="card">

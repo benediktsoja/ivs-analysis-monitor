@@ -7,7 +7,7 @@
   const COMP = { e: "East", n: "North", u: "Up" };
   let pickSta = null, pickBl = null;  // {ac, key} of the selected series
 
-  // Rows of one series inside the filter window, optionally without >5·WRMS outliers.
+  // Rows of one series inside the filter window, optionally without outliers beyond 5 robust σ.
   function window_(trf, s, f, vKey, sKey) {
     const S = trf.sessions, types = new Set(f.types);
     let pts = [];

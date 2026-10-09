@@ -40,6 +40,7 @@
     int: [["C04", "IERS 20u24 C04"], ["FINALS", "USNO finals2000A"], ["MED", "Median of the other ACs"]],
   };
   const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
+  let wantRef = null;
   function setRefOptions(v, want) {
     const sel = $("f-ref"), list = REFS[v] || REFS.eop;
     const cur = want || sel.value;
@@ -82,7 +83,7 @@
     const intTypes = eopi ? eopi.session_types : [];
     const types = state.types ? state.types.split(",") : [...allTypes, ...intTypes];
     for (const t of allTypes) chip($("f-types"), t, t, types.includes(t), "small", V24);
-    // Intensive programmes start with INT1 only when no state says otherwise: the others are many and small.
+    // Intensive programmes start with INT1 and INT2 only when no state says otherwise: the others are many and small.
     for (const t of intTypes) chip($("f-types"), t, t, state.types ? types.includes(t) : t === "INT1" || t === "INT2", "small", VINT);
 
     const allAcs = [...data.acs];
@@ -130,7 +131,9 @@
     if (!Object.keys(state).length) return;
     const set = (id, v) => { if (v !== undefined && v !== "") $(id).value = v; };
     if (state.param && data.params[state.param]) $("f-param").value = state.param;
-    set("f-ref", state.ref); set("f-range", state.range); set("f-from", state.from);
+    // The reference options differ per view: keep the wanted one until they are rebuilt.
+    if (state.ref) wantRef = state.ref;
+    set("f-range", state.range); set("f-from", state.from);
     set("f-to", state.to); set("f-comp", state.comp); set("f-recent", state.recent);
     if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
     if (state.robust !== undefined) $("f-robust").checked = state.robust !== "0";
@@ -216,6 +219,8 @@
     });
     items.sort((a, b) => {
       const x = a[sort.k], y = b[sort.k];
+      // missing values (NaN) always last
+      if (typeof x !== "string" && (!Number.isFinite(x) || !Number.isFinite(y))) return Number.isFinite(x) ? -1 : Number.isFinite(y) ? 1 : 0;
       const c = typeof x === "string" ? x.localeCompare(y) : x - y;
       return sort.asc ? c : -c;
     });
@@ -396,7 +401,7 @@
   }
 
   function render() {
-    if (view === "eop" || view === "int") setRefOptions(view);
+    if (view === "eop" || view === "int") { setRefOptions(view, wantRef); wantRef = null; }
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
     const intSet = new Set(eopi ? eopi.session_types : []);
