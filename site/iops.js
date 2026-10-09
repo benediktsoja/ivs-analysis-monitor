@@ -88,11 +88,57 @@
       };
     }), { col: 1, asc: false });
 
+    // Latency (OPAR listings): database and AC Intensive SINEX, hours after the session end
+    const L = eopi.latency || { db: {}, sinex: {} };
+    const end = (i) => M.mjd[i] + (M.hours[i] || 0) / 24;
+    const hrs = (t, i) => 24 * (t - end(i));
+    const latRow = (name, get, rel) => {
+      const v = correlated.map((i) => [i, get(M.code[i])]).filter(([, t]) => Number.isFinite(t)).map(([i, t]) => hrs(t, i));
+      const a = rel ? correlated.map((i) => [get(M.code[i]), L.db[M.code[i]]]).filter(([t, b]) => Number.isFinite(t) && Number.isFinite(b)).map(([t, b]) => 24 * (t - b)) : [];
+      const q = (x, p) => { const y = x.slice().sort((m, n) => m - n); return y.length ? y[Math.min(y.length - 1, Math.floor(p * y.length))] : NaN; };
+      const w24 = pct(v.filter((x) => x <= 24).length, v.length);
+      return {
+        keys: [rel ? name : " " + name, v.length, median(v), q(v, 0.9), w24, rel ? median(a) : NaN],  // database first
+        cells: [name, String(v.length), h.fmt(median(v), 1), h.fmt(q(v, 0.9), 1), v.length ? h.fmt(w24, 0) + " %" : "–", rel && a.length ? h.fmt(median(a), 1) : "–"],
+        cls: [, , median(v) > 48 ? "flag" : ""],
+      };
+    };
+    const latAcs = acs.filter((a) => L.sinex[a.key]);
+    table("iops-lat", [["File"], ["Sessions", "Correlated sessions in the selection with a time"],
+      ["Median [h]", "Hours from the session end"], ["90 % [h]"], ["Within 24 h"], ["After database [h]", "Median hours from the database to the AC's SINEX"]],
+    [latRow("Database (vgosDB)", (c) => L.db[c], false), ...latAcs.map((a) => latRow(`${a.name} SINEX`, (c) => L.sinex[a.key][c], true))], { col: 0, asc: true });
+    const latPts = [];
+    for (const i of correlated) {
+      const c = M.code[i];
+      if (Number.isFinite(L.db[c])) latPts.push({ s: "Database", i, h: hrs(L.db[c], i) });
+      for (const a of latAcs) if (Number.isFinite(L.sinex[a.key][c])) latPts.push({ s: a.name, i, h: hrs(L.sinex[a.key][c], i) });
+    }
+    if (!latPts.length) {
+      Plotly.purge("c-iops-lat");
+      $("c-iops-lat").textContent = "No submission times in this selection (run a fetch).";
+    } else {
+      const pal = ["#7f7f7f", "#2a6fdb", "#e8771a", "#1aa39a", "#c2417a", "#7a5cd6"];
+      const groups = ["Database", ...latAcs.map((a) => a.name)];
+      Plotly.react("c-iops-lat", groups.map((g, k) => {
+        const q = latPts.filter((p) => p.s === g);
+        return {
+          type: "scatter", mode: "markers", name: g, x: q.map((p) => h.mjdToDate(M.mjd[p.i])), y: q.map((p) => Math.max(p.h, 0.1)),
+          marker: { size: g === "Database" ? 6 : 5, color: pal[k % pal.length], opacity: 0.75, symbol: g === "Database" ? "square" : "circle" },
+          customdata: q.map((p) => [M.code[p.i].toUpperCase(), M.type[p.i], p.h]),
+          hovertemplate: `<b>${g}</b> %{customdata[0]} (%{customdata[1]})<br>%{x|%Y-%m-%d}: %{customdata[2]:.1f} h after the session<extra></extra>`,
+        };
+      }), h.baseLayout({
+        showlegend: true, legend: h.legendTop, margin: { l: 56, r: 16, t: 30, b: 36 },
+        xaxis: { type: "date", gridcolor: h.css("--grid") },
+        yaxis: { type: "log", title: { text: "hours after the session" }, tickvals: [1, 3, 6, 12, 24, 48, 96, 240, 720], gridcolor: h.css("--grid") },
+      }), h.config);
+    }
+
     // Programmes
     const progs = f.types.filter((t) => rows.some((i) => M.type[i] === t));
     table("iops-prog", [["Programme"], ["Scheduled"], ["Cancelled / failed"], ["Observed"], ["Correlated"], ["Analysed"],
       ["With AC solution"], ["ACs per session", "Median over correlated sessions"], ["Stations per session", "Median"],
-      ["Correlator"], ["Analysis"]],
+      ["Database after", "Median hours from the session end to the database at OPAR"], ["Correlator"], ["Analysis"]],
     progs.map((t) => {
       const r = rows.filter((i) => M.type[i] === t), l = r.filter((i) => live(M, i));
       const n = (k) => l.filter((i) => M.state[i] >= k).length;
@@ -100,11 +146,12 @@
       const corr = l.filter((i) => M.state[i] >= 2);
       const uniq = (k) => [...new Set(r.map((i) => M[k][i]).filter(Boolean))].join(", ");
       const vals = [r.length, r.length - l.length, n(1), n(2), n(3), withSol];
+      const dbl = median(corr.filter((i) => Number.isFinite(L.db[M.code[i]])).map((i) => hrs(L.db[M.code[i]], i)));
       return {
-        keys: [t, ...vals, median(corr.map((i) => nAc.get(i))), median(l.map((i) => M.stations[i].split(" ").filter(Boolean).length)), uniq("correlator"), uniq("analysis")],
+        keys: [t, ...vals, median(corr.map((i) => nAc.get(i))), median(l.map((i) => M.stations[i].split(" ").filter(Boolean).length)), dbl, uniq("correlator"), uniq("analysis")],
         cells: [t, ...vals.map((v, k) => (k === 0 ? String(v) : `${v} (${h.fmt(pct(v, k === 1 ? r.length : l.length), 0)} %)`)),
           h.fmt(median(corr.map((i) => nAc.get(i))), 0), h.fmt(median(l.map((i) => M.stations[i].split(" ").filter(Boolean).length)), 0),
-          uniq("correlator"), uniq("analysis")],
+          Number.isFinite(dbl) ? `${h.fmt(dbl, 1)} h` : "–", uniq("correlator"), uniq("analysis")],
       };
     }), { col: 1, asc: false });
 

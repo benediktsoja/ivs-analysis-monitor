@@ -52,6 +52,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
       on the EOP and Stations pages, with scaled formal errors comparable between ACs
 - [x] Frame parameters per AC: 7-parameter Helmert (T, R, scale) of every session solution w.r.t.
       ITRF2020-u2024 from the alignment (Stations page)
+- [x] Intensive latency: database and AC Intensive SINEX submission times from the OPAR directory
+      listings (Intensives operations page, dashboard latency cell)
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.

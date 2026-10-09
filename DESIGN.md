@@ -27,6 +27,7 @@ Checked against the live servers on 2026-10-08.
 | OPAR `vlbi/ivsproducts/daily_sinex/<ac><version>/` | per-session SINEX per AC (normal equations, or for BKG constrained solutions) and the IVS combined normal equations | baseline and station repeatability | **done** |
 | IGN `itrf2020-u2024/ITRF2020-u2024_VLBI.SSC.txt` + `-psd-vlbi.snx` | ITRF2020-u2024 positions, velocities, post-seismic deformation | datum (NNT/NNR) for station positions | **done** |
 | ivscc `sessions/<year>/` and `sessions/intensive/<year>/` | master schedule (session type, stations scheduled / removed, processing state) | Operations pages, dashboards | **done** |
+| OPAR listings `vlbi/ivsproducts/int_sinex/<ac><version>/` and `vlbi/ivsdata/vgosdb/<year>/` (modification times, Paris time) | when each AC Intensive SINEX and each database reached the data centre | Intensive latency | **done** (re-uploads: shared times and > 60 days dropped) |
 | OPAR `vlbi/ivsdata/aux/<year>/<session>/<session>-<AC>-analysis-report-*.txt` | session analysis reports (official IVS and the ACs'): observations scheduled / correlated / recoverable / used, session fit, per-station data, problems | observation efficiency (Operations page, dashboard: obs used per session, station data yield) | **done** (reports younger than 120 days are re-checked) |
 
 Not reachable: BKG data centre (`ivs.bkg.bund.de`, connection reset). ccivs rejects plain

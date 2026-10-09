@@ -1070,6 +1070,34 @@
     }
 
     // ---- ACs
+    // Latency of the AC's Intensive SINEX at OPAR (only ACs that submit one): recent median vs
+    // the median before; problem when it doubled and grew by a day, check at 1.5x and 12 h.
+    const L = eopi.latency || { db: {}, sinex: {} }, hasLat = Object.keys(L.sinex || {}).length > 0;
+    const mIdx = new Map(M.code.map((c, i) => [c, i]));
+    function intLatency(ac, w) {
+      const t = L.sinex[ac.key];
+      if (!t) return { status: "none", text: "n/a", why: ["no per-session submission times (the AC submits no Intensive SINEX)"] };
+      const v1 = [], v0 = [];
+      for (const [c, tt] of Object.entries(t)) {
+        const i = mIdx.get(c);
+        if (i === undefined) continue;
+        const e = M.mjd[i] + (M.hours[i] || 0) / 24;
+        if (!types.has(M.type[i]) || e < w.priorFrom || e >= w.now) continue;
+        (e >= w.from ? v1 : v0).push(24 * (tt - e));
+      }
+      if (!v1.length) return { status: "none", text: "–", why: ["no recent Intensive SINEX"] };
+      const m1 = median(v1), m0 = median(v0);
+      const why = [`Intensive SINEX at OPAR a median ${fmt(m1, 1)} h after the session (${v1.length} recent sessions), ${fmt(m0, 1)} h before (N ${v0.length})`];
+      if (v0.length < MIN_PRIOR) return { status: "none", text: `${fmt(m1, 0)} h`, why, link: "#iops?range=365" };
+      return { status: m1 > Math.max(2 * m0, m0 + 24) ? "bad" : m1 > Math.max(1.5 * m0, m0 + 12) ? "warn" : "good",
+        text: `${fmt(m1, 0)} h`, why, link: "#iops?range=365" };
+    }
+    // Sessions missing from the eopi series that the AC did submit as Intensive SINEX.
+    const snxHint = (ac, missed) => {
+      const t = L.sinex[ac.key];
+      const n = t ? missed.filter((i) => t[S.code[i]] !== undefined).length : 0;
+      return n ? `${n} of the missing sessions were submitted as Intensive SINEX: the eopi series is not updated` : "";
+    };
     const INT_GRACE = 7;
     const activeAcs = acs.filter((a) => [...byAc.get(a.key)].some((i) => S.mjd[i] >= w.from)).length;
     const minDue = Math.max(2, Math.ceil(0.4 * activeAcs));
@@ -1102,11 +1130,13 @@
           status: behind >= 3 || r1 < r0 - 0.3 ? "bad" : behind >= 1 || r1 < r0 - 0.15 ? "warn" : "good",
           text: behind === rec.length && Number.isFinite(lastMine) ? `none since ${d(lastMine).slice(0, 7)}` : behind ? `${behind} behind` : `${rec.length - missed.length}/${rec.length}`,
           why: [`${rec.length - missed.length} of ${rec.length} recent sessions of ${[...usual].join(", ")} that at least ${minDue} ACs delivered, older than ${INT_GRACE} days (${Math.round(100 * r0)} % before)`,
-            behind ? "latest not delivered: " + rec.slice(0, behind).map((i) => S.code[i].toUpperCase()).join(", ") : "latest delivered",
-            missed.length ? "missing: " + missed.slice(0, 8).map((i) => S.code[i].toUpperCase()).join(", ") : ""].filter(Boolean),
+            behind ? "latest not delivered: " + rec.slice(0, Math.min(behind, 8)).map((i) => S.code[i].toUpperCase()).join(", ") + (behind > 8 ? ` … (${behind})` : "") : "latest delivered",
+            missed.length ? "missing: " + missed.slice(0, 8).map((i) => S.code[i].toUpperCase()).join(", ") : "",
+            snxHint(ac, missed)].filter(Boolean),
           link: "#iops?range=365",
         });
       }
+      if (hasLat) cells.push(intLatency(ac, w));
       for (const [ref, , name] of INT_REFS) {
         const s = eopi.series.find((x) => x.ac === ac.key && x.ref === ref && x.param === "ut1");
         const pts = [];
@@ -1132,6 +1162,7 @@
       return { tr, rank: RANK[overall], name: ac.name };
     }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || p.name.localeCompare(q.name));
     table("idash-acs", [["AC"], ["Status"], ["Delivery", "Recent sessions of the AC's programmes that at least two ACs delivered"],
+      ...(hasLat ? [["Latency", "Median hours from the session end to the AC's Intensive SINEX at OPAR (BKG, DGFI, GSFC, USNO)"]] : []),
       ...INT_REFS.map(([, label, name]) => [label, `AC − ${name}: recent vs earlier residuals`])], rows.map((r) => r.tr));
     tiles("idash-ac-tiles", counts, "ACs");
 

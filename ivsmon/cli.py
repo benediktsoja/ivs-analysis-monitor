@@ -30,6 +30,12 @@ def cmd_fetch(cfg, args) -> int:
     except Exception as exc:
         logging.error("aux reports: %s", exc)
         failed.append("aux_reports")
+    try:  # Intensive latency: OPAR listings of the AC Intensive SINEX files and the databases
+        from . import latency
+        latency.fetch(cfg, args.data, float(cfg.reports.get("delay", 0.5)))
+    except Exception as exc:
+        logging.error("latency listings: %s", exc)
+        failed.append("opar_latency")
     # When the mirror was last refreshed (shown on the site, so a missed update is visible).
     import json
     from datetime import datetime, timezone
@@ -133,7 +139,11 @@ def cmd_build(cfg, args) -> int:
     master = intensives.load_master(cfg, args.data / "ivscc_intensives")
     irecs = intensives.load(cfg, args.data / "eopi", start)
     irows = intensives.residuals(irecs, cfg, c04, refs)
-    path = eop.write_json(intensives.payload(irows, cfg, intensives.master_payload(cfg, master, start)), args.out, "eopi.json")
+    ipay = intensives.payload(irows, cfg, intensives.master_payload(cfg, master, start))
+    from . import latency
+    im = ipay.get("master") or {"code": [], "mjd": [], "hours": []}
+    ipay["latency"] = latency.payload(cfg, args.data, {c: m + (h or 0) / 24 for c, m, h in zip(im["code"], im["mjd"], im["hours"])})
+    path = eop.write_json(ipay, args.out, "eopi.json")
     logging.info("wrote %s (%d intensive solutions, %d residuals)", path, len(irecs), len(irows))
 
     ops_data = ops.build(cfg, args.data / "ccivs_protocols",

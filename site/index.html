@@ -407,8 +407,19 @@
         <h2 id="iops-title">Intensive solutions by AC</h2>
         <div class="table-wrap"><table id="iops-acs"><thead></thead><tbody></tbody></table></div>
         <p class="note">Delivered: correlated sessions of the selected programmes in the period (IVS master schedule)
-          with a UT1 solution in the AC's newest eopi series. The series files carry no submission
-          times, so there is no latency here. Click a column header to sort.</p>
+          with a UT1 solution in the AC's newest eopi series. Click a column header to sort.</p>
+      </section>
+      <section class="card">
+        <h2>Latency</h2>
+        <div class="table-wrap"><table id="iops-lat"><thead></thead><tbody></tbody></table></div>
+        <div id="c-iops-lat" class="chart"></div>
+        <p class="note" id="iops-lat-note">Hours from the end of the session (master schedule start + duration) until the file
+          appeared at the OPAR data centre: the session database (ivsdata/vgosdb) and the AC's Intensive SINEX
+          (ivsproducts/int_sinex, the ACs that submit one: BKG, DGFI, GSFC, USNO). Times are the modification times in the
+          OPAR directory listings, so they include the mirroring from the primary data centre (usually within hours).
+          A re-uploaded file gets a new time: times shared by many files of one listing and times more than 60 days after
+          the session are not used; for several series versions the first submission counts. ACs that only update their
+          eopi series have no per-session times. GSFC uploads its SINEX together with the databases it makes, hence the same times.</p>
       </section>
       <section class="card">
         <h2>Programmes</h2>
