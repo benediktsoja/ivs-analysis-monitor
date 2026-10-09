@@ -129,6 +129,17 @@ sources:
     files:
       - https://datacenter.iers.org/data/latestVersion/finals.all.iau2000.txt
     delay: 1
+  # IVS master schedule of the 24h sessions, one page per year (stations scheduled / removed,
+  # processing state); the analysis reports per session are fetched by ivsmon.reports.
+  ivscc_24h:
+    template: 'https://ivscc.gsfc.nasa.gov/sessions/{year}/'
+    expand: {}
+    years_from: 2020
+    delay: 1
+  # Station codes (2 letters, as in the master schedule) and names (as in the reports).
+  ivscc_stations:
+    files:
+      - {url: 'https://ivscc.gsfc.nasa.gov/sessions/stations/', name: stations.html}
   # IVS master schedules of the Intensives, one page per year (session code -> type).
   ivscc_intensives:
     template: 'https://ivscc.gsfc.nasa.gov/sessions/intensive/{year}/'
@@ -150,6 +161,11 @@ sources:
 # Station and baseline repeatability from AC session SINEX files (OPAR daily_sinex).
 # Each fetch run extracts new files for at most `budget_minutes` (newest first) and
 # continues on the next run; raw SINEX files are not kept.
+# Session analysis reports (observations scheduled / correlated / used) from OPAR aux.
+reports:
+  budget_minutes: 30
+  delay: 0.5
+
 trf:
   budget_minutes: 70
   min_sessions: 5

@@ -24,6 +24,12 @@ def cmd_fetch(cfg, args) -> int:
         except Exception as exc:  # keep going: one unreachable source must not stop the rest
             logging.error("%s: %s", name, exc)
             failed.append(name)
+    try:  # analysis reports of the 24h sessions (needs the ivscc_24h master pages above)
+        from . import reports
+        reports.fetch(cfg, args.data, float(cfg.reports.get("budget_minutes", 20)), float(cfg.reports.get("delay", 0.5)))
+    except Exception as exc:
+        logging.error("aux reports: %s", exc)
+        failed.append("aux_reports")
     # When the mirror was last refreshed (shown on the site, so a missed update is visible).
     import json
     from datetime import datetime, timezone
@@ -132,6 +138,8 @@ def cmd_build(cfg, args) -> int:
 
     ops_data = ops.build(cfg, args.data / "ccivs_protocols",
                          args.data / "ccivs_timeliness" / "timeliness.html", records)
+    from . import reports
+    ops_data.update(reports.payload(cfg, args.data))
     path = eop.write_json(ops_data, args.out, "ops.json")
     logging.info("wrote %s (%d sessions)", path, len(ops_data["sessions"]["code"]))
 

@@ -1,4 +1,4 @@
-"""IVS master schedule pages (ivscc.gsfc.nasa.gov/sessions/intensive/<year>/)."""
+"""IVS master schedule pages (ivscc.gsfc.nasa.gov/sessions/<year>/ and /sessions/intensive/<year>/)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def sessions(path: Path | str) -> list[dict]:
         for c, v in _TD.findall(body):
             cells.setdefault(c.split()[0], (c, v))
         typ, code = _text(cells.get("session-type", ("", ""))[1]), _text(cells.get("session-id", ("", ""))[1])
-        if not re.fullmatch(r"[A-Z]+-INT-[A-Z0-9]+", typ) or not re.fullmatch(r"[A-Z0-9]+", code):
+        if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)+", typ) or not re.fullmatch(r"[A-Z0-9]+", code):
             continue
         try:
             start = datetime.strptime(_text(cells["start"][1]), "%Y-%m-%d %H:%M")
@@ -55,3 +55,13 @@ def sessions(path: Path | str) -> list[dict]:
 def session_types(path: Path | str) -> dict[str, str]:
     """{session code (lower case): master type, e.g. 'IVS-INT-1'} from one master page."""
     return {s["code"]: s["type"] for s in sessions(path)}
+
+
+def station_names(path: Path | str) -> dict[str, str]:
+    """{2-letter code (lower case): 8-character IVS name} from the network stations page."""
+    out = {}
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", Path(path).read_text(errors="replace"), re.S | re.I):
+        cells = [_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S | re.I)]
+        if len(cells) >= 2 and re.fullmatch(r"[A-Za-z0-9]{2}", cells[0]) and cells[1] and not cells[1].startswith("--"):
+            out[cells[0].lower()] = cells[1]
+    return out

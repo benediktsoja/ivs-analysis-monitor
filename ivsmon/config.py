@@ -23,6 +23,7 @@ class Config:
     ac_aliases: dict[str, str] = field(default_factory=dict)
     trf: dict = field(default_factory=dict)
     intensive_types: dict[str, re.Pattern] = field(default_factory=dict)
+    reports: dict = field(default_factory=dict)
     intensive_names: dict[str, str] = field(default_factory=dict)
     intensive_codes: dict[str, str] = field(default_factory=dict)  # from the master schedule, set by build
 
@@ -70,4 +71,5 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
         trf=raw.get("trf", {}),
         intensive_types={k: re.compile(v, re.I) for k, v in raw.get("intensive_types", {}).items()},
         intensive_names=raw.get("intensive_names", {}),
+        reports=raw.get("reports", {}),
     )

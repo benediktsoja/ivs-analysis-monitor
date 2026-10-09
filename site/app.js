@@ -410,7 +410,7 @@
     $("custom-range").hidden = view === "dash" || view === "idash" || f.range !== "custom";
     const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems };
     if (view === "ops") {
-      if (ops) window.IvsOps.render(ops, f, helpers);
+      if (ops) { window.IvsOps.render(ops, f, helpers); window.IvsEff.render(ops, f, helpers); }
       return;
     }
     if (view === "idash" || view === "iops") {

@@ -220,6 +220,28 @@
           Arrived late: the SINEX reached the data centre after the combination was run (protocol creation date).</p>
       </section>
       <section class="card">
+        <h2>Observation efficiency</h2>
+        <div class="table-wrap"><table id="eff-types"><thead></thead><tbody></tbody></table></div>
+        <div id="c-eff" class="chart"></div>
+        <p class="note"><span id="eff-note"></span> From the official IVS analysis report of each session
+          (ivsdata/aux): observations scheduled, correlated (in the database), recoverable (usable) and used in the
+          IVS analysis; plot: used (filled) and correlated (open) as a share of the scheduled observations per session.
+          Hover a point for the numbers and the problems the analyst reported.</p>
+      </section>
+      <section class="card">
+        <h2>Stations: participation and data yield</h2>
+        <div class="table-wrap"><table id="eff-sta"><thead></thead><tbody></tbody></table></div>
+        <p class="note">Per station in the selected sessions: removed from the schedule (IVS master schedule), missed,
+          not correlated or all data rejected (IVS analysis report), and the share of its scheduled observations that
+          was used. Sorted by the used share; click a column header to sort.</p>
+      </section>
+      <section class="card">
+        <h2>Observations used per AC</h2>
+        <div class="table-wrap"><table id="eff-acs"><thead></thead><tbody></tbody></table></div>
+        <p class="note">From the ACs' contributed analysis reports (not all ACs submit them), compared with the official
+          IVS analysis of the same session: how many of the observations the AC used and its session fit.</p>
+      </section>
+      <section class="card">
         <h2>Contributions per session</h2>
         <p class="note">Hover a cell for status, weighting factor, variance factor and latency.</p>
         <div id="c-matrix"></div>
@@ -381,6 +403,7 @@
     <a href="https://itrf.ign.fr/" target="_blank" rel="noopener">IGN</a> (ITRF2020-u2024 with post-seismic models).
     Source: <a href="https://github.com/benediktsoja/ivs-analysis-monitor">ivs-analysis-monitor</a></footer>
   <script src="ops.js"></script>
+  <script src="eff.js"></script>
   <script src="dash.js"></script>
   <script src="iops.js"></script>
   <script src="trf.js"></script>

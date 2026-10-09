@@ -1,0 +1,213 @@
+       BKG Analysis Report for R11276 (20260907-r11276)
+       This report is a contributed analysis report that does not correspond to 
+       the database maintained by the IVS Data Centers for this session. 
+   (Analyzed by Markus Goltz, Federal Agency for Cartography and Geodesy (BKG),
+    Spoolfile source: interactive nuSolve analysis.) 
+
+Problems: AGGO (Ag) - Antenna stuck (17:02-17:32) (15:40-15:53).
+          KATH12M (Ke) - Late start 20:24.
+                         Minused out: (start) 2026-250-170000--2026-250-202042.
+          MATERA (Ma) - Minused out.
+          NOTO (Nt) - Minused out.
+          ONSALA60 (On) - Minused out.
+          WETTZ13N (Wn) - Occasionally drops in pcal amplitude acausing several
+                          H codes.
+          WARK12M (Ww) - Recorded 139 out of 263 scans - no data after 251-0449.
+                         Minused out: 2026-251-045147 -- 2026-251-165723 (end).
+          YARRA12M (Yg) - Late start 20:24.
+                          Minused out: (start) 2026-250-170000--2026-250-202051.
+
+Parameterization comments: Baseline clock offset estimated for Ag:Ww, Ht:Ww,
+                           Is:Ke, Is:Yg, Ww:Yg.
+
+Other comments: Correlator TIMETAG: 2026/09/24 15:01:59.
+                Manual phase calibration applied to Is, Ke, Ns, Wn, Ww, Yg.
+
+    This report includes the number of scheduled observations
+        on the basis of Session Notes.
+
+-----------------------------------------
+
+Session Statistics 
+
+  Observations:     6612 scheduled
+                    2644 correlated (included in database) 
+                    2120 recoverable (usable in Solve/nuSolve) 
+                    2039 used 
+  Session fit:        34.520 ps
+
+-----------------------------------------
+
+Station Performance
+
+                    Number of Observations
+
+                    Scheduled   Recoverable*        Used   % of scheduled
+                                                              obs used
+
+  AGGO                    369           277          274        74.3%
+  HART15M                 824           503          492        59.7%
+  ISHIOKA                1497           797          766        51.2%
+  KATH12M                1095           578          546        49.9%
+  MATERA                 1216        MISSED       MISSED         0.0%
+  NYALE13S               1417           700          658        46.4%
+  ONSALA60               1406        MISSED       MISSED         0.0%
+  WARK12M                 546           223          221        40.5%
+  WETTZ13N               1424           596          586        41.2%
+  YARRA12M               1054           566          535        50.8%
+  ---------------   ---------   -----------    ---------       ------
+  Station Total**        6612          2120         2039        30.8%
+
+  * Recoverable: can be included in the solution.
+  ** Total includes distinct observations only.
+
+  MISSED:    Station was scheduled, but it did not observe.
+  NOT CORR:  Station was scheduled but not correlated.
+  NOT USED:  Usable data was generated for this station,
+             but the analyst rejected it all.
+
+-----------------------------------------
+Source Performance 
+
+                    Number of Observations
+
+                Scheduled  Correlated*    Used    % of scheduled
+                                                      obs used
+
+  0003-066             41           5        5          12.2%
+  0010+405             26          26       23          88.5%
+  0035-252             21          10        1           4.8%
+  0054+161            155          46       35          22.6%
+  0059+581            434          94       92          21.2%
+  0104-408             64          39       27          42.2%
+  0131-522             50          38       32          64.0%
+  0138-097             50          21       11          22.0%
+  0202+319            388         140      111          28.6%
+  0308-611             85          51       48          56.5%
+  0322+222            102          46       40          39.2%
+  0332-403             32          18       12          37.5%
+  0334-546              2           2        1          50.0%
+  0446+112             93          21       19          20.4%
+  0454-234            276         120      114          41.3%
+  0516-621              9           5        4          44.4%
+  0537-441            114          81       76          66.7%
+  0552+398            102          32       27          26.5%
+  0606-223              7           4        4          57.1%
+  0613+570             82          25       22          26.8%
+  0657+172             29          12       10          34.5%
+  0700-197             34          16       16          47.1%
+  0736+017            131          56       48          36.6%
+  0800+618             49           5        4           8.2%
+  0812+367             51          30       13          25.5%
+  0823+033             72          17       13          18.1%
+  0826-373             39          31       31          79.5%
+  0917+449             79          38       22          27.8%
+  1030+415            242          91       77          31.8%
+  1053+704             28          28       20          71.4%
+  1057-797            129          75       71          55.0%
+  1144+402            296          95       74          25.0%
+  1144-379             37          33       15          40.5%
+  1213-172            140          86       68          48.6%
+  1255-316             76          59       53          69.7%
+  1342+662              8           8        3          37.5%
+  1406-076             88          35       25          28.4%
+  1418+546             16          16        5          31.2%
+  1424-418            110          82       62          56.4%
+  1519-273             61          46       18          29.5%
+  1538+149             48          23       11          22.9%
+  1657-261             36          21       10          27.8%
+  1738+499             63          36       13          20.6%
+  1741-038            187          72       65          34.8%
+  1751+288            293         106       57          19.5%
+  1759-396             20          11        3          15.0%
+  1846+322            196          82       57          29.1%
+  1851+488             11           8        3          27.3%
+  1921-293             72          26       24          33.3%
+  2008-159             65          37       24          36.9%
+  2052-474             29          25        0           0.0%
+  2059+034             19          10        6          31.6%
+  2126-158             73          30        9          12.3%
+  2215+150              8           3        3          37.5%
+  2229+695             48          12        7          14.6%
+    3C273B             35           2        1           2.9%
+     3C371            496         109      108          21.8%
+     3C418            495         140      104          21.0%
+     3C446            108          31       27          25.0%
+     CTA26             54          12        8          14.8%
+   NGC6251              6           6        1          16.7%
+   NRAO150             61           3        3           4.9%
+   NRAO512              8           8        7          87.5%
+     OJ287            333         148      136          40.8%
+  ------------  ---------  ----------   ------         ------
+  Source Total       6612        2644     2039          30.8%
+
+ * Correlated means included in the database.
+
+-----------------------------------------
+
+Baseline  Performance 
+
+                    Number of Observations
+
+                         Scheduled   Recoverable*         Used   % of scheduled
+                                                                    obs used
+
+  AGGO-HART15M                 221           212           209        94.6%
+  AGGO-ISHIOKA             NO DATA       NO DATA       NO DATA         0.0%
+  AGGO-KATH12M             NO DATA       NO DATA       NO DATA         0.0%
+  AGGO-MATERA                   11        MISSED        MISSED         0.0%
+  AGGO-NYALE13S                 15            13            13        86.7%
+  AGGO-ONSALA60                 40        MISSED        MISSED         0.0%
+  AGGO-WARK12M                  38             8             8        21.1%
+  AGGO-WETTZ13N                 44            44            44       100.0%
+  AGGO-YARRA12M            NO DATA       NO DATA       NO DATA         0.0%
+  HART15M-ISHIOKA               45            37            36        80.0%
+  HART15M-KATH12M               39            30            29        74.4%
+  HART15M-MATERA               119        MISSED        MISSED         0.0%
+  HART15M-NYALE13S              64            47            43        67.2%
+  HART15M-ONSALA60             109        MISSED        MISSED         0.0%
+  HART15M-WARK12M               55            21            21        38.2%
+  HART15M-WETTZ13N             128           117           115        89.8%
+  HART15M-YARRA12M              44            39            39        88.6%
+  ISHIOKA-KATH12M              259           152           144        55.6%
+  ISHIOKA-MATERA               152        MISSED        MISSED         0.0%
+  ISHIOKA-NYALE13S             363           286           273        75.2%
+  ISHIOKA-ONSALA60             176        MISSED        MISSED         0.0%
+  ISHIOKA-WARK12M               94            51            50        53.2%
+  ISHIOKA-WETTZ13N             168           150           148        88.1%
+  ISHIOKA-YARRA12M             240           121           115        47.9%
+  KATH12M-MATERA                12        MISSED        MISSED         0.0%
+  KATH12M-NYALE13S              64            31            23        35.9%
+  KATH12M-ONSALA60              19        MISSED        MISSED         0.0%
+  KATH12M-WARK12M              165            63            62        37.6%
+  KATH12M-WETTZ13N              18             9             9        50.0%
+  KATH12M-YARRA12M             519           293           279        53.8%
+  MATERA-NYALE13S              242        MISSED        MISSED         0.0%
+  MATERA-ONSALA60              315        MISSED        MISSED         0.0%
+  MATERA-ONSALA60              315        MISSED        MISSED         0.0%
+  MATERA-WARK12M           NO DATA       NO DATA       NO DATA         0.0%
+  MATERA-WETTZ13N              354        MISSED        MISSED         0.0%
+  MATERA-YARRA12M               11        MISSED        MISSED         0.0%
+  NYALE13S-ONSALA60            308        MISSED        MISSED         0.0%
+  NYALE13S-WARK12M              24            15            15        62.5%
+  NYALE13S-WETTZ13N            282           265           259        91.8%
+  NYALE13S-YARRA12M             55            43            32        58.2%
+  ONSALA60-WARK12M              11        MISSED        MISSED         0.0%
+  ONSALA60-WETTZ13N            413        MISSED        MISSED         0.0%
+  ONSALA60-YARRA12M             15        MISSED        MISSED         0.0%
+  WARK12M-WETTZ13N               3             3             3       100.0%
+  WARK12M-YARRA12M             156            62            62        39.7%
+  WETTZ13N-YARRA12M             14             8             8        57.1%
+  -----------------      ---------   -----------    ----------       ------
+  Baseline Total              6612          2120          2039        30.8%
+
+  * Recoverable: can be included in the solution.
+
+  MISSED:     Baseline was scheduled, but at least one of the sites
+              did not observe.
+  NOT CORR:   Baseline was scheduled but not correlated.
+  NO DATA:    The baseline's stations were both correlated,
+              but they did not observe together.
+  DESELECTED: Usable data was generated for the baseline,
+              but the analyst rejected it.
+
