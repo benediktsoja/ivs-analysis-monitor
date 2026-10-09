@@ -38,5 +38,29 @@
     return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
   }
 
-  return { summarize, median };
+  // Formal-error scale factor, identical to ivsmon/stats.py error_scale (see there).
+  const MIN_SCALE = 5;
+  const rstd = (x) => 1.4826 * median(x.map(Math.abs));
+  function errorScale(values, formal, sigmas) {
+    const c0 = [], f = [], r2 = [];
+    for (let k = 0; k < values.length; k++) {
+      const x = values[k], s = formal[k], t = sigmas ? sigmas[k] : NaN;
+      if (!Number.isFinite(x) || !Number.isFinite(s) || s <= 0) continue;
+      c0.push(x); f.push(s); r2.push(Number.isFinite(t) ? Math.max(t * t - s * s, 0) : 0);
+    }
+    if (c0.length < MIN_SCALE) return NaN;
+    const m = median(c0), c = c0.map((x) => x - m);
+    if (!r2.some((x) => x > 0)) return rstd(c.map((x, k) => x / f[k]));
+    const g = (k) => rstd(c.map((x, j) => x / Math.sqrt(k * k * f[j] * f[j] + r2[j])));
+    if (g(0) <= 1) return 0;
+    let lo = 0, hi = 1;
+    while (g(hi) > 1 && hi < 1e6) hi *= 2;
+    for (let it = 0; it < 60; it++) {
+      const mid = 0.5 * (lo + hi);
+      if (g(mid) > 1) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  return { summarize, median, errorScale };
 });

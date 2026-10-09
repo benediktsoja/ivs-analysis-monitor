@@ -48,6 +48,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [x] 24h master schedule and observation efficiency: observations scheduled → correlated →
       recoverable → used per session type, station and AC (IVS session analysis reports);
       dashboard cells for the obs-used share per session and the data yield per station
+- [x] Formal-error calibration: error scale factor per AC (robust scatter of residual / formal error)
+      on the EOP and Stations pages, with scaled formal errors comparable between ACs
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.

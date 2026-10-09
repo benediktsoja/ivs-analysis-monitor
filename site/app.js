@@ -2,7 +2,7 @@
 // (dash.js), EOP and Operations (ops.js) views. The view and all filters are kept in the URL hash.
 (function () {
   "use strict";
-  const { summarize, median } = window.IvsStats;
+  const { summarize, median, errorScale } = window.IvsStats;
   const MJD_UNIX0 = 40587; // MJD of 1970-01-01
   const mjdToDate = (m) => new Date((m - MJD_UNIX0) * 86400e3);
   const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
@@ -212,10 +212,32 @@
   const fmt = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "–");
   const signed = (x) => (Number.isFinite(x) ? (x >= 0 ? "+" : "") + x.toFixed(2) : "–");
 
+  // Formal-error scale factor per AC and parameter (stats.js errorScale), and one factor per AC:
+  // the median over the EOP parameters with the same reference, sessions and period.
+  // The reference's own scatter is not removed (C04 errors are too pessimistic for that, e.g. for
+  // dX/dY, which C04 takes from the IVS combination); it is common to all ACs, so the factors
+  // compare the ACs, and are upper bounds of the true scale.
+  const kOf = (r) => errorScale(r.pts.map((p) => p.v), r.pts.map((p) => p.f));
+  function acScales(data, f) {
+    const per = new Map();
+    for (const p of Object.keys(data.params)) {
+      for (const r of select(data, { ...f, param: p })) {
+        const k = kOf(r);
+        if (!Number.isFinite(k)) continue;
+        if (!per.has(r.ac.key)) per.set(r.ac.key, []);
+        per.get(r.ac.key).push(k);
+      }
+    }
+    return new Map([...per].map(([a, ks]) => [a, { k: median(ks), n: ks.length }]));
+  }
+
   function renderTable(data, rows, unit, f) {
+    const sc = acScales(data, f);
     const items = rows.filter((r) => r.st).map((r) => {
       const medsig = median(r.pts.map((p) => p.f));
-      return { ...r.st, name: r.ac.name, key: r.ac.key, medsig, ratio: r.st.wrms / medsig, dropped: r.dropped };
+      const ac = sc.get(r.ac.key) || { k: NaN, n: 0 };
+      return { ...r.st, name: r.ac.name, key: r.ac.key, medsig, ratio: r.st.wrms / medsig, dropped: r.dropped,
+        k: kOf(r), kac: ac.k, nk: ac.n, scaled: medsig * ac.k };
     });
     items.sort((a, b) => {
       const x = a[sort.k], y = b[sort.k];
@@ -234,10 +256,12 @@
       const tr = document.createElement("tr");
       if (it.key === data.combined_ac) tr.className = "combined";
       const cells = [it.name, String(it.n) + (it.dropped ? ` (−${it.dropped})` : ""), signed(it.offset),
-        fmt(it.sigma), fmt(it.rms), fmt(it.wrms), fmt(it.medsig), fmt(it.ratio)];
+        fmt(it.sigma), fmt(it.rms), fmt(it.wrms), fmt(it.medsig), fmt(it.ratio), fmt(it.k), fmt(it.kac), fmt(it.scaled)];
+      const tips = { 9: `${it.nk} parameters`, 10: `median formal error × AC scale factor (${fmt(it.kac)})` };
       cells.forEach((c, k) => {
         const td = document.createElement("td");
         td.textContent = c;
+        if (tips[k]) td.title = tips[k];
         if (k === 2 && Math.abs(it.offset) > 3 * it.sigma) {
           td.classList.add("flag");
           td.title = "Offset exceeds 3σ";

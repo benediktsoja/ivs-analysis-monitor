@@ -52,6 +52,39 @@ def test_js_stats_match_python():
         assert js[k] == pytest.approx(py[k])
 
 
+SCALE_V = [12.0, -30.0, 5.0, 44.0, -8.0, 20.0, 2.0, -15.0]
+SCALE_F = [10.0, 12.0, 8.0, 15.0, 9.0, 11.0, 10.0, 13.0]
+SCALE_T = [14.0, 15.0, 11.0, 18.0, 12.0, 13.0, 15.0, 16.0]
+
+
+def test_error_scale():
+    rng = np.random.default_rng(1)
+    f = rng.uniform(5, 15, 4000)
+    r = rng.uniform(3, 8, 4000)
+    v = rng.normal(0, np.sqrt((1.7 * f) ** 2 + r**2))
+    assert stats.error_scale(v, f, np.hypot(f, r)) == pytest.approx(1.7, rel=0.05)
+    assert stats.error_scale(rng.normal(0, 2.0 * f), f) == pytest.approx(2.0, rel=0.05)
+    assert math.isnan(stats.error_scale([1, 2, 3], [1, 1, 1]))
+    assert stats.error_scale(SCALE_V, SCALE_F, [100.0] * 8) == 0.0
+
+
+def test_js_error_scale_matches_python():
+    node = subprocess.run(["which", "node"], capture_output=True, text=True).stdout.strip()
+    if not node:
+        pytest.skip("node not installed")
+    script = (
+        "const S=require(process.argv[1]);"
+        f"console.log(JSON.stringify([S.errorScale({json.dumps(SCALE_V)},{json.dumps(SCALE_F)},{json.dumps(SCALE_T)}),"
+        f"S.errorScale({json.dumps(SCALE_V)},{json.dumps(SCALE_F)})]))"
+    )
+    out = subprocess.run([node, "-e", script, str(ROOT / "site" / "stats.js")],
+                         capture_output=True, text=True, check=True).stdout
+    js = json.loads(out)
+    assert js[0] == pytest.approx(stats.error_scale(SCALE_V, SCALE_F, SCALE_T), rel=1e-9)
+    assert js[1] == pytest.approx(stats.error_scale(SCALE_V, SCALE_F), rel=1e-9)
+    assert js[0] > 0
+
+
 def test_session_types():
     cfg = config.load()
     assert cfg.session_type("R11180") == "R1"

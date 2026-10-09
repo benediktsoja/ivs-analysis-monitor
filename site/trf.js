@@ -1,7 +1,7 @@
 // IVS Analysis Monitor: Stations and Baselines views from data/trf.json.
 (function () {
   "use strict";
-  const { summarize, median } = window.IvsStats;
+  const { summarize, median, errorScale } = window.IvsStats;
   const $ = (id) => document.getElementById(id);
   const MIN_N = 5;
   const COMP = { e: "East", n: "North", u: "Up" };
@@ -68,11 +68,12 @@
     for (const r of rows) {
       const tr = document.createElement("tr");
       if (r.combined) tr.className = "combined";
-      for (const c of r.cells) {
+      r.cells.forEach((c, k) => {
         const td = document.createElement("td");
         td.textContent = c;
+        if (r.tips && r.tips[k]) td.title = r.tips[k];
         tr.append(td);
-      }
+      });
       tb.append(tr);
     }
   }
@@ -152,17 +153,29 @@
     for (const s of trf.pos) {
       if (!f.acs.includes(s.ac)) continue;
       const r = {};
-      for (const c of ["e", "n", "u"]) r[c] = window_(trf, s, f, c, "s" + c).st;
+      r.k = {};
+      for (const c of ["e", "n", "u"]) {
+        const w = window_(trf, s, f, c, "s" + c);
+        r[c] = w.st;
+        r.k[c] = errorScale(w.pts.map((p) => p.v), w.pts.map((p) => p.s));
+        r["f" + c] = median(w.pts.map((p) => p.s));
+      }
       if (r.u && r.u.n >= MIN_N) stats.set(s.ac + "|" + s.st, r);
     }
     // summary table
     fillTable("sta-summary", acs.map((a) => {
       const rs = [...stats.entries()].filter(([k]) => k.startsWith(a.key + "|")).map(([, v]) => v);
+      // One formal-error scale factor per AC: median over its stations and components.
+      const kc = Object.fromEntries(["e", "n", "u"].map((c) => [c, median(rs.map((r) => r.k[c]))]));
+      const k = median(rs.flatMap((r) => ["e", "n", "u"].map((c) => r.k[c])));
+      const fu = median(rs.map((r) => r.fu));
       const keys = [a.name, rs.length, rs.reduce((p, r) => p + r.u.n, 0),
-        ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms)))];
+        ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms))), k, fu, fu * k];
       return {
         combined: a.key === trf.combined_ac, keys,
-        cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3).map((x) => h.fmt(x, 1))],
+        cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3, 6).map((x) => h.fmt(x, 1)),
+          h.fmt(k, 2), h.fmt(fu, 1), h.fmt(fu * k, 1)],
+        tips: [, , , , , , `E ×${h.fmt(kc.e, 2)} · N ×${h.fmt(kc.n, 2)} · U ×${h.fmt(kc.u, 2)}`],
       };
     }));
     // heatmap: stations (rows) x ACs (columns)

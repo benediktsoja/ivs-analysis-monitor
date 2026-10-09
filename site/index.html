@@ -165,6 +165,9 @@
             <th data-k="name">AC</th><th data-k="n">N</th><th data-k="offset">Offset</th>
             <th data-k="sigma">σ</th><th data-k="rms">RMS</th><th data-k="wrms">WRMS</th>
             <th data-k="medsig">median formal err.</th><th data-k="ratio">WRMS / formal</th>
+            <th data-k="k" title="Formal-error scale factor of this parameter: robust scatter of residual / AC formal error">Error scale</th>
+            <th data-k="kac" title="One factor per AC: median of the error scale over the EOP parameters (same reference, sessions and period)">AC scale</th>
+            <th data-k="scaled" title="Median formal error × AC scale: comparable between ACs">Scaled formal err.</th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -172,6 +175,11 @@
       <p class="note" data-view="eop">Same definitions as ccivs.bkg.bund.de: weights 1/σ² with σ² = σ²<sub>AC</sub> + σ²<sub>ref</sub>;
         offset: weighted mean; σ: WRMS/√(N−1); RMS: unweighted RMS about the offset; WRMS: weighted RMS about the offset.
         Median formal err. is the AC's own formal error; WRMS / formal ≫ 1 means the formal errors are optimistic.
+        Error scale k: robust standard deviation (1.4826·MAD) of the residuals divided by the AC's formal errors, i.e. the
+        factor that makes the formal errors match the observed scatter; AC scale is its median over the EOP parameters,
+        and the scaled formal errors are comparable between ACs. The reference's own errors are not removed (they are the
+        same for every AC), so k is an upper bound. Use C04 as reference: against the IVS combination, which contains the
+        AC, k comes out too small.
         ccivs publishes R1/R4 (rapid) and VO (VGOS) in separate tables: select only R1+R4 or only VO to compare.
         For VO the reference is the IVS VGOS combination. USNO finals2000A: IERS Rapid Service / Prediction Centre, rapid values (no predictions).
         VO results come from ccivs as differences only; VO − finals2000A is rebuilt as (AC − C04) + (C04 − finals2000A)
@@ -260,7 +268,9 @@
         <p class="note">Click a column header to sort.</p>
         <div class="table-wrap">
           <table id="sta-summary">
-            <thead><tr><th>AC</th><th>Stations</th><th>Solutions</th><th>Median WRMS E</th><th>Median WRMS N</th><th>Median WRMS U</th></tr></thead>
+            <thead><tr><th>AC</th><th>Stations</th><th>Solutions</th><th>Median WRMS E</th><th>Median WRMS N</th><th>Median WRMS U</th>
+              <th title="Formal-error scale factor: robust scatter of the residuals / formal errors, median over the AC's stations and E/N/U">Error scale</th>
+              <th>Median formal err. U</th><th title="Median formal error U × error scale: comparable between ACs">Scaled formal err. U</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -269,7 +279,9 @@
           solved here, BKG's constrained solutions are transformed. Residuals are E/N/U position differences to
           ITRF2020-u2024 about a linear trend per station and AC (fitted 2020 onwards); WRMS uses the selected period.
           Medians over stations with at least 5 solutions in the period; with outlier rejection on, sessions
-          beyond 5 robust standard deviations are not used.</p>
+          beyond 5 robust standard deviations are not used. Error scale: per station and component the factor k for which
+          the residuals divided by k·σ<sub>AC</sub> have a robust standard deviation (1.4826·MAD) of 1, median over the AC's
+          stations and E/N/U (hover for the components); the residuals are about a trend, so k is slightly too small for short series.</p>
       </section>
       <section class="card">
         <h2 id="sta-matrix-title">WRMS per station and AC</h2>

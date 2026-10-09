@@ -11,6 +11,12 @@ The definitions reproduce the ccivs.bkg.bund.de "rapid/residuals" tables exactly
 - wrms:   weighted RMS about the offset
 - n:      number of residuals used
 
+Formal-error scale factor k (error_scale): residuals about their median, normalized by
+sqrt(k²·σ_AC² + σ_ref²) with σ_ref² = σ² − σ_AC², have a robust standard deviation
+(1.4826·MAD) of 1. Without a reference error this is k = 1.4826·median(|v − median| / σ_AC).
+k > 1: the AC's formal errors are optimistic by that factor. NaN with fewer than 5 residuals,
+0 when the reference errors alone explain the scatter.
+
 site/stats.js implements the same formulas; tests/test_core.py pins both to the same numbers.
 """
 
@@ -50,3 +56,37 @@ def summarize(values, sigmas) -> Summary | None:
         wrms=wrms,
         n=int(v.size),
     )
+
+
+MIN_SCALE = 5
+
+
+def _rstd(x):
+    return 1.4826 * float(np.median(np.abs(x)))
+
+
+def error_scale(values, formal, sigmas=None) -> float:
+    v = np.asarray(values, dtype=float)
+    f = np.asarray(formal, dtype=float)
+    t = np.full(v.shape, np.nan) if sigmas is None else np.asarray(sigmas, dtype=float)
+    ok = np.isfinite(v) & np.isfinite(f) & (f > 0)
+    v, f, t = v[ok], f[ok], t[ok]
+    if v.size < MIN_SCALE:
+        return float("nan")
+    c = v - float(np.median(v))
+    r2 = np.where(np.isfinite(t), np.maximum(t**2 - f**2, 0.0), 0.0)
+    if not (r2 > 0).any():
+        return _rstd(c / f)
+    g = lambda k: _rstd(c / np.sqrt(k * k * f * f + r2))
+    if g(0.0) <= 1.0:
+        return 0.0
+    lo, hi = 0.0, 1.0
+    while g(hi) > 1.0 and hi < 1e6:
+        hi *= 2.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if g(mid) > 1.0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
