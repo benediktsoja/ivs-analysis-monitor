@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const W = 64, H = 22, PAD = 2;
   const NS = "http://www.w3.org/2000/svg";
-  const PARAM = { xpol: ["x pole", "µas"], ypol: ["y pole", "µas"], ut1: ["UT1−UTC", "µs"], dx: ["dX", "µas"], dy: ["dY", "µas"], blr: ["Baselines", "mm"] };
+  const COLS = ["Pole [µas]", "UT1 [µs]", "Nutation [µas]", "Baselines [mm]"];
 
   // y range: from the minimum to just above the 95th percentile (single bad windows would flatten
   // the rest); values above are drawn at the top edge.
@@ -116,14 +116,19 @@
       }
       return tr;
     };
-    // IVS combined: parameters × session types (the selected ones)
+    // IVS combined: one row per session type, the same columns as the ACs (pole and nutation as
+    // the quadratic mean of their two components)
+    const qm = (a, b) => (a && b ? a.map((x, k) => (x !== null && b[k] !== null ? Math.sqrt((x * x + b[k] * b[k]) / 2) : null)) : null);
     const types = evo.types.filter((t) => f.types.includes(t));
-    table("evo-ivs", ["", ...types], [...evo.params, "blr"].map((p) => row(`${PARAM[p][0]} [${PARAM[p][1]}]`,
-      types.map((t) => [evo.ivs[t] && evo.ivs[t][p], PARAM[p][1], `IVS ${t} ${p === "blr" ? "baselines at 6000 km" : PARAM[p][0]}`, p === "blr" ? "sinex" : "eop"]))));
+    table("evo-ivs", ["Type", ...COLS], types.map((t) => {
+      const s = evo.ivs[t] || {};
+      return row(t, [[qm(s.xpol, s.ypol), "µas", `IVS ${t} pole`], [s.ut1, "µs", `IVS ${t} UT1`], [qm(s.dx, s.dy), "µas", `IVS ${t} nutation`],
+        [s.blr, "mm", `IVS ${t} baselines at 6000 km`, "sinex"]]);
+    }));
     // ACs
     const name = (k) => ((data.acs.find((a) => a.key === k) || {}).name || k.toUpperCase());
     const acs = Object.keys(evo.acs).filter((k) => f.acs.includes(k)).sort((a, b) => name(a).localeCompare(name(b)));
-    table("evo-acs", ["AC", "Pole [µas]", "UT1 [µs]", "Nut. [µas]", "Baselines [mm]"], acs.map((k) => {
+    table("evo-acs", ["AC", ...COLS], acs.map((k) => {
       const s = evo.acs[k];
       return row(name(k), [[s.pole, "µas", `${name(k)} pole`], [s.ut1, "µs", `${name(k)} UT1`], [s.nut, "µas", `${name(k)} nutation`], [s.blr, "mm", `${name(k)} baselines at 6000 km`, "sinex"]]);
     }));

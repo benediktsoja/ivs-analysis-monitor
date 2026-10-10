@@ -182,15 +182,17 @@
           <span class="note" id="evo-span"></span>
         </div>
         <div class="evo-grid">
-          <div class="evo-col"><h3>IVS combined: EOP and baselines</h3><div class="table-wrap"><table id="evo-ivs" class="evo"></table></div></div>
-          <div class="evo-col"><h3>Analysis centres (S/X, vs IVS combined)</h3><div class="table-wrap"><table id="evo-acs" class="evo"></table></div></div>
+          <div class="evo-col">
+            <h3>IVS combined (vs C04)</h3><div class="table-wrap"><table id="evo-ivs" class="evo"></table></div>
+            <h3>Analysis centres (S/X, vs IVS combined)</h3><div class="table-wrap"><table id="evo-acs" class="evo"></table></div>
+          </div>
           <div class="evo-col"><h3>Stations (IVS combined, S/X)</h3><div class="table-wrap"><table id="evo-sta" class="evo"></table></div></div>
         </div>
         <div id="evo-tip" class="evo-tip" hidden></div>
         <p class="note" id="evo-note">One-year sliding windows, one point a month; lower is better. EOP curves share one time
           axis (windows ending 2003 onwards), baseline and station curves another (2021 onwards). Number: the latest window; ▲ / ▼ more than 5 %
           worse / better than a year earlier (hover the number for the change). EOP: WRMS of IVS combined − C04
-          per session type, and of each AC − IVS combined for R1 and R4 (pole: x and y, nutation: dX and dY, quadratic mean).
+          per session type, and of each AC − IVS combined for R1 and R4 (pole: x and y, nutation: dX and dY, quadratic mean of the two).
           Baselines: repeatability at 6000 km from the curve √(a² + (b·L)²) fitted over the baselines (as on the Baselines page).
           Stations: WRMS of the Up residuals and the repeatability of the station's baselines. EOP from the full ccivs series
           (since 2002), VGOS from ccivs (about the last two years), SINEX-based curves since 2020. Hover a curve for the values.</p>

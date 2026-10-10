@@ -97,6 +97,10 @@ th[aria-sort] { cursor: pointer; }
 .evo-grid { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-start; }
 .evo-col { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .evo-col h3 { font-size: 13px; font-weight: 600; margin: 4px 0 6px; color: var(--ink-2); }
+.evo-col h3 + .table-wrap + h3 { margin-top: 16px; }
+/* IVS and AC tables stacked share their column widths */
+#evo-ivs td:first-child, #evo-acs td:first-child, #evo-ivs th:first-child, #evo-acs th:first-child { width: 4.5em; min-width: 4.5em; }
+#evo-ivs td.sp, #evo-acs td.sp, #evo-ivs th + th, #evo-acs th + th { width: 128px; min-width: 128px; }
 table.evo td, table.evo th { padding: 2px 4px; border-bottom: 1px solid var(--grid); font-size: 12px; }
 table.evo th { font-size: 12px; text-align: left; }
 table.evo td.sp { white-space: nowrap; text-align: left; }
