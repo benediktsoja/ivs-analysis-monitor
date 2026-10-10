@@ -71,7 +71,8 @@ new files within a time budget (first full pass ~1 h for ~11,000 files).
 2. **Baseline length repeatability:** baseline lengths and sigmas from each session's SINEX.
    Per baseline × AC, fit a linear trend and take the WRMS of the residuals (only baselines with
    at least 5 sessions). Plot WRMS vs length, fitted with `sqrt(a² + (b·L)²)` (robust,
-least absolute deviations).
+least absolute deviations). The repeatability reported everywhere (Baselines page, dashboard ACs,
+stations, sessions and IVS tile) is that curve at 6000 km (`IvsStats.fitRep` / `repAt`).
 3. **Station position repeatability:** per station × AC, E/N/U residuals after removing a
    linear trend (with optional breaks from a discontinuity file); WRMS per component.
 4. **Formal errors:** median and time series of the sigmas for EOP, station positions and
@@ -155,7 +156,7 @@ be traceable to real events.
 
 | Rule | check | problem | remark |
 |---|---|---|---|
-| Sessions: EOP vs C04, AC agreement, obs used, baselines, stations | 2–4 % | 1–2 % | per-type percentiles (97.5 % / worst) |
+| Sessions: EOP vs C04, AC agreement, obs used, stations | 2–4 % | 1–2 % | per-type percentiles (97.5 % / worst); baselines now the session's scatter at 6000 km, same percentile rule |
 | Sessions: formal errors | 7 % | 6 % | real: IVS combined EOP formal errors grew ×3–8 from mid-2025 |
 | Sessions: network (context only) | 10 % | – | by design: smaller than 90 % of the type |
 | Session types: sessions, station outliers | 0–2 % | 0–2 % | binomial test: sessions against the backtest rates (10 % problem, 28 % check), outliers against the type's earlier share (was 43 % / 13 %) |
@@ -165,6 +166,8 @@ be traceable to real events.
 | Intensive sessions: AC spread, median vs C04 | 1–4 % | 0.3–1 % | per all sessions |
 | Intensive latency (SINEX at OPAR) | 22 % | 4 % | the checks are the GSFC/USNO slowdown (~20 h → ~50 h) in 2024-25 |
 | Intensive stations: removed | 0 % | 7 % | stations off for weeks |
+| Baseline repeatability at 6000 km, AC (recent / earlier) | 2.4 % | 0.1–1 % | fitted curve per AC; thresholds ×1.5 / ×1.8 |
+| Baseline repeatability at 6000 km, station (IVS) | 2.4 % | 1.1 % | thresholds ×1.8 / ×2.6 |
 | Bands (IVS combined − C04) | 3 % | 1 % | x/y pole at 3 σ / 5 σ (was 2.5 σ: 6–7 %); dX/dY heavier tails (C04 nutation follows the IVS combination) |
 
 Counts of flagged items (not combined, sessions with an outlier, lost sessions, problem sessions

@@ -85,5 +85,50 @@
     th.setAttribute("aria-sort", sorted ? (asc ? "ascending" : "descending") : "none");
   }
 
-  return { summarize, median, errorScale, compare, quantile, sortable };
+  // WRMS = sqrt(a² + (b·L)²), fitted robustly (least absolute deviations) on a grid:
+  // a 0–30 mm in 0.25 mm steps, b 0–15 ppb in 0.05 ppb steps. Single bad baselines would
+  // otherwise dominate a least-squares fit. Searched coarse (1 mm, 0.25 ppb) then fine around
+  // the best coarse points (±2 coarse steps); same minimum as the full grid (tests/test_site_fit.py).
+  // Cached by the exact input (every baseline's length and WRMS): other data, period or filters
+  // give another key, so a cached fit can never be stale; the cache lives only in the open page.
+  const fitCache = new Map();
+  const FIT_TOP = 8;
+  function fitRep(points) {
+    if (points.length < 5) return null;
+    const key = points.map((p) => p.L + ":" + p.w).join(",");
+    if (fitCache.has(key)) return fitCache.get(key);
+    const cost = (ia, ib) => {
+      const a2 = (ia * 0.25) ** 2, b = ib * 0.05e-3;  // a mm, b mm per km
+      let c = 0;
+      for (const p of points) c += Math.abs(p.w - Math.sqrt(a2 + (b * p.L) ** 2));
+      return c;
+    };
+    // coarse grid; then the fine grid around each of the TOP best coarse points (the cost surface
+    // is flat along a–b trade-offs, a single neighbourhood can miss the fine minimum)
+    const coarse = [];
+    for (let ia = 0; ia <= 120; ia += 4) for (let ib = 0; ib <= 300; ib += 5) coarse.push({ ia, ib, c: cost(ia, ib) });
+    coarse.sort((p, q) => p.c - q.c);
+    const seen = new Set();
+    let fine = null;
+    for (const cp of coarse.slice(0, FIT_TOP)) {
+      for (let ia = Math.max(0, cp.ia - 8); ia <= Math.min(120, cp.ia + 8); ia++) for (let ib = Math.max(0, cp.ib - 10); ib <= Math.min(300, cp.ib + 10); ib++) {
+        const k = ia * 1000 + ib;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const c = cost(ia, ib);
+        // ties: the smaller a, then b, as the full row-by-row grid search keeps the first minimum
+        if (!fine || c < fine.c || (c === fine.c && (ia < fine.ia || (ia === fine.ia && ib < fine.ib)))) fine = { ia, ib, c };
+      }
+    }
+    const out = { a: fine.ia * 0.25, b: fine.ib * 0.05e-3, cost: fine.c };  // a mm, b mm/km (×1000 = ppb)
+    if (fitCache.size > 500) fitCache.clear();
+    fitCache.set(key, out);
+    return out;
+  }
+
+  // Baseline repeatability at REP_L km from a fit: the main repeatability number everywhere.
+  const REP_L = 6000;
+  const repAt = (fit, L = REP_L) => (fit ? Math.sqrt(fit.a * fit.a + (fit.b * L) ** 2) : NaN);
+
+  return { summarize, median, errorScale, compare, quantile, sortable, fitRep, repAt, REP_L };
 });

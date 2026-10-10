@@ -1,4 +1,4 @@
-"""The baseline-repeatability fit in site/trf.js (coarse-to-fine grid) must find the same
+"""The baseline-repeatability fit in site/stats.js fitRep (coarse-to-fine grid) must find the same
 minimum as the full grid search it replaces."""
 import json
 import subprocess
@@ -10,8 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 SCRIPT = r"""
 const fs = require('fs');
-const src = fs.readFileSync(process.argv[1], 'utf8');
-const fitAB = new Function(src.slice(src.indexOf('  const fitCache'), src.indexOf('  function renderBaselines')) + '; return fitAB;')();
+const fitAB = require(process.argv[1]).fitRep;
 function full(points) {
   let best = null;
   for (let ia = 0; ia <= 120; ia++) { const a2 = (ia * 0.25) ** 2;
@@ -36,7 +35,7 @@ def test_coarse_to_fine_fit_matches_full_grid():
     node = subprocess.run(["which", "node"], capture_output=True, text=True).stdout.strip()
     if not node:
         pytest.skip("node not installed")
-    out = subprocess.run([node, "-e", SCRIPT, str(ROOT / "site" / "trf.js")],
+    out = subprocess.run([node, "-e", SCRIPT, str(ROOT / "site" / "stats.js")],
                          capture_output=True, text=True, check=True).stdout
     for fa, fb, ga, gb in json.loads(out):
         assert (fa, fb) == (ga, gb)

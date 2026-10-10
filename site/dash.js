@@ -301,6 +301,51 @@
     };
   }
 
+  // Baseline repeatability: the fitted curve √(a² + (b·L)²) over the baselines (stats.js fitRep)
+  // at REP_L km, recent window vs the two years before, per observing system (the worse counts).
+  // Per baseline the weighted RMS of the residuals about its trend (about zero: the recent window
+  // has only a few sessions per baseline, an RMS about their own mean would be biased low).
+  // Thresholds (recent / earlier) from the backtest 2024-26 (about 2.5 % check / 1 % problem):
+  const REP_T = { ac: [1.5, 1.8], sta: [1.8, 2.6] };
+  const { fitRep, repAt, REP_L } = window.IvsStats;
+  function wrms0(v, e) {
+    let sw = 0, sr = 0;
+    for (let k = 0; k < v.length; k++) if (e[k] > 0 && Number.isFinite(v[k])) { const w = 1 / (e[k] * e[k]); sw += w; sr += w * v[k] * v[k]; }
+    return sw ? Math.sqrt(sr / sw) : NaN;
+  }
+  function repOf(trf, series, a0, a1, types, sys, minN) {
+    const S = trf.sessions, pts = [];
+    for (const s of series) {
+      const v = [], e = [];
+      for (let k = 0; k < s.i.length; k++) {
+        const i = s.i[k];
+        if (S.mjd[i] >= a0 && S.mjd[i] < a1 && types.has(S.type[i]) && sys.has(S.type[i])) { v.push(s.v[k]); e.push(s.s[k]); }
+      }
+      if (v.length >= minN) pts.push({ L: trf.baselines[s.bl], w: wrms0(v, e) });
+    }
+    return { rep: pts.length >= 5 ? repAt(fitRep(pts)) : NaN, n: pts.length };
+  }
+  function blRep(trf, series, w, types, h, T, link) {
+    if (!series.length) return { status: "none", text: "no SINEX", why: ["no baseline series"], link };
+    const parts = [];
+    for (const sys of h.obsSystems()) {
+      const r1 = repOf(trf, series, w.from, w.now, types, sys, MIN_RECENT), r0 = repOf(trf, series, w.priorFrom, w.from, types, sys, 5);
+      if (!Number.isFinite(r1.rep) && !Number.isFinite(r0.rep)) continue;
+      const ratio = r0.rep > 0 ? r1.rep / r0.rep : NaN;
+      parts.push({ sys, r1, r0, ratio, status: Number.isFinite(ratio) ? grade(ratio, T) : "none" });
+    }
+    if (!parts.length) return { status: "none", text: "–", why: ["fewer than 5 baselines with enough sessions"], link };
+    const judged = parts.filter((p) => p.status !== "none");
+    const top = judged.length ? judged.reduce((p, q) => (q.ratio > p.ratio ? q : p)) : parts[0];
+    return {
+      status: worst(parts.map((p) => p.status)), ratio: top.ratio,
+      text: Number.isFinite(top.r1.rep) ? `${top.r1.rep.toFixed(1)} mm` + (Number.isFinite(top.ratio) ? ` ×${top.ratio.toFixed(2)}` : "") : "no recent",
+      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), recent vs the two years before; ! from ×${T[0]}, ✕ from ×${T[1]}:`,
+        ...parts.map((p) => `${p.sys.name}: ${fmt(p.r1.rep, 1)} mm (${p.r1.n} baselines) vs ${fmt(p.r0.rep, 1)} mm (${p.r0.n})` + (Number.isFinite(p.ratio) ? `, ×${p.ratio.toFixed(2)}` : ""))],
+      link,
+    };
+  }
+
   // ---- rendering --------------------------------------------------------------------------
   function cell(td, a, onClick) {
     td.className = "st st-" + a.status;
@@ -368,8 +413,7 @@
         const wS = comb ? wI : wT, cov = trfCoverage(trf, h);
         const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
           name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wS, types), wS, "mm", 1, h) }));
-        const bl = trf.bl.filter((s) => s.ac === ac.key).map((s) => ({
-          name: s.bl.split("-").map((c) => trf.stations[c] || c).join("–"), a: assessBySystem(trfPts(trf, s, "v", "s", wS, types), wS, "mm", 1, h) }));
+        const blSeries = trf.bl.filter((s) => s.ac === ac.key);
         // AC-level: has the AC's SINEX series stopped while others went on?
         const lastAc = Math.max(-Infinity, ...trf.pos.filter((s) => s.ac === ac.key).map((s) => trf.sessions.mjd[s.i[s.i.length - 1]] ?? -Infinity));
         const lastAll = Math.max(-Infinity, ...cov.values());
@@ -378,7 +422,7 @@
           const st = lastAc >= wS.from - 120 ? "warn" : "none";
           const c = { status: st, text: `none since ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
           cells.push(c, { ...c });
-        } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), trfCell(bl, "baselines", "#bl?range=1095"));
+        } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?range=1095"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
       const overall = worst(cells.map((c) => c.status));
       if (overall === "none" && trf) { idle.push(ac.name); return null; }
@@ -409,7 +453,7 @@
     table("dash-acs", [["AC"], ["Status"], ...opsHead,
       ...EOP_COLS.filter((p) => data.params[p]).map((p) => [P(p), `${P(p)} vs IVS combined (IVS: vs C04): robust spread of the recent residuals in units of the earlier WRMS, or the rule that triggered (offset change, latest session)`]),
       ["Stations Up", "Median over stations of the robust spread of the recent Up residuals in units of the earlier WRMS"],
-      ["Baselines", "Median over baselines of the robust spread of the recent length residuals in units of the earlier WRMS"]], rows.map((r) => r.tr));
+      ["Baselines", `Baseline repeatability at ${REP_L} km (fitted curve), recent and its ratio to the two years before`]], rows.map((r) => r.tr));
     tiles("dash-ac-tiles", counts, "ACs");
     $("dash-acs-idle").textContent = idle.length ? `No recent data (EOP, combination or SINEX): ${idle.join(", ")}.` : "";
   }
@@ -473,9 +517,7 @@
         a.why.unshift(`${name} ${c.toUpperCase()}, IVS combined solution`);
         return a;
       });
-      const bls = trf.bl.filter((b) => b.ac === ivs && b.bl.split("-").includes(s.st)).map((b) => ({
-        name: b.bl.split("-").map((c) => trf.stations[c] || c).join("–"), a: assessBySystem(trfPts(trf, b, "v", "s", w, types), w, "mm", 1, h) }));
-      const blCell = trfCell(bls, "baselines", null);
+      const blCell = blRep(trf, trf.bl.filter((b) => b.ac === ivs && b.bl.split("-").includes(s.st)), w, types, h, REP_T.sta, null);
       // Same station in the AC solutions: if most ACs flag it, it is the station, not an AC.
       const acFlags = [];
       for (const p of trf.pos.filter((x) => x.st === s.st && x.ac !== ivs && f.acs.includes(x.ac))) {
@@ -511,7 +553,7 @@
     items.sort((p, q) => (q.rank - p.rank) || (q.n - p.n) || p.name.localeCompare(q.name));
     table("dash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Sessions in the recent window"],
       ["Up"], ["North"], ["East"],
-      ["Baselines", "Median over the station's baselines of the recent robust spread in units of the earlier WRMS (IVS combined)"],
+      ["Baselines", `Repeatability at ${REP_L} km of the station's baselines (fitted curve, IVS combined), recent and its ratio to the two years before`],
       ["ACs flagging Up", "AC solutions whose Up component is a problem for this station: many ACs means the station changed"],
       ...(ops && ops.reports ? [["Data yield", "Median share of the station's scheduled observations used in the official IVS analysis (recent sessions); lost = missed, not correlated or not used"]] : [])],
     items.map((x) => x.tr));
@@ -692,15 +734,15 @@
           }
         }
       }
+      // Baselines: the session's scatter as a repeatability curve over its baselines at REP_L km
+      // (|residual| / 0.6745 estimates σ per baseline; the robust fit takes the median).
       for (const s of trf.bl) {
         if (s.ac !== ivs) continue;
-        const { m, sc } = scaleOf(s, "v");
-        if (!(sc > 0)) continue;
         for (let k = 0; k < s.i.length; k++) {
           const i = s.i[k];
           if (!inRange(T.mjd[i], T.type[i])) continue;
           if (!blz.has(i)) blz.set(i, []);
-          blz.get(i).push(Math.abs(s.v[k] - m) / sc);
+          blz.get(i).push({ L: trf.baselines[s.bl], w: Math.abs(s.v[k]) / 0.6745 });
         }
       }
       // Network geometry: stations of the IVS combined solution, else the stations the master
@@ -731,7 +773,7 @@
         r.m.out = o.length; r.x.out = o.length ? "beyond 8 robust σ of the station's series:\n" + o.join("\n") : "no station beyond 8 robust σ in Up";
         r.t = r.t || {}; r.t.out = o.length ? o.map((x) => x.split(" Up")[0]).join(", ") : "0";
         const b = blz.get(i);
-        if (b && b.length >= 3) { r.m.bl = median(b); r.x.bl = `median |residual| of ${b.length} baselines: ${median(b).toFixed(2)} robust σ of each baseline`; }
+        if (b && b.length >= 5) { r.m.bl = repAt(fitRep(b)); r.x.bl = `${b.length} baselines: scatter of the session's length residuals at ${REP_L} km ${r.m.bl.toFixed(1)} mm (fitted √(a² + (b·L)²) to |residual| / 0.6745)`; }
       }
     }
     return [...rows.values()];
@@ -750,7 +792,7 @@
     ["c04", "EOP vs C04", "IVS combined minus C04, largest parameter in robust σ of the session type", null],
     ["sig", "Formal errors", "IVS combined EOP formal errors, median over parameters relative to the type median", (v) => `×${v.toFixed(2)}`],
     ["agree", "AC agreement", "Robust spread of the AC EOP solutions about their median, relative to the type median", (v) => `×${v.toFixed(2)}`],
-    ["bl", "Baselines", "Median |residual| of the session's baseline lengths in robust σ of each baseline", (v) => v.toFixed(2)],
+    ["bl", "Baselines", `Baseline repeatability of the session at ${REP_L} km [mm] (fitted curve over its baselines)`, (v) => `${v.toFixed(1)} mm`],
     ["out", "Station outliers", "Stations with an Up residual beyond 8 robust σ of their own series", null],
   ];
 
@@ -1059,10 +1101,11 @@
     if (trf) {
       const ty = new Set(f.types);
       const sta = trf.pos.filter((s) => s.ac === ivs).map((s) => ({ name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wT, ty), wT, "mm", 1, h) }));
-      const bl = trf.bl.filter((s) => s.ac === ivs).map((s) => ({ name: s.bl, a: assessBySystem(trfPts(trf, s, "v", "s", wT, ty), wT, "mm", 1, h) }));
-      for (const [label, c, link] of [["Stations (Up)", trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), "#sta?comp=u&range=1095"], ["Baselines", trfCell(bl, "baselines", "#bl?range=1095"), "#bl?range=1095"]]) {
-        items.push({ label, status: c.status, value: c.text, sub: "recent spread / earlier WRMS, median", why: c.why, link });
-      }
+      const c = trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095");
+      items.push({ label: "Stations (Up)", status: c.status, value: c.text, sub: "recent spread / earlier WRMS, median", why: c.why, link: c.link });
+      const b = blRep(trf, trf.bl.filter((s) => s.ac === ivs), wT, ty, h, REP_T.ac, "#bl?range=1095");
+      items.push({ label: `Baselines at ${REP_L} km`, status: b.status, value: b.text.split(" ×")[0],
+        sub: Number.isFinite(b.ratio) ? `×${b.ratio.toFixed(2)} the two years before` : "repeatability, fitted curve", why: b.why, link: b.link });
     }
     kpis("ivs-tiles", items);
     $("ivs-plot-note").textContent = `IVS combined minus ${refName}, each point one session, in units of the earlier robust scatter of the same ` +

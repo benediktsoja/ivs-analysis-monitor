@@ -118,8 +118,10 @@
           the earlier WRMS: <span class="st-icon">!</span> / <span class="st-icon">✕</span> when their robust spread
           reaches 2 / 3, their median (an offset change) 1.5 / 2.5, or the latest session 5 / 8. In a backtest over
           2022–2026 each rule flags about 3 % / 1 % of normal EOP series (the other rules: see DESIGN.md, Dashboard calibration). Legacy S/X and VGOS are judged separately, the
-          worse counts; ACs are compared with the IVS combination, the IVS combination with C04. Stations Up and Baselines:
-          median over the AC's stations/baselines, or more than 15 % / 30 % of them a problem.
+          worse counts; ACs are compared with the IVS combination, the IVS combination with C04. Stations Up:
+          median over the AC's stations, or more than 15 % / 30 % of them a problem. Baselines: the baseline
+          repeatability at 6000 km (curve √(a² + (b·L)²) fitted over the AC's baselines, as on the Baselines page),
+          recent against the two years before: <span class="st-icon">!</span> / <span class="st-icon">✕</span> from ×1.5 / ×1.8.
           With only one or two recent sessions only the latest is judged; an EOP series that stopped while other ACs
           delivered shows "none since". Delivery (sessions that at least 40 % of the ACs, and at least three, delivered): <span class="st-icon">!</span> the latest
           is missing or the delivered share dropped by 15 points, <span class="st-icon">✕</span> the latest three or 30 points.
@@ -135,8 +137,10 @@
           <table id="dash-sta" class="dash"><thead></thead><tbody></tbody></table>
         </div>
         <p class="note" id="dash-sta-idle"></p>
-        <p class="note">Position residuals (E/N/U about the linear trend w.r.t. ITRF2020-u2024) and baseline lengths of
-          the IVS combined solution, same rules as above. A jump or a changed antenna shows as an offset or WRMS
+        <p class="note">Position residuals (E/N/U about the linear trend w.r.t. ITRF2020-u2024) of the IVS combined
+          solution, same rules as above; Baselines: repeatability at 6000 km fitted over the station's baselines, recent
+          against the two years before, <span class="st-icon">!</span> / <span class="st-icon">✕</span> from ×1.8 / ×2.6
+          (fewer baselines, more scatter). A jump or a changed antenna shows as an offset or WRMS
           increase; when most AC solutions flag the station as well, the station changed, not an AC.</p>
       </section>
       <section class="card">
@@ -164,8 +168,9 @@
           97.5 % of them, <span class="st-icon">✕</span> worse than all of them; a station outlier is always at least
           <span class="st-icon">!</span>, two or more <span class="st-icon">✕</span>. ACs: number of AC solutions combined
           ("pending" before the combination). EOP vs C04, formal errors and AC agreement use the IVS combined EOP;
-          AC agreement is the robust spread of the AC solutions about their median. Baselines and station outliers use
-          the IVS combined SINEX. Obs used: share of the scheduled observations used in the official IVS analysis
+          AC agreement is the robust spread of the AC solutions about their median. Baselines: the session's
+          scatter at 6000 km from a repeatability curve fitted over its baselines (IVS combined SINEX); station
+          outliers use the IVS combined SINEX too. Obs used: share of the scheduled observations used in the official IVS analysis
           (session analysis report). Network: stations and east–west extent (degrees of longitude the network spans,
           from the IVS combined SINEX, else the master schedule); <span class="st-icon">!</span> when smaller than 90 % of
           the earlier sessions of the type. It is context, not counted in the status: a flagged EOP value in a weak network
@@ -352,10 +357,12 @@
           </table>
         </div>
         <p class="note">Baseline lengths from each AC session solution (independent of the datum), residuals about
-          a linear trend per baseline and AC (fitted 2020 onwards). WRMS in the selected period, baselines with at
+          a linear trend per baseline and AC (fitted 2020 onwards). WRMS of these residuals (about zero, as on the
+          dashboard) in the selected period, baselines with at
           least 5 sessions; with outlier rejection on, sessions beyond 5 robust standard deviations are not used.
-          R1, R4 and VO sessions are evaluated and fitted separately:
-          WRMS = √(a² + (b·L)²), robust (least absolute deviations). Click a column header to sort.</p>
+          R1, R4 and VO sessions are evaluated and fitted separately: WRMS = √(a² + (b·L)²) over the baselines, robust
+          (least absolute deviations); the repeatability is that curve at 6000 km, the same number on every page and in the
+          dashboard. Click a column header to sort.</p>
       </section>
       <section class="card">
         <h2>WRMS vs baseline length</h2>

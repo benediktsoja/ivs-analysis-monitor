@@ -30,7 +30,11 @@
       }
     }
     const st = summarize(pts.map((p) => p.v), pts.map((p) => p.s));
-    return { pts, st, dropped };
+    // weighted RMS about zero: the residuals are already about each series' trend (the
+    // baseline repeatability uses this, as the dashboard, so the numbers agree)
+    let sw = 0, sr = 0;
+    for (const p of pts) if (p.s > 0) { const w = 1 / (p.s * p.s); sw += w; sr += w * p.v * p.v; }
+    return { pts, st, dropped, rms0: sw ? Math.sqrt(sr / sw) : NaN };
   }
 
   const acList = (trf, f) => trf.acs.filter((a) => f.acs.includes(a.key));
@@ -69,6 +73,7 @@
         const td = document.createElement("td");
         td.textContent = c;
         if (r.tips && r.tips[k]) td.title = r.tips[k];
+        if (r.cls && r.cls[k]) td.className = r.cls[k];
         tr.append(td);
       });
       tb.append(tr);
@@ -259,46 +264,7 @@
   }
 
   // ---- Baselines --------------------------------------------------------------------
-  // WRMS = sqrt(a² + (b·L)²), fitted robustly (least absolute deviations) on a grid:
-  // a 0–30 mm in 0.25 mm steps, b 0–15 ppb in 0.05 ppb steps. Single bad baselines would
-  // otherwise dominate a least-squares fit. Searched coarse (1 mm, 0.25 ppb) then fine around
-  // the best coarse points (±2 coarse steps); same minimum as the full grid (tests/test_site_fit.py).
-  // Cached by the exact input (every baseline's length and WRMS): other data, period or filters
-  // give another key, so a cached fit can never be stale; the cache lives only in the open page.
-  const fitCache = new Map();
-  const FIT_TOP = 8;
-  function fitAB(points) {
-    if (points.length < 5) return null;
-    const key = points.map((p) => p.L + ":" + p.w).join(",");
-    if (fitCache.has(key)) return fitCache.get(key);
-    const cost = (ia, ib) => {
-      const a2 = (ia * 0.25) ** 2, b = ib * 0.05e-3;  // a mm, b mm per km
-      let c = 0;
-      for (const p of points) c += Math.abs(p.w - Math.sqrt(a2 + (b * p.L) ** 2));
-      return c;
-    };
-    // coarse grid; then the fine grid around each of the TOP best coarse points (the cost surface
-    // is flat along a–b trade-offs, a single neighbourhood can miss the fine minimum)
-    const coarse = [];
-    for (let ia = 0; ia <= 120; ia += 4) for (let ib = 0; ib <= 300; ib += 5) coarse.push({ ia, ib, c: cost(ia, ib) });
-    coarse.sort((p, q) => p.c - q.c);
-    const seen = new Set();
-    let fine = null;
-    for (const cp of coarse.slice(0, FIT_TOP)) {
-      for (let ia = Math.max(0, cp.ia - 8); ia <= Math.min(120, cp.ia + 8); ia++) for (let ib = Math.max(0, cp.ib - 10); ib <= Math.min(300, cp.ib + 10); ib++) {
-        const k = ia * 1000 + ib;
-        if (seen.has(k)) continue;
-        seen.add(k);
-        const c = cost(ia, ib);
-        // ties: the smaller a, then b, as the full row-by-row grid search keeps the first minimum
-        if (!fine || c < fine.c || (c === fine.c && (ia < fine.ia || (ia === fine.ia && ib < fine.ib)))) fine = { ia, ib, c };
-      }
-    }
-    const out = { a: fine.ia * 0.25, b: fine.ib * 0.05e-3, cost: fine.c };  // a mm, b mm/km (×1000 = ppb)
-    if (fitCache.size > 500) fitCache.clear();
-    fitCache.set(key, out);
-    return out;
-  }
+  const fitAB = window.IvsStats.fitRep, REP_L = window.IvsStats.REP_L, repAt = window.IvsStats.repAt;
 
   function renderBaselines(trf, f, h) {
     const acs = acList(trf, f);
@@ -311,7 +277,7 @@
       for (const s of trf.bl) {
         if (!per.has(s.ac)) continue;
         const w = window_(trf, s, fs, "v", "s");
-        if (w.st && w.st.n >= MIN_N) per.get(s.ac)[sys.key].push({ bl: s.bl, L: trf.baselines[s.bl], w: w.st.wrms, n: w.st.n });
+        if (w.st && w.st.n >= MIN_N) per.get(s.ac)[sys.key].push({ bl: s.bl, L: trf.baselines[s.bl], w: w.rms0, n: w.st.n });
       }
     }
     blChoices = new Map(acs.map((a) => [a.key, [...new Set(systems.flatMap((sys) => per.get(a.key)[sys.key].map((x) => x.bl)))]]));
@@ -324,21 +290,25 @@
     const th = (text, attrs = {}) => { const e = document.createElement("th"); e.textContent = text; Object.assign(e, attrs); return e; };
     r1.append(th("", {}));
     r2.append(th("AC"));
+    // one column group per session type, separated by a rule and the type's colour
     for (const sys of systems) {
-      const g = th(sys.name, { colSpan: 4 });
-      g.className = "group";
+      const g = th(sys.name, { colSpan: 2 });
+      g.className = "group gstart";
+      g.style.borderTop = `3px solid ${sys.color}`;
       r1.append(g);
-      ["Baselines", "a [mm]", "b [ppb]", "Median WRMS [mm]"].forEach((t) => r2.append(th(t)));
+      r2.append(th(`${REP_L} km [mm]`, { className: "gstart", title: `Baseline length repeatability at ${REP_L} km from the fitted curve √(a² + (b·L)²)` }),
+        th("Baselines", { title: "Baselines with at least 5 sessions in the selection" }));
     }
     head.append(r1, r2);
+    const cls = ["", ...systems.flatMap(() => ["gstart", ""])];
     fillTable("bl-summary", acs.map((a) => {
       const keys = [a.name], cells = [a.name];
       for (const sys of systems) {
-        const p = per.get(a.key)[sys.key], ft = fits.get(a.key)[sys.key], med = median(p.map((x) => x.w));
-        keys.push(p.length, ft ? ft.a : NaN, ft ? ft.b * 1000 : NaN, med);
-        cells.push(String(p.length), ft ? ft.a.toFixed(1) : "–", ft ? (ft.b * 1000).toFixed(2) : "–", h.fmt(med, 1));
+        const p = per.get(a.key)[sys.key], rep = repAt(fits.get(a.key)[sys.key]);
+        keys.push(rep, p.length);
+        cells.push(h.fmt(rep, 1), String(p.length));
       }
-      return { combined: a.key === trf.combined_ac, keys, cells };
+      return { combined: a.key === trf.combined_ac, keys, cells, cls };
     }));
 
     const count = (a) => systems.reduce((n, sys) => n + per.get(a.key)[sys.key].length, 0);
@@ -403,7 +373,7 @@
         }
         // one line per session type: coloured marker, then text in ink (identity is not colour alone)
         labels.push(`<span style="color:${sys.color}">●</span> ${sys.name} ` +
-          (ft ? `${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb` : `${p.length} baselines`) + (off ? ` · ${off} ▲` : ""));
+          (ft ? `${repAt(ft).toFixed(1)} mm at ${REP_L} km` : `${p.length} baselines`) + (off ? ` · ${off} ▲` : ""));
       }
       annotations.push({
         text: `<b>${a.name}</b>`,
@@ -448,11 +418,11 @@
       for (const s of trf.bl) {
         if (s.ac !== trf.combined_ac) continue;
         const w = window_(trf, s, fs, "v", "s");
-        if (w.st && w.st.n >= MIN_N) p.push({ bl: s.bl, L: trf.baselines[s.bl], w: w.st.wrms, n: w.st.n });
+        if (w.st && w.st.n >= MIN_N) p.push({ bl: s.bl, L: trf.baselines[s.bl], w: w.rms0, n: w.st.n });
       }
       if (!p.length) continue;
       const ft = fitAB(p);
-      const fitTxt = ft ? ` · ${ft.a.toFixed(1)} mm + ${(ft.b * 1000).toFixed(2)} ppb · ${p.length} baselines` : ` · ${p.length} baselines`;
+      const fitTxt = ft ? ` · ${repAt(ft).toFixed(1)} mm at ${REP_L} km · ${p.length} baselines` : ` · ${p.length} baselines`;
       traces.push({ type: "scatter", mode: "markers", name: sys.name + fitTxt, legendgroup: sys.key,
         x: p.map((q) => q.L), y: p.map((q) => q.w), marker: { color: sys.color, size: 7 },
         customdata: p.map((q) => [blName(trf, q.bl), q.n, trf.combined_ac, q.bl, q.w]),
