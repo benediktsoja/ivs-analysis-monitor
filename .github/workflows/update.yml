@@ -10,8 +10,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -31,24 +29,26 @@ jobs:
       # Pushes (code changes) rebuild from the cached data and skip the slow fetch (~5 min,
       # ccivs needs paced requests); the daily schedule and manual runs fetch new products
       # and save the updated cache.
-      - name: Restore raw-data mirror (read only)
-        if: github.event_name == 'push'
+      - name: Restore raw-data mirror
         uses: actions/cache/restore@v4
         with:
           path: data/raw
           key: raw-${{ github.run_id }}
           restore-keys: raw-
-      - name: Restore and update raw-data mirror
-        if: github.event_name != 'push'
-        uses: actions/cache@v4
-        with:
-          path: data/raw
-          key: raw-${{ github.run_id }}
-          restore-keys: raw-
       - name: Fetch new products
+        id: fetch
         if: github.event_name != 'push'
         run: python -m ivsmon fetch
         continue-on-error: true
+        # a first fetch into an empty cache takes longer than one job: stop in time, save what
+        # was fetched (downloads are atomic) and continue on the next run
+        timeout-minutes: 100
+      - name: Save raw-data mirror
+        if: always() && steps.fetch.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
       - name: Build site data
         run: python -m ivsmon build
       - name: Version the static assets
@@ -61,6 +61,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

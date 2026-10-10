@@ -52,7 +52,7 @@
     const m = median(c0), c = c0.map((x) => x - m);
     if (!r2.some((x) => x > 0)) return rstd(c.map((x, k) => x / f[k]));
     const g = (k) => rstd(c.map((x, j) => x / Math.sqrt(k * k * f[j] * f[j] + r2[j])));
-    if (g(0) <= 1) return 0;
+    if (!(g(0) > 1)) return 0;
     let lo = 0, hi = 1;
     while (g(hi) > 1 && hi < 1e6) hi *= 2;
     for (let it = 0; it < 60; it++) {
@@ -62,5 +62,21 @@
     return 0.5 * (lo + hi);
   }
 
-  return { summarize, median, errorScale };
+  // Table sorting (not a statistic): strings by locale, numbers ascending/descending, missing
+  // values (NaN, null) always last.
+  function compare(x, y, asc) {
+    if (typeof x === "string" || typeof y === "string") { const c = String(x).localeCompare(String(y)); return asc ? c : -c; }
+    const fx = Number.isFinite(x), fy = Number.isFinite(y);
+    if (!fx || !fy) return fx ? -1 : fy ? 1 : 0;
+    return asc ? x - y : y - x;
+  }
+  // Linear-interpolation quantile of the finite values (as numpy's default).
+  function quantile(xs, q) {
+    const a = xs.filter(Number.isFinite).sort((p, r) => p - r);
+    if (!a.length) return NaN;
+    const pos = (a.length - 1) * q, lo = Math.floor(pos);
+    return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (pos - lo);
+  }
+
+  return { summarize, median, errorScale, compare, quantile };
 });

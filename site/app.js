@@ -8,6 +8,18 @@
   const dateToMjd = (d) => d.getTime() / 86400e3 + MJD_UNIX0;
   const $ = (id) => document.getElementById(id);
 
+  // Views write "No data …" messages into a plot div; drawing into it later must remove them
+  // (Plotly.react leaves foreign children in place).
+  if (window.Plotly && !Plotly.react.cleans) {
+    const react = Plotly.react;
+    Plotly.react = function (div, ...rest) {
+      const el = typeof div === "string" ? document.getElementById(div) : div;
+      if (el) for (const n of [...el.childNodes]) if (n.nodeType === 3 || (n.nodeType === 1 && !n.classList.contains("plot-container") && !n.classList.contains("svg-container"))) n.remove();
+      return react.call(this, el || div, ...rest);
+    };
+    Plotly.react.cleans = true;
+  }
+
   let data, ops = null, eopi = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -190,7 +202,7 @@
       for (let k = 0; k < s.i.length; k++) {
         const i = s.i[k], m = S.mjd[i];
         if (m < f.from || m >= f.to || !types.has(S.type[i])) continue;
-        if (s.v[k] === null) continue;
+        if (s.v[k] === null || !(s.e[k] > 0)) continue;  // without a sigma a point is not in the statistics
         pts.push({ mjd: m, code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k], f: s.f[k] });
       }
       let st = summarize(pts.map((p) => p.v), pts.map((p) => p.e));
@@ -300,7 +312,15 @@
   // separately (their noise levels differ).
   const VGOS_TYPES = new Set(["VO"]);
   const INT_VIEWS = new Set(["idash", "int", "iops"]);
+  // cached per theme (getComputedStyle is slow and this runs for thousands of series)
+  let obsCache = null;
   function obsSystems() {
+    const key = (document.documentElement.dataset.theme || "auto") + matchMedia("(prefers-color-scheme: dark)").matches;
+    if (obsCache && obsCache.key === key) return obsCache.list;
+    obsCache = { key, list: obsSystemsNow() };
+    return obsCache.list;
+  }
+  function obsSystemsNow() {
     return [
       { key: "legacy", name: "Legacy S/X", color: css("--legacy"), soft: css("--series-soft"), has: (t) => !VGOS_TYPES.has(t) },
       { key: "vgos", name: "VGOS", color: css("--vgos"), soft: css("--vgos-soft"), has: (t) => VGOS_TYPES.has(t) },
@@ -424,7 +444,20 @@
     Plotly.react("c-series", traces, layout, config);
   }
 
+  // A failing view shows its error in place and leaves the rest of the page (and the next view) intact.
   function render() {
+    try { renderView(); } catch (e) {
+      console.error(e);
+      const sec = document.querySelector(`[data-view~="${view}"] .card`);
+      if (sec) {
+        let p = sec.querySelector(".render-error");
+        if (!p) { p = document.createElement("p"); p.className = "note render-error flag"; sec.prepend(p); }
+        p.textContent = `This view could not be drawn for the current selection (${e.message}).`;
+      }
+    }
+  }
+  function renderView() {
+    document.querySelectorAll(".render-error").forEach((p) => p.remove());
     if (view === "eop" || view === "int") { setRefOptions(view, wantRef); wantRef = null; }
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
@@ -452,6 +485,7 @@
     }
     if (view === "sta" || view === "bl") {
       if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
+      if (trfError) showTrfError();
       // Station and baseline data are large; load them the first time one of these tabs opens.
       loadTrf();
       return;
@@ -466,9 +500,21 @@
     renderSeries(rows, unit);
   }
 
+  let trfError = "";
   function loadTrf() {
-    trfLoading = trfLoading || load("data/trf.json").then((d) => { trf = d; render(); })
-      .catch((e) => { trfLoading = null; document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/trf.json (" + e.message + ")."; });
+    trfLoading = trfLoading || load("data/trf.json").then((d) => { trf = d; trfError = ""; render(); })
+      .catch((e) => {
+        // the dashboard renders without it; Stations/Baselines say so in their first card
+        trfLoading = null; trfError = "Could not load data/trf.json (" + e.message + ").";
+        if (view === "sta" || view === "bl") showTrfError();
+      });
+  }
+  function showTrfError() {
+    const sec = document.querySelector(`[data-view="${view}"] .card`);
+    if (!sec) return;
+    let p = sec.querySelector(".trf-error");
+    if (!p) { p = document.createElement("p"); p.className = "note trf-error flag"; sec.prepend(p); }
+    p.textContent = trfError;
   }
 
   // ---- manual fetch: dispatch the update workflow through the GitHub API ---------------------

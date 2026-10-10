@@ -20,11 +20,7 @@
   function table(id, head, rows, defaultSort) {
     const t = $(id);
     const st = sortState[id] || defaultSort;
-    if (st) rows.sort((a, b) => {
-      const x = a.keys[st.col], y = b.keys[st.col];
-      const c = typeof x === "string" ? x.localeCompare(y) : (Number.isFinite(x) ? x : -Infinity) - (Number.isFinite(y) ? y : -Infinity);
-      return st.asc ? c : -c;
-    });
+    if (st) rows.sort((a, b) => window.IvsStats.compare(a.keys[st.col], b.keys[st.col], st.asc));
     const tr = document.createElement("tr");
     head.forEach(([label, title], k) => {
       const th = document.createElement("th");
@@ -95,7 +91,7 @@
     const latRow = (name, get, rel) => {
       const v = correlated.map((i) => [i, get(M.code[i])]).filter(([, t]) => Number.isFinite(t)).map(([i, t]) => hrs(t, i));
       const a = rel ? correlated.map((i) => [get(M.code[i]), L.db[M.code[i]]]).filter(([t, b]) => Number.isFinite(t) && Number.isFinite(b)).map(([t, b]) => 24 * (t - b)) : [];
-      const q = (x, p) => { const y = x.slice().sort((m, n) => m - n); return y.length ? y[Math.min(y.length - 1, Math.floor(p * y.length))] : NaN; };
+      const q = window.IvsStats.quantile;
       const w24 = pct(v.filter((x) => x <= 24).length, v.length);
       return {
         keys: [rel ? name : " " + name, v.length, median(v), q(v, 0.9), w24, rel ? median(a) : NaN],  // database first

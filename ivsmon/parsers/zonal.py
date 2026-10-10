@@ -18,7 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 # Multipliers of the Delaunay arguments (l, l', F, D, Omega) and amplitude in 1e-7 s of UT1
-# (sine term; the correction is -k*amp*sin(arg)), Yoder et al. 1981, Table 1, 62 terms.
+# (sine term; ut1_zonal returns +k*amp*sin(arg), the tidal UT1 variation that is removed before and restored after interpolation), Yoder et al. 1981, Table 1, 62 terms.
 _TERMS = np.array([
     ( 1,  0,  2,  2,  2,      -25.0),
     ( 2,  0,  2,  0,  1,      -43.0),

@@ -25,7 +25,8 @@ def sessions(path: Path | str) -> list[dict]:
     for cls, body in _ROW.findall(Path(path).read_text(errors="replace")):
         cells = {}
         for c, v in _TD.findall(body):
-            cells.setdefault(c.split()[0], (c, v))
+            if c.split():
+                cells.setdefault(c.split()[0], (c, v))
         typ, code = _text(cells.get("session-type", ("", ""))[1]), _text(cells.get("session-id", ("", ""))[1])
         if not re.fullmatch(r"[A-Z0-9]+(?:-[A-Z0-9]+)+", typ) or not re.fullmatch(r"[A-Z0-9]+", code):
             continue

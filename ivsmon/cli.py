@@ -36,18 +36,19 @@ def cmd_fetch(cfg, args) -> int:
     except Exception as exc:
         logging.error("latency listings: %s", exc)
         failed.append("opar_latency")
+    if not args.skip_trf:
+        try:
+            _fetch_trf(cfg, args)
+        except Exception as exc:
+            logging.error("trf: %s", exc)
+            failed.append("sinex")
     # When the mirror was last refreshed (shown on the site, so a missed update is visible).
     import json
     from datetime import datetime, timezone
     args.data.mkdir(parents=True, exist_ok=True)
     (args.data / "fetched.json").write_text(json.dumps(
         {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "failed": failed}))
-    if not args.skip_trf:
-        try:
-            _fetch_trf(cfg, args)
-        except Exception as exc:
-            logging.error("trf: %s", exc)
-    return 1 if len(failed) == len(cfg.sources) else 0
+    return 1 if len(failed) >= len(cfg.sources) else 0
 
 
 def _protocol_files(cfg, folder: Path) -> dict[str, dict[str, str]]:
@@ -58,7 +59,7 @@ def _protocol_files(cfg, folder: Path) -> dict[str, dict[str, str]]:
     for path in folder.glob("mail_*.txt") if folder.exists() else []:
         try:
             p = ccivs.parse_protocol(path.read_text(encoding="latin-1"))
-        except ValueError:
+        except (ValueError, IndexError):
             continue
         out[p.session] = {cfg.ac_key(code): c.snx for code, c in p.acs.items() if cfg.ac_key(code)}
     return out
@@ -93,15 +94,22 @@ def cmd_build(cfg, args) -> int:
     from .parsers import c04 as c04_mod
     from .parsers import eoxy
 
-    files = sorted((args.data / "ccivs_rapid").glob("*.eoxy"))
+    # newest series per AC: a renamed series (asi25r1X -> asi26r1X) leaves the old file in the
+    # mirror, and both cover the whole period
+    newest: dict[str, Path] = {}
+    for f in sorted((args.data / "ccivs_rapid").glob("*.eoxy")):
+        key = cfg.ac_key(eoxy.ac_from_filename(f.name)) or eoxy.ac_from_filename(f.name)
+        if key not in newest or f.name > newest[key].name:
+            newest[key] = f
+    files = sorted(newest.values())
     if not files:
         logging.error("build: no eoxy files in %s; run `fetch` first", args.data / "ccivs_rapid")
         return 2
     start = (cfg.start_date - date(1858, 11, 17)).days
     records = []
     for f in files:
-        ac = eoxy.ac_from_filename(f.name)
-        if ac not in cfg.analysis_centres:
+        ac = cfg.ac_key(eoxy.ac_from_filename(f.name))
+        if ac is None:
             logging.warning("build: skipping %s (AC %r not in config)", f.name, ac)
             continue
         records += [r for r in eoxy.read(f, ac) if r.mjd >= start]
@@ -121,8 +129,11 @@ def cmd_build(cfg, args) -> int:
     for _, fname in _targets(cfg, "finals"):
         path = args.data / "finals" / fname
         if path.exists():
-            refs["FINALS"] = finals_mod.read(path)
-            break
+            try:
+                refs["FINALS"] = finals_mod.read(path)
+                break
+            except (OSError, ValueError, IndexError) as e:
+                logging.warning("build: %s: %s", path, e)
     if not refs:
         logging.warning("build: no USNO finals2000A file, USNO finals2000A comparison skipped")
 

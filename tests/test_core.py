@@ -55,6 +55,10 @@ def test_js_stats_match_python():
 SCALE_V = [12.0, -30.0, 5.0, 44.0, -8.0, 20.0, 2.0, -15.0]
 SCALE_F = [10.0, 12.0, 8.0, 15.0, 9.0, 11.0, 10.0, 13.0]
 SCALE_T = [14.0, 15.0, 11.0, 18.0, 12.0, 13.0, 15.0, 16.0]
+# some entries without a reference error (sigma = formal): Python and JS once differed here
+MIX_V = [12.0, -30.0, 5.0, 44.0, -8.0, 20.0, 2.0, -15.0, 3.0]
+MIX_F = [10.0, 12.0, 8.0, 15.0, 9.0, 11.0, 10.0, 13.0, 10.0]
+MIX_T = [10.0, 12.0, 8.0, 15.0, 9.0, 200.0, 200.0, 200.0, 200.0]
 
 
 def test_error_scale():
@@ -75,11 +79,13 @@ def test_js_error_scale_matches_python():
     script = (
         "const S=require(process.argv[1]);"
         f"console.log(JSON.stringify([S.errorScale({json.dumps(SCALE_V)},{json.dumps(SCALE_F)},{json.dumps(SCALE_T)}),"
-        f"S.errorScale({json.dumps(SCALE_V)},{json.dumps(SCALE_F)})]))"
+        f"S.errorScale({json.dumps(SCALE_V)},{json.dumps(SCALE_F)}),"
+        f"S.errorScale({json.dumps(MIX_V)},{json.dumps(MIX_F)},{json.dumps(MIX_T)})]))"
     )
     out = subprocess.run([node, "-e", script, str(ROOT / "site" / "stats.js")],
                          capture_output=True, text=True, check=True).stdout
     js = json.loads(out)
+    assert js[2] == pytest.approx(stats.error_scale(MIX_V, MIX_F, MIX_T), rel=1e-9)
     assert js[0] == pytest.approx(stats.error_scale(SCALE_V, SCALE_F, SCALE_T), rel=1e-9)
     assert js[1] == pytest.approx(stats.error_scale(SCALE_V, SCALE_F), rel=1e-9)
     assert js[0] > 0

@@ -83,7 +83,9 @@ least absolute deviations).
 
 SINEX note: when an AC provides normal equations, the system solves them under minimal
 no-net-translation/no-net-rotation (NNT/NNR) conditions. When it provides a solution with
-constraints, the constraints are removed first. This makes positions comparable across ACs.
+constraints (BKG), the solution is used as given (constraints are not removed) and aligned to
+ITRF2020-u2024 with the same NNT/NNR conditions over the datum stations; baseline lengths do not
+depend on the datum. Solutions whose covariance has negative variances are rejected.
 
 ## Architecture
 
@@ -156,7 +158,7 @@ be traceable to real events.
 | Sessions: EOP vs C04, AC agreement, obs used, baselines, stations | 2–4 % | 1–2 % | per-type percentiles (97.5 % / worst) |
 | Sessions: formal errors | 7 % | 6 % | real: IVS combined EOP formal errors grew ×3–8 from mid-2025 |
 | Sessions: network (context only) | 10 % | – | by design: smaller than 90 % of the type |
-| Session types: sessions, station outliers | 0–2 % | 0–2 % | binomial test against the earlier rate (was 43 % / 13 %) |
+| Session types: sessions, station outliers | 0–2 % | 0–2 % | binomial test: sessions against the backtest rates (10 % problem, 28 % check), outliers against the type's earlier share (was 43 % / 13 %) |
 | Session types: medians vs earlier 75/90 % | 2–23 % | 0–17 % | flags only persistent changes (formal errors, baselines) |
 | AC combined (in time, not combined) | 4 % | 8 % | binomial (was 21 % / 18 %); problems: ACs repeatedly left out |
 | Station data yield | 3 % | 6 % | problems: stations down (median yield 0) |

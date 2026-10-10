@@ -73,9 +73,9 @@ def read(path: Path | str) -> C04:
 
 
 def _leap_steps(ut1_utc: np.ndarray) -> np.ndarray:
-    """Cumulative leap-second steps (+1 s each) found as jumps in UT1-UTC."""
+    """Cumulative leap-second steps (±1 s each) found as jumps in UT1-UTC."""
     jumps = np.diff(ut1_utc)
-    leaps = np.where(jumps > 0.5, 1.0, 0.0)
+    leaps = np.where(jumps > 0.5, 1.0, np.where(jumps < -0.5, -1.0, 0.0))  # a negative leap second too
     return np.concatenate([[0.0], np.cumsum(leaps)])
 
 

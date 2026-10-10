@@ -249,9 +249,17 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
     pos = defaultdict(list)   # (ac, station) -> [(session idx, mjd, dENU mm, sENU mm)]
     frame = defaultdict(list)  # ac -> [(session idx, Helmert parameters, sigmas, datum stations)]
     bl = defaultdict(list)    # (ac, a, b) -> [(session idx, mjd, length m, sigma mm, ITRF length m or nan)]
-    skipped = 0
+    skipped = invalid = 0
     for d in extracts:
         x, C, codes = d["xyz"], d["cov"], d["codes"]
+        # A covariance with negative variances (an ill-conditioned solve) is not a solution.
+        try:
+            ev = np.linalg.eigvalsh(0.5 * (C + C.T)) if np.isfinite(C).all() else None
+        except np.linalg.LinAlgError:
+            ev = None
+        if ev is None or ev.min() < -1e-6 * max(ev.max(), 0):
+            invalid += 1
+            continue
         sig = np.sqrt(np.abs(np.diag(C))).reshape(-1, 3).max(axis=1)
         ok = sig < SINGULAR * np.median(sig)  # stations without enough observations come out singular
         r = [ref.at(c, d["epoch"], d["domes"].get(c)) if ok[i] else None for i, c in enumerate(codes)]
@@ -271,6 +279,11 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
             xa, Ca = aligned
             if len(datum) >= MIN_HELMERT:
                 hp, hs = helmert(x, C, refx, datum)
+                if d.get("method") != "estimate":
+                    # normal equations are solved here with NNT/NNR to the a priori: translation and
+                    # rotation are our datum, not the AC's; only the scale is the AC's
+                    hp[:6] = np.nan
+                    hs[:6] = np.nan
                 frame[d["ac"]].append((sindex[d["session"]], hp, hs, len(datum)))
             # stations still far from ITRF2020-u2024 after alignment are broken: no baselines either
             for i, v in enumerate(r):
@@ -304,10 +317,12 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
                     bl[(d["ac"], a, b)].append((sindex[d["session"]], d["epoch"], L, sig, l_ref))
     if skipped:
         log.info("trf: %d solutions without 3 consistent ITRF2020-u2024 stations (positions skipped)", skipped)
+    if invalid:
+        log.info("trf: %d solutions with negative variances in the covariance (skipped)", invalid)
 
     r1 = lambda a: [round(float(v), 1) for v in a]
     r2 = lambda a: [round(float(v), 2) for v in a]  # sigmas: 0.1 mm would round precise points to 0
-    rf = lambda k, a: [round(float(v), 4 if k[0] == "r" else 2) for v in a]  # rotations in mas
+    rf = lambda k, a: [round(float(v), 4 if k[0] == "r" else 2) if np.isfinite(v) else None for v in a]  # rotations in mas
     pos_series = []
     for (ac, st), rows in pos.items():
         if len(rows) < min_sessions:

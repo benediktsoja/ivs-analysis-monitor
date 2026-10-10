@@ -45,7 +45,7 @@ def build(cfg: Config, protocol_dir: Path, timeliness_html: Path | None,
     for path in sorted(protocol_dir.glob("mail_*.txt")) if protocol_dir.exists() else []:
         try:
             p = ccivs.parse_protocol(path.read_text(encoding="latin-1"))
-        except ValueError:
+        except (ValueError, IndexError):
             log.warning("ops: cannot parse %s", path.name)
             continue
         if cfg.session_type(p.session):
@@ -64,8 +64,14 @@ def build(cfg: Config, protocol_dir: Path, timeliness_html: Path | None,
     index = {s: i for i, s in enumerate(codes)}
 
     arrival: dict[tuple[str, str], date] = {}
+    rows = []
     if timeliness_html and timeliness_html.exists():
-        for col, session, day in ccivs.parse_timeliness(timeliness_html.read_text(encoding="latin-1")):
+        try:
+            rows = ccivs.parse_timeliness(timeliness_html.read_text(encoding="latin-1"))
+        except (ValueError, IndexError) as e:  # e.g. a maintenance page served as 200
+            log.warning("ops: cannot parse %s: %s", timeliness_html.name, e)
+    if rows:
+        for col, session, day in rows:
             ac = cfg.ac_key(col)
             if ac and ac != cfg.combined_ac and session in index:
                 key = (session, ac)

@@ -53,11 +53,7 @@
         sc: mean(combined.map((x) => num(x.sc))), scs: std(combined.map((x) => num(x.sc))),
       };
     });
-    items.sort((a, b) => {
-      const x = a[sort.k], y = b[sort.k];
-      const c = typeof x === "string" ? x.localeCompare(y) : (Number.isFinite(x) ? x : -Infinity) - (Number.isFinite(y) ? y : -Infinity);
-      return sort.asc ? c : -c;
-    });
+    items.sort((a, b) => window.IvsStats.compare(a[sort.k], b[sort.k], sort.asc));
     document.querySelectorAll("#ops-stats th").forEach((th) => {
       th.classList.toggle("sorted", th.dataset.k === sort.k);
       th.classList.toggle("asc", th.dataset.k === sort.k && sort.asc);

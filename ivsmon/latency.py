@@ -61,30 +61,40 @@ def fetch(cfg: Config, data: Path, delay: float = 0.5) -> int:
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
     client = _Client(delay)
     n = 0
-    root = client.get(INT_SINEX)
-    root.raise_for_status()
-    (dest / "int_sinex.html").write_text(root.text)
-    first = cfg.start_date.year
-    for name, mjd in listing(root.text):
-        m = _DIR.match(name)
-        # series directories still written to since the start date; refetch only when changed
-        if not m or mjd < (datetime(first, 1, 1, tzinfo=timezone.utc) - _MJD0).days or state.get(name) == mjd:
-            continue
-        r = client.get(INT_SINEX + name)
-        if r.status_code == 200:
-            (dest / f"int_sinex_{name.strip('/')}.html").write_text(r.text)
-            state[name] = mjd
-            n += 1
-    this_year = datetime.now(timezone.utc).year
-    for year in range(first, this_year + 1):
-        path = dest / f"vgosdb_{year}.html"
-        if path.exists() and year < this_year - 1:
-            continue
-        r = client.get(VGOSDB.format(year=year))
-        if r.status_code == 200:
-            path.write_text(r.text)
-            n += 1
-    state_path.write_text(json.dumps(state, indent=0))
+    try:
+        root = client.get(INT_SINEX)
+        root.raise_for_status()
+        (dest / "int_sinex.html").write_text(root.text)
+        first = cfg.start_date.year
+        for name, mjd in listing(root.text):
+            m = _DIR.match(name)
+            # series directories still written to since the start date; refetch only when changed
+            if not m or mjd < (datetime(first, 1, 1, tzinfo=timezone.utc) - _MJD0).days or state.get(name) == mjd:
+                continue
+            try:
+                r = client.get(INT_SINEX + name)
+            except Exception as exc:  # one listing must not stop the others
+                log.warning("latency: %s: %s", name, exc)
+                continue
+            if r.status_code == 200:
+                (dest / f"int_sinex_{name.strip('/')}.html").write_text(r.text)
+                state[name] = mjd
+                n += 1
+        this_year = datetime.now(timezone.utc).year
+        for year in range(first, this_year + 1):
+            path = dest / f"vgosdb_{year}.html"
+            if path.exists() and year < this_year - 1:
+                continue
+            try:
+                r = client.get(VGOSDB.format(year=year))
+            except Exception as exc:
+                log.warning("latency: vgosdb %d: %s", year, exc)
+                continue
+            if r.status_code == 200:
+                path.write_text(r.text)
+                n += 1
+    finally:
+        state_path.write_text(json.dumps(state, indent=0))
     log.info("latency: %d OPAR listings fetched", n)
     return n
 

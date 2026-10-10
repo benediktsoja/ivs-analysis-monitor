@@ -62,7 +62,11 @@ MIN_SCALE = 5
 
 
 def _rstd(x):
-    return 1.4826 * float(np.median(np.abs(x)))
+    # non-finite values (k = 0 with no reference error: division by zero) are left out, as in
+    # site/stats.js, whose median ignores them
+    a = np.abs(np.asarray(x, dtype=float))
+    a = a[np.isfinite(a)]
+    return 1.4826 * float(np.median(a)) if a.size else float("nan")
 
 
 def error_scale(values, formal, sigmas=None) -> float:
@@ -77,8 +81,10 @@ def error_scale(values, formal, sigmas=None) -> float:
     r2 = np.where(np.isfinite(t), np.maximum(t**2 - f**2, 0.0), 0.0)
     if not (r2 > 0).any():
         return _rstd(c / f)
-    g = lambda k: _rstd(c / np.sqrt(k * k * f * f + r2))
-    if g(0.0) <= 1.0:
+    def g(k):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return _rstd(c / np.sqrt(k * k * f * f + r2))
+    if not g(0.0) > 1.0:
         return 0.0
     lo, hi = 0.0, 1.0
     while g(hi) > 1.0 and hi < 1e6:

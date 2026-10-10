@@ -77,18 +77,24 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
     out = [r for r in out if r.param == "ut1" and r.ref != "IVS"]
     # UT1-UTC changes by ~1 ms/day, so the ACs (whose epochs differ by minutes, and by days for a
     # mislabelled solution) are compared as AC − reference at their own epochs: C04, else finals2000A.
+    # One reference per session (C04 if it covers every AC epoch of the session, else the one
+    # covering the most): mixing C04 and finals2000A in one session would add their difference
+    # (~20 µs) to the AC differences.
     series = [x for x in (c04, refs.get("FINALS")) if x is not None]
     ut1 = np.array([r.values["ut1"] for r in records])
-    d = np.full(len(records), np.nan) if series else ut1.copy()  # no reference: raw values
     epochs = np.array([r.mjd for r in records])
-    for ref in series:  # first reference that covers the epoch
-        todo = ~np.isfinite(d)
-        if todo.any():
-            d[todo] = ut1[todo] - ref.interpolate(epochs[todo], "ut1")
-    delta = {id(r): float(v) for r, v in zip(records, d)}
+    per_ref = [ut1 - ref.interpolate(epochs, "ut1") for ref in series] or [ut1.copy()]  # no reference: raw
+    pos = {id(r): k for k, r in enumerate(records)}
     by_session: dict[str, list[eop.EopRecord]] = {}
     for r in records:
         by_session.setdefault(r.session, []).append(r)
+    delta = {}
+    for recs in by_session.values():
+        idx = [pos[id(r)] for r in recs]
+        cover = [int(np.isfinite(d[idx]).sum()) for d in per_ref]
+        best = per_ref[int(np.argmax(cover))]  # first maximum: C04 when it covers as many
+        for r, k in zip(recs, idx):
+            delta[id(r)] = float(best[k])
     for recs in by_session.values():
         for r in recs:
             if not np.isfinite(delta[id(r)]):

@@ -24,7 +24,9 @@ import json
 import logging
 import re
 import time
+import zlib
 from datetime import date, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import unquote, urljoin
 
@@ -51,7 +53,8 @@ class _Client:
             try:
                 resp = self.session.get(url, headers=headers, timeout=120)
                 self._last = time.monotonic()
-                if resp.status_code in (200, 304, 404):
+                # client errors are answers, not outages: no retries (429 = too fast: retry)
+                if resp.status_code < 500 and resp.status_code != 429:
                     return resp
                 resp.raise_for_status()
             except requests.RequestException:
@@ -62,12 +65,20 @@ class _Client:
         raise AssertionError("unreachable")
 
 
+def _safe_name(name: str) -> str | None:
+    """Local file name, or None if it could leave the target directory."""
+    if not name or "/" in name or "\\" in name or name.startswith(".") or "\0" in name:
+        return None
+    return name
+
+
 def _links(client: _Client, page: str, pattern: str) -> list[tuple[str, str]]:
     resp = client.get(page)
     resp.raise_for_status()
     rx = re.compile(pattern)
     urls = {urljoin(page, h) for h in HREF.findall(resp.text) if not h.endswith("/") and rx.search(h)}
-    return [(u, unquote(u.rsplit("/", 1)[-1])) for u in sorted(urls)]
+    out = [(u, _safe_name(unquote(u.rsplit("/", 1)[-1]))) for u in sorted(urls)]
+    return [(u, n) for u, n in out if n]
 
 
 def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
@@ -99,13 +110,42 @@ def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
     return out
 
 
-def _is_final(name: str, refresh_days: int | None) -> bool:
+RECHECK_DAYS = 30  # final files are still re-checked once in this many days (late revisions)
+
+
+def _http_date(value: str) -> datetime | None:
+    try:
+        return parsedate_to_datetime(value) if value and "|" not in value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_final(name: str, refresh_days: int | None, last_modified: str = "") -> bool:
+    """Not re-checked today: the date in the name and the file's last change are both older than
+    refresh_days. Each final file is still re-checked once every RECHECK_DAYS days (spread over
+    the days by name), so revisions published long after the session are found."""
     if refresh_days is None:
         return False
     m = re.search(r"(20\d{6})", name)
     if not m:
         return False
-    return (date.today() - datetime.strptime(m.group(1), "%Y%m%d").date()).days > refresh_days
+    today = date.today()
+    if (today - datetime.strptime(m.group(1), "%Y%m%d").date()).days <= refresh_days:
+        return False
+    lm = _http_date(last_modified)
+    if lm and (today - lm.date()).days <= refresh_days:
+        return False
+    return zlib.crc32(name.encode()) % RECHECK_DAYS != today.toordinal() % RECHECK_DAYS
+
+
+def _looks_wrong(fname: str, content: bytes) -> bool:
+    """Empty body, or an HTML (error) page where a data file is expected."""
+    if not content.strip():
+        return True
+    if fname.lower().endswith((".html", ".htm", ".php")):
+        return False
+    head = content[:512].lstrip().lower()
+    return head.startswith((b"<!doctype html", b"<html"))
 
 
 def mirror(name: str, src: dict, dest: Path) -> list[Path]:
@@ -117,25 +157,36 @@ def mirror(name: str, src: dict, dest: Path) -> list[Path]:
     client = _Client(float(src.get("delay", 0.0)))
     min_date = str(src.get("min_date", "")).replace("-", "")
 
-    changed, missing = [], 0
+    changed, missing, errors = [], 0, []
     try:
         for url, fname in targets(src, client):
+            if not _safe_name(fname):
+                continue
             m = re.search(r"(20\d{6})", fname)
             if min_date and m and m.group(1) < min_date:
                 continue
             local = target / fname
-            if local.exists() and _is_final(fname, src.get("refresh_days")):
+            if local.exists() and _is_final(fname, src.get("refresh_days"), manifest.get(fname, "")):
                 continue
             headers = {}
-            if local.exists() and manifest.get(fname):
+            if local.exists() and _http_date(manifest.get(fname, "")):
                 headers["If-Modified-Since"] = manifest[fname]
-            resp = client.get(url, headers=headers)
+            try:  # one bad file must not stop the source
+                resp = client.get(url, headers=headers)
+            except requests.RequestException as exc:
+                errors.append(f"{fname}: {exc}")
+                continue
             if resp.status_code == 304:
                 continue
             if resp.status_code == 404:
                 missing += 1
                 continue
-            local.write_bytes(resp.content)
+            if resp.status_code != 200 or _looks_wrong(fname, resp.content):
+                errors.append(f"{fname}: HTTP {resp.status_code}" + (" (empty or an HTML page)" if resp.status_code == 200 else ""))
+                continue
+            tmp = local.with_name(local.name + ".part")
+            tmp.write_bytes(resp.content)
+            tmp.replace(local)  # atomic: an interrupted run never leaves half a file
             manifest[fname] = resp.headers.get("Last-Modified", "")
             changed.append(local)
             log.debug("%s: fetched %s", name, fname)
@@ -143,4 +194,8 @@ def mirror(name: str, src: dict, dest: Path) -> list[Path]:
         manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True))
     if missing:
         log.info("%s: %d listed files not found (404)", name, missing)
+    if errors:
+        log.warning("%s: %d files not fetched: %s", name, len(errors), "; ".join(errors[:5]))
+        if not changed and len(errors) >= 3:
+            raise RuntimeError(f"{len(errors)} files failed")
     return changed

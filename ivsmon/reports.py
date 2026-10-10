@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 AUX = "https://ivsopar.obspm.fr/vlbi/ivsdata/aux/{year}/{code}/"
 _REPORT = re.compile(r"^([a-z0-9]+)-([A-Za-z0-9]+)-analysis-report-(\d{8})-(\d{4})\.txt$")
 FINAL_DAYS = 120
+GIVE_UP_DAYS = 400
 
 
 def master_sessions(cfg: Config, folder: Path) -> list[dict]:
@@ -70,13 +71,20 @@ def fetch(cfg: Config, data: Path, budget_minutes: float = 20, delay: float = 0.
             for name in names:
                 if (folder / name).exists():
                     continue
-                f = client.get(url + name)
-                if f.status_code == 200:
+                try:
+                    f = client.get(url + name)
+                except Exception as exc:  # nor one unreadable report
+                    log.warning("aux reports: %s%s: %s", url, name, exc)
+                    continue
+                if f.status_code == 200 and f.content.strip():
                     folder.mkdir(exist_ok=True)
                     (folder / name).write_bytes(f.content)
                     new += 1
             has_ivs = any(_REPORT.match(n).group(2).upper() == "IVS" for n in names)
-            state[r["code"]] = {"checked": today.isoformat(), "final": has_ivs and age > FINAL_DAYS}
+            # final once the IVS report is there and revisions are unlikely; sessions that never
+            # got a report stop being checked after GIVE_UP_DAYS
+            state[r["code"]] = {"checked": today.isoformat(),
+                                "final": (has_ivs and age > FINAL_DAYS) or age > GIVE_UP_DAYS}
     finally:
         state_path.write_text(json.dumps(state, indent=0, sort_keys=True))
     log.info("aux reports: %d new report files", new)

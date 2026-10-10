@@ -43,12 +43,7 @@
   function fillTable(id, rows) {
     const st = sortState[id];
     if (st) {
-      rows.sort((a, b) => {
-        const x = a.keys[st.col], y = b.keys[st.col];
-        const c = typeof x === "string" ? x.localeCompare(y)
-          : (Number.isFinite(x) ? x : Infinity) - (Number.isFinite(y) ? y : Infinity);
-        return st.asc ? c : -c;
-      });
+      rows.sort((a, b) => window.IvsStats.compare(a.keys[st.col], b.keys[st.col], st.asc));
     }
     const table = $(id);
     table.querySelectorAll("thead tr:last-child th").forEach((th, k) => {
@@ -295,6 +290,10 @@
     if (!panels.length) {
       Plotly.purge("c-bl-panels");
       $("c-bl-panels").textContent = "No baseline has 5 or more sessions in this selection.";
+      // the IVS combined plot does not depend on the AC selection; the detail has nothing to show
+      renderIvsBaselines(trf, f, h, byKey, systems, Math.max(...Object.values(trf.baselines)) * 1.03);
+      pickBl = null;
+      renderBlDetail(trf, f, h, byKey);
       return;
     }
     const cols = window.innerWidth < 700 ? 1 : window.innerWidth < 1100 ? 2 : 3;
@@ -373,7 +372,8 @@
       renderBlDetail(trf, f, h, byKey);
     });
     renderIvsBaselines(trf, f, h, byKey, systems, xmax);
-    if (!pickBl || !byKey.has(pickBl.ac + "|" + pickBl.key) || (!f.acs.includes(pickBl.ac) && pickBl.ac !== trf.combined_ac)) {
+    const hasPts = (p) => byKey.has(p.ac + "|" + p.key) && window_(trf, byKey.get(p.ac + "|" + p.key), f, "v", "s").pts.length > 0;
+    if (!pickBl || !hasPts(pickBl) || (!f.acs.includes(pickBl.ac) && pickBl.ac !== trf.combined_ac)) {
       // Default: the IVS combined solution's baseline with the most sessions (else the first AC).
       const a = panels.find((x) => x.key === trf.combined_ac) || panels[0];
       const best = systems.flatMap((sys) => per.get(a.key)[sys.key]).sort((p, q) => q.n - p.n)[0];
@@ -451,7 +451,7 @@
     rz: ["Rz", "mas", 3], sc: ["Scale", "ppb", 2] };
   function renderFrame(trf, f, h) {
     if (!trf.frame) { $("c-frame").textContent = "No frame parameters in trf.json (rebuild)."; return; }
-    const S = trf.sessions, types = new Set(f.types), rsd = (v) => 1.4826 * median(v.map((x) => Math.abs(x - median(v))));
+    const S = trf.sessions, types = new Set(f.types), rsd = (v) => { const m = median(v); return 1.4826 * median(v.map((x) => Math.abs(x - m))); };
     const sel = trf.frame.filter((x) => f.acs.includes(x.ac)).map((x) => {
       const k = x.i.map((i, j) => j).filter((j) => { const m = S.mjd[x.i[j]]; return m >= f.from && m < f.to && types.has(S.type[x.i[j]]); });
       return { x, k, name: (trf.acs.find((a) => a.key === x.ac) || {}).name || x.ac };
@@ -468,11 +468,15 @@
       };
     }));
     const p = $("frame-param").value || "sc", [label, unit] = FRAME[p];
-    const all = sel.flatMap(({ x, k }) => k.map((j) => x[p][j]));
+    // T and R exist only for constrained solutions (see the note); NaN/null elsewhere
+    const kp = (x, k) => k.filter((j) => Number.isFinite(x[p][j]));
+    const all = sel.flatMap(({ x, k }) => kp(x, k).map((j) => x[p][j]));
     if (!all.length) { Plotly.purge("c-frame"); $("c-frame").textContent = "No solutions in this selection."; return; }
     const m = median(all), half = Math.max(6 * rsd(all), 1e-3);
     const pal = ["#2a6fdb", "#e8771a", "#1aa39a", "#c2417a", "#7a5cd6", "#6b8e23", "#b8860b", "#8c564b", "#17becf", "#d62728", "#9467bd", "#2ca02c", "#e377c2", "#7f7f7f"];
-    const traces = sel.map(({ x, k, name }, q) => {
+    const traces = sel.map(({ x, k: k0, name }, q) => {
+      const k = kp(x, k0);
+      if (!k.length) return null;
       const comb = x.ac === trf.combined_ac;
       return {
         type: "scatter", mode: "markers", name, x: k.map((j) => h.mjdToDate(S.mjd[x.i[j]])),
@@ -482,7 +486,7 @@
         customdata: k.map((j) => [S.code[x.i[j]].toUpperCase(), x[p][j], x["s" + p][j], x.n[j]]),
         hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>${label} %{customdata[1]:.3f} ± %{customdata[2]:.3f} ${unit}<br>%{customdata[3]} datum stations<extra></extra>`,
       };
-    });
+    }).filter(Boolean);
     Plotly.react("c-frame", traces, h.baseLayout({
       showlegend: true, legend: h.legendTop, margin: { l: 56, r: 16, t: 30, b: 36 },
       xaxis: { type: "date", gridcolor: h.css("--grid") },
