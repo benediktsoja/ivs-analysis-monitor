@@ -69,8 +69,16 @@ def _fetch_trf(cfg, args) -> None:
     from . import trf
 
     start = cfg.start_date if args.trf_since is None else date.fromisoformat(args.trf_since)
+    from .parsers import ivscc
+    dbmap = {}  # (yyyymmdd, db code) -> session, for SINEX files named after the database
+    for page in sorted((args.data / "ivscc_24h").glob("*.html")):
+        for r in ivscc.sessions(page):
+            if r.get("db"):
+                key = (r["start"].strftime("%Y%m%d"), r["db"])
+                dbmap[key] = None if key in dbmap and dbmap[key] != r["code"] else r["code"]  # ambiguous: skip
+    dbmap = {k: v for k, v in dbmap.items() if v}
     candidates = trf.discover(cfg, _protocol_files(cfg, args.data / "ccivs_protocols"),
-                              lambda s: cfg.session_type(s) is not None, start)
+                              lambda s: cfg.session_type(s) is not None, start, dbmap=dbmap)
     budget = 60 * float(cfg.trf.get("budget_minutes", 70)) if args.trf_budget is None else args.trf_budget
     n = trf.extract(candidates, args.data / "sinex_extracts", budget)
     logging.info("trf: %d SINEX files extracted", n)

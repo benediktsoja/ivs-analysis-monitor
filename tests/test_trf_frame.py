@@ -30,3 +30,11 @@ def test_minus_itrf_fills_missing_reference_lengths():
     # without two ITRF lengths: about the mean
     y = trf._minus_itrf(t, np.array([1.0, 2.0, 3.0, 4.0]), np.array([np.nan, np.nan, 1.0, np.nan]))
     assert np.allclose(y, [-1.5, -0.5, 0.5, 1.5])
+
+
+def test_daily_sinex_names_new_and_database_style():
+    dbmap = {("20200406", "XA"): "r1941"}
+    assert trf.parse_name("20230220-r11091_ivs2020a.snx.gz", dbmap) == ("20230220", "r11091", True)
+    assert trf.parse_name("20APR06XA_ivs2023a.snx.gz", dbmap) == ("20200406", "r1941", False)
+    assert trf.parse_name("20APR06XE_ivs2023a.snx.gz", dbmap) is None  # not in the master schedule
+    assert trf.parse_name("99DEC31XA_ivs2023a.snx", {("19991231", "XA"): "x"}) == ("19991231", "x", False)

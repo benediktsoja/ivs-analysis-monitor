@@ -36,6 +36,10 @@ from .parsers.itrf import ITRF, _enu_matrix
 log = logging.getLogger(__name__)
 
 OPAR = "https://ivsopar.obspm.fr/vlbi/ivsproducts/daily_sinex/"
+# Older files (the IVS combination before 2023, some reprocessed series) are named after the
+# Mark III database, e.g. 20APR06XA_ivs2023a.snx.gz: start date + the master schedule's db code.
+_DBFILE = re.compile(r"^(\d{2})([A-Z]{3})(\d{2})([A-Z]{2})_([a-z]+)(\d{4}[a-z0-9])\.snx(\.gz)?$")
+_MONTHS = {m: k for k, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
 _FILE = re.compile(r"^(\d{8})-([a-z0-9]+)_([a-z]+)(\d{4}[a-z0-9])\.snx(\.gz)?$", re.I)
 _DIR = re.compile(r'href="([a-z]+)(\d{4})([a-z])/".*?(\d{4}-\d\d-\d\d \d\d:\d\d)', re.S)
 MJD0 = date(1858, 11, 17)
@@ -48,13 +52,31 @@ MAX_FROM_ITRF = 1.0     # m: stations further from ITRF2020-u2024 after alignmen
 
 # ---- 1. discovery ------------------------------------------------------------------------------
 
+def parse_name(fname: str, dbmap: dict[tuple[str, str], str]) -> tuple[str, str, bool] | None:
+    """(yyyymmdd, session, named after the session) of a daily SINEX file name, or None:
+    '20230220-r11091_ivs2020a.snx.gz' directly, '20APR06XA_ivs2023a.snx.gz' through `dbmap`."""
+    m = _FILE.match(fname)
+    if m:
+        return m.group(1), m.group(2).lower(), True
+    m = _DBFILE.match(fname)
+    if not m or m.group(2) not in _MONTHS:
+        return None
+    yy = int(m.group(1))
+    day = f"{1900 + yy if yy >= 79 else 2000 + yy}{_MONTHS[m.group(2)]:02d}{m.group(3)}"
+    session = dbmap.get((day, m.group(4)))
+    return (day, session, False) if session else None
+
+
 def discover(cfg: Config, protocols: dict[str, dict[str, str]], session_ok, start: date,
-             delay: float = 0.3) -> list[dict]:
+             delay: float = 0.3, dbmap: dict[tuple[str, str], str] | None = None) -> list[dict]:
     """Candidate files, one per (AC, session).
 
     `protocols`: session -> {ac key: SINEX file name used in the combination}.
     `session_ok(code)`: whether the session type is monitored.
+    `dbmap`: (yyyymmdd, db code) -> session code from the master schedule, for files named after
+    the database (then only used when no file named after the session exists).
     """
+    dbmap = dbmap or {}
     s = requests.Session()
     page = s.get(OPAR, timeout=120).text
     dirs = []
@@ -73,15 +95,17 @@ def discover(cfg: Config, protocols: dict[str, dict[str, str]], session_ok, star
             log.warning("trf: cannot list %s: %s", d, exc)
             continue
         for fname in set(re.findall(r'href="([^"/]+\.snx(?:\.gz)?)"', listing)):
-            m = _FILE.match(fname)
-            if not m or m.group(1) < start.strftime("%Y%m%d") or not session_ok(m.group(2)):
+            parsed = parse_name(fname, dbmap)
+            if parsed is None:
                 continue
-            session = m.group(2).lower()
+            day, session, by_session = parsed
+            if day < start.strftime("%Y%m%d") or not session_ok(session):
+                continue
             used = protocols.get(session, {}).get(ac, "")
-            rank = (used.startswith(fname.split(".snx")[0]), mtime)
+            rank = (used.startswith(fname.split(".snx")[0]), by_session, mtime)
             key = (ac, session)
             if key not in best or rank > best[key][0]:
-                best[key] = (rank, {"ac": ac, "session": session, "date": m.group(1),
+                best[key] = (rank, {"ac": ac, "session": session, "date": day,
                                     "version": d, "file": fname, "url": OPAR + d + "/" + fname})
     out = [v for _, v in best.values()]
     log.info("trf: %d candidate files in %d solution directories", len(out), len(dirs))

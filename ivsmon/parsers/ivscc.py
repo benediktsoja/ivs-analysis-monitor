@@ -47,6 +47,7 @@ def sessions(path: Path | str) -> list[dict]:
             "ops": _text(cells.get("opscenter", ("", ""))[1]),
             "correlator": _text(cells.get("correlator", ("", ""))[1]),
             "analysis": _text(cells.get("analysis-center", ("", ""))[1]),
+            "db": _text(cells.get("db-code", ("", ""))[1]).upper(),  # correlator database code (XA, XE, ...)
             "state": set(cls.split()),
             "status": next((s for s in status[1:] if s != "unknown"), ""),
         })
