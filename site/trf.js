@@ -262,9 +262,11 @@
   // WRMS = sqrt(a² + (b·L)²), fitted robustly (least absolute deviations) on a grid:
   // a 0–30 mm in 0.25 mm steps, b 0–15 ppb in 0.05 ppb steps. Single bad baselines would
   // otherwise dominate a least-squares fit. Searched coarse (1 mm, 0.25 ppb) then fine around
-  // the coarse minimum (±2 coarse steps); results are cached (re-renders, theme switch, the IVS
-  // combined plot reuses the AC panel fits).
+  // the best coarse points (±2 coarse steps); same minimum as the full grid (tests/test_site_fit.py).
+  // Cached by the exact input (every baseline's length and WRMS): other data, period or filters
+  // give another key, so a cached fit can never be stale; the cache lives only in the open page.
   const fitCache = new Map();
+  const FIT_TOP = 8;
   function fitAB(points) {
     if (points.length < 5) return null;
     const key = points.map((p) => p.L + ":" + p.w).join(",");
@@ -275,16 +277,23 @@
       for (const p of points) c += Math.abs(p.w - Math.sqrt(a2 + (b * p.L) ** 2));
       return c;
     };
-    const search = (ia0, ia1, ib0, ib1, step) => {
-      let best = null;
-      for (let ia = ia0; ia <= ia1; ia += step[0]) for (let ib = ib0; ib <= ib1; ib += step[1]) {
+    // coarse grid; then the fine grid around each of the TOP best coarse points (the cost surface
+    // is flat along a–b trade-offs, a single neighbourhood can miss the fine minimum)
+    const coarse = [];
+    for (let ia = 0; ia <= 120; ia += 4) for (let ib = 0; ib <= 300; ib += 5) coarse.push({ ia, ib, c: cost(ia, ib) });
+    coarse.sort((p, q) => p.c - q.c);
+    const seen = new Set();
+    let fine = null;
+    for (const cp of coarse.slice(0, FIT_TOP)) {
+      for (let ia = Math.max(0, cp.ia - 8); ia <= Math.min(120, cp.ia + 8); ia++) for (let ib = Math.max(0, cp.ib - 10); ib <= Math.min(300, cp.ib + 10); ib++) {
+        const k = ia * 1000 + ib;
+        if (seen.has(k)) continue;
+        seen.add(k);
         const c = cost(ia, ib);
-        if (!best || c < best.c) best = { ia, ib, c };
+        // ties: the smaller a, then b, as the full row-by-row grid search keeps the first minimum
+        if (!fine || c < fine.c || (c === fine.c && (ia < fine.ia || (ia === fine.ia && ib < fine.ib)))) fine = { ia, ib, c };
       }
-      return best;
-    };
-    const coarse = search(0, 120, 0, 300, [4, 5]);
-    const fine = search(Math.max(0, coarse.ia - 8), Math.min(120, coarse.ia + 8), Math.max(0, coarse.ib - 10), Math.min(300, coarse.ib + 10), [1, 1]);
+    }
     const out = { a: fine.ia * 0.25, b: fine.ib * 0.05e-3, cost: fine.c };  // a mm, b mm/km (×1000 = ppb)
     if (fitCache.size > 500) fitCache.clear();
     fitCache.set(key, out);
