@@ -23,6 +23,7 @@
       th.textContent = label; if (title) th.title = title;
       th.classList.toggle("sorted", !!st && st.col === k);
       th.classList.toggle("asc", !!st && st.col === k && st.asc);
+      window.IvsStats.sortable(th, !!st && st.col === k, !!st && st.asc);
       th.addEventListener("click", () => {
         const cur = sortState[id] || defaultSort;
         sortState[id] = { col: k, asc: cur && cur.col === k ? !cur.asc : k === 0 };

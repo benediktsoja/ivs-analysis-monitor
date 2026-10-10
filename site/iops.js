@@ -27,6 +27,7 @@
       th.textContent = label; if (title) th.title = title;
       th.classList.toggle("sorted", !!st && st.col === k);
       th.classList.toggle("asc", !!st && st.col === k && st.asc);
+      window.IvsStats.sortable(th, !!st && st.col === k, !!st && st.asc);
       th.addEventListener("click", () => {
         const cur = sortState[id] || defaultSort;
         sortState[id] = { col: k, asc: cur && cur.col === k ? !cur.asc : k === 0 };
@@ -113,13 +114,12 @@
       Plotly.purge("c-iops-lat");
       $("c-iops-lat").textContent = "No submission times in this selection (run a fetch).";
     } else {
-      const pal = ["#7f7f7f", "#2a6fdb", "#e8771a", "#1aa39a", "#c2417a", "#7a5cd6"];
       const groups = ["Database", ...latAcs.map((a) => a.name)];
       Plotly.react("c-iops-lat", groups.map((g, k) => {
         const q = latPts.filter((p) => p.s === g);
         return {
           type: "scatter", mode: "markers", name: g, x: q.map((p) => h.mjdToDate(M.mjd[p.i])), y: q.map((p) => Math.max(p.h, 0.1)),
-          marker: { size: g === "Database" ? 6 : 5, color: pal[k % pal.length], opacity: 0.75, symbol: g === "Database" ? "square" : "circle" },
+          marker: { size: g === "Database" ? 6 : 5, color: g === "Database" ? h.css("--c-other") : h.palette(k - 1).color, opacity: 0.75, symbol: g === "Database" ? "square" : "circle" },
           customdata: q.map((p) => [M.code[p.i].toUpperCase(), M.type[p.i], p.h]),
           hovertemplate: `<b>${g}</b> %{customdata[0]} (%{customdata[1]})<br>%{x|%Y-%m-%d}: %{customdata[2]:.1f} h after the session<extra></extra>`,
         };

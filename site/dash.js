@@ -312,6 +312,7 @@
     if (a.text && a.text !== ICON[a.status]) td.append(document.createTextNode(" " + a.text));
     if (onClick || a.link) {
       td.classList.add("link");
+      td.tabIndex = 0;
       td.addEventListener("click", onClick || (() => { location.hash = a.link; }));
     }
   }
@@ -984,7 +985,7 @@
       d.title = [LABEL[a.status].toUpperCase(), ...(a.why || [])].join("\n");
       d.innerHTML = `<span class="kpi-l"><span class="st-icon">${ICON[a.status]}</span> ${a.label}</span>` +
         `<span class="kpi-v">${a.value}</span><span class="kpi-s">${a.sub || ""}</span>`;
-      if (a.link) { d.classList.add("link"); d.addEventListener("click", () => { location.hash = a.link; }); }
+      if (a.link) { d.classList.add("link"); d.tabIndex = 0; d.addEventListener("click", () => { location.hash = a.link; }); }
       return d;
     }));
   }

@@ -57,6 +57,7 @@
     document.querySelectorAll("#ops-stats th").forEach((th) => {
       th.classList.toggle("sorted", th.dataset.k === sort.k);
       th.classList.toggle("asc", th.dataset.k === sort.k && sort.asc);
+      window.IvsStats.sortable(th, th.dataset.k === sort.k, sort.asc);
     });
     const tb = document.querySelector("#ops-stats tbody");
     tb.replaceChildren();
@@ -95,7 +96,7 @@
           (c.lat !== null ? `<br>arrived after ${c.lat} d` : "");
       }
     });
-    const none = h.css("--grid"), comb = h.css("--series"), late = "#fab219", unused = "#d03b3b",
+    const none = h.css("--grid"), comb = h.css("--series"), late = h.css("--warn"), unused = h.css("--critical"),
       noproto = h.css("--muted");
     Plotly.react("c-matrix", [{
       type: "heatmap", x, y, z, text, hoverinfo: "text", hovertemplate: "%{text}<extra>%{y}</extra>",

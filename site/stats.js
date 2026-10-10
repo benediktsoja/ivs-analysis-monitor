@@ -78,5 +78,12 @@
     return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (pos - lo);
   }
 
-  return { summarize, median, errorScale, compare, quantile };
+  // Sortable table header: reachable by keyboard (Enter / Space click it, see app.js) and the
+  // sort state announced to screen readers.
+  function sortable(th, sorted, asc) {
+    th.tabIndex = 0;
+    th.setAttribute("aria-sort", sorted ? (asc ? "ascending" : "descending") : "none");
+  }
+
+  return { summarize, median, errorScale, compare, quantile, sortable };
 });

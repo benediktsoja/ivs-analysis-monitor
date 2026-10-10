@@ -6,6 +6,7 @@
   const MIN_N = 5;
   const COMP = { e: "East", n: "North", u: "Up" };
   let pickSta = null, pickBl = null;  // {ac, key} of the selected series
+  let blChoices = null;  // Map ac -> baselines shown in the panels (detail picker)
 
   // Rows of one series inside the filter window, optionally without outliers beyond 5 robust σ.
   function window_(trf, s, f, vKey, sKey) {
@@ -49,6 +50,7 @@
     table.querySelectorAll("thead tr:last-child th").forEach((th, k) => {
       th.classList.toggle("sorted", !!st && st.col === k);
       th.classList.toggle("asc", !!st && st.col === k && st.asc);
+      window.IvsStats.sortable(th, !!st && st.col === k, !!st && st.asc);
       if (!th.dataset.bound) {
         th.dataset.bound = "1";
         th.addEventListener("click", () => {
@@ -197,23 +199,53 @@
       type: "heatmap", x: acs.map((a) => a.name), y: stList.map((st) => staName(trf, st)), z,
       text, texttemplate: "%{text}", textfont: { size: 10 }, customdata: hover,
       hovertemplate: "%{customdata}<extra></extra>", xgap: 2, ygap: 2, zmin: 0, zmax,
-      colorscale: [[0, "#cde2fb"], [0.5, "#5598e7"], [1, "#104281"]],
+      colorscale: [[0, h.css("--seq-1")], [0.5, h.css("--seq-2")], [1, h.css("--seq-3")]],
       colorbar: { title: { text: "mm", side: "right" }, thickness: 10, outlinewidth: 0 },
     }], h.baseLayout({
       height: 80 + 22 * stList.length, margin: { l: 90, r: 16, t: 30, b: 16 },
       xaxis: { side: "top", type: "category" }, yaxis: { autorange: "reversed", type: "category" },
     }), h.config);
-    $("c-sta-matrix").removeAllListeners?.("plotly_click");
-    $("c-sta-matrix").on("plotly_click", (ev) => {
-      const pt = ev.points[0];
-      pickSta = { ac: acs[pt.pointNumber[1]].key, key: stList[pt.pointNumber[0]] };
-      renderStaDetail(trf, f, h, byKey);
-    });
     if (!pickSta || !stats.has(pickSta.ac + "|" + pickSta.key)) {
       const first = [...stats.keys()].find((k) => k.split("|")[1] === stList[0]);
       pickSta = first ? { ac: first.split("|")[0], key: stList[0] } : null;
     }
-    renderStaDetail(trf, f, h, byKey);
+    const choices = new Map(acs.map((a) => [a.key, []]));
+    for (const k of stats.keys()) { const [a, st] = k.split("|"); if (choices.has(a)) choices.get(a).push(st); }
+    const draw = () => {
+      fillPicker("sta", trf, choices, (st) => `${staName(trf, st)} (${st.slice(0, 4)})`, pickSta, (p) => { pickSta = p; draw(); });
+      renderStaDetail(trf, f, h, byKey);
+    };
+    // a click in the heatmap goes through the same path (keeps the pickers in step)
+    $("c-sta-matrix").removeAllListeners?.("plotly_click");
+    $("c-sta-matrix").on("plotly_click", (ev) => {
+      const pt = ev.points[0];
+      pickSta = { ac: acs[pt.pointNumber[1]].key, key: stList[pt.pointNumber[0]] };
+      draw();
+    });
+    draw();
+  }
+
+  // Detail pickers (AC, series): the keyboard way to what clicking the heatmap / a point does.
+  // choices: Map ac -> [series keys]; name(key) the label; cur {ac, key}; onPick({ac, key}).
+  function fillPicker(prefix, trf, choices, name, cur, onPick) {
+    const selAc = $(prefix + "-pick-ac"), selKey = $(prefix + "-pick-key");
+    if (!selAc || !selKey) return;
+    const acName = (k) => (trf.acs.find((a) => a.key === k) || {}).name || k;
+    const opts = (sel, items, val) => {
+      sel.replaceChildren(...items.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+      if (val !== undefined) sel.value = val;
+    };
+    const acs = [...choices.keys()].filter((a) => choices.get(a).length);
+    const ac = cur && choices.has(cur.ac) ? cur.ac : acs[0];
+    opts(selAc, acs.map((a) => [a, acName(a)]), ac);
+    const keys = (a) => (choices.get(a) || []).slice().sort((p, q) => name(p).localeCompare(name(q)));
+    opts(selKey, keys(ac).map((k) => [k, name(k)]), cur ? cur.key : undefined);
+    selAc.onchange = () => {
+      const ks = keys(selAc.value), key = ks.includes(selKey.value) ? selKey.value : ks[0];
+      opts(selKey, ks.map((k) => [k, name(k)]), key);
+      onPick({ ac: selAc.value, key });
+    };
+    selKey.onchange = () => onPick({ ac: selAc.value, key: selKey.value });
   }
 
   function renderStaDetail(trf, f, h, byKey) {
@@ -227,22 +259,36 @@
   }
 
   // ---- Baselines --------------------------------------------------------------------
+  // WRMS = sqrt(a² + (b·L)²), fitted robustly (least absolute deviations) on a grid:
+  // a 0–30 mm in 0.25 mm steps, b 0–15 ppb in 0.05 ppb steps. Single bad baselines would
+  // otherwise dominate a least-squares fit. Searched coarse (1 mm, 0.25 ppb) then fine around
+  // the coarse minimum (±2 coarse steps); results are cached (re-renders, theme switch, the IVS
+  // combined plot reuses the AC panel fits).
+  const fitCache = new Map();
   function fitAB(points) {
-    // WRMS = sqrt(a² + (b·L)²), fitted robustly (least absolute deviations) on a grid:
-    // a 0–30 mm in 0.25 mm steps, b 0–15 ppb in 0.05 ppb steps. Single bad baselines would
-    // otherwise dominate a least-squares fit.
     if (points.length < 5) return null;
-    let best = null;
-    for (let ia = 0; ia <= 120; ia++) {
-      const a = ia * 0.25, a2 = a * a;
-      for (let ib = 0; ib <= 300; ib++) {
-        const b = ib * 0.05e-3;  // mm per km
-        let cost = 0;
-        for (const p of points) cost += Math.abs(p.w - Math.sqrt(a2 + (b * p.L) ** 2));
-        if (!best || cost < best.cost) best = { a, b, cost };
+    const key = points.map((p) => p.L + ":" + p.w).join(",");
+    if (fitCache.has(key)) return fitCache.get(key);
+    const cost = (ia, ib) => {
+      const a2 = (ia * 0.25) ** 2, b = ib * 0.05e-3;  // a mm, b mm per km
+      let c = 0;
+      for (const p of points) c += Math.abs(p.w - Math.sqrt(a2 + (b * p.L) ** 2));
+      return c;
+    };
+    const search = (ia0, ia1, ib0, ib1, step) => {
+      let best = null;
+      for (let ia = ia0; ia <= ia1; ia += step[0]) for (let ib = ib0; ib <= ib1; ib += step[1]) {
+        const c = cost(ia, ib);
+        if (!best || c < best.c) best = { ia, ib, c };
       }
-    }
-    return best;  // a mm, b mm/km (×1000 = ppb)
+      return best;
+    };
+    const coarse = search(0, 120, 0, 300, [4, 5]);
+    const fine = search(Math.max(0, coarse.ia - 8), Math.min(120, coarse.ia + 8), Math.max(0, coarse.ib - 10), Math.min(300, coarse.ib + 10), [1, 1]);
+    const out = { a: fine.ia * 0.25, b: fine.ib * 0.05e-3, cost: fine.c };  // a mm, b mm/km (×1000 = ppb)
+    if (fitCache.size > 500) fitCache.clear();
+    fitCache.set(key, out);
+    return out;
   }
 
   function renderBaselines(trf, f, h) {
@@ -259,6 +305,7 @@
         if (w.st && w.st.n >= MIN_N) per.get(s.ac)[sys.key].push({ bl: s.bl, L: trf.baselines[s.bl], w: w.st.wrms, n: w.st.n });
       }
     }
+    blChoices = new Map(acs.map((a) => [a.key, [...new Set(systems.flatMap((sys) => per.get(a.key)[sys.key].map((x) => x.bl)))]]));
     const fits = new Map(acs.map((a) => [a.key, Object.fromEntries(systems.map((sys) => [sys.key, fitAB(per.get(a.key)[sys.key])]))]));
 
     // summary table: one block of columns per system
@@ -436,6 +483,7 @@
   }
 
   function renderBlDetail(trf, f, h, byKey) {
+    if (blChoices) fillPicker("bl", trf, blChoices, (k) => blName(trf, k), pickBl, (p) => { pickBl = { ...p, user: true }; renderBlDetail(trf, f, h, byKey); });
     if (!pickBl) return renderDetail("c-bl-detail", trf, null, null, [], f, h, "Baseline time series", "bl-detail-title");
     const s = byKey.get(pickBl.ac + "|" + pickBl.key);
     const ref = pickBl.ac === trf.combined_ac ? null : byKey.get(trf.combined_ac + "|" + pickBl.key);
@@ -473,7 +521,6 @@
     const all = sel.flatMap(({ x, k }) => kp(x, k).map((j) => x[p][j]));
     if (!all.length) { Plotly.purge("c-frame"); $("c-frame").textContent = "No solutions in this selection."; return; }
     const m = median(all), half = Math.max(6 * rsd(all), 1e-3);
-    const pal = ["#2a6fdb", "#e8771a", "#1aa39a", "#c2417a", "#7a5cd6", "#6b8e23", "#b8860b", "#8c564b", "#17becf", "#d62728", "#9467bd", "#2ca02c", "#e377c2", "#7f7f7f"];
     const traces = sel.map(({ x, k: k0, name }, q) => {
       const k = kp(x, k0);
       if (!k.length) return null;
@@ -481,8 +528,8 @@
       return {
         type: "scatter", mode: "markers", name, x: k.map((j) => h.mjdToDate(S.mjd[x.i[j]])),
         y: k.map((j) => Math.min(m + half, Math.max(m - half, x[p][j]))),
-        marker: { size: comb ? 7 : 5, color: comb ? h.css("--ink") : pal[q % pal.length], opacity: comb ? 1 : 0.7,
-          symbol: k.map((j) => (x[p][j] > m + half ? "triangle-up" : x[p][j] < m - half ? "triangle-down" : "circle")) },
+        marker: { size: comb ? 7 : 5, color: comb ? h.css("--ink") : h.palette(q).color, opacity: comb ? 1 : 0.7,
+          symbol: k.map((j) => (x[p][j] > m + half ? "triangle-up" : x[p][j] < m - half ? "triangle-down" : comb ? "circle" : h.palette(q).symbol)) },
         customdata: k.map((j) => [S.code[x.i[j]].toUpperCase(), x[p][j], x["s" + p][j], x.n[j]]),
         hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>${label} %{customdata[1]:.3f} ± %{customdata[2]:.3f} ${unit}<br>%{customdata[3]} datum stations<extra></extra>`,
       };

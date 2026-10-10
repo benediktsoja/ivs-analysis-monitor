@@ -210,6 +210,23 @@ def helmert(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum) -> tuple[n
     return p * k, np.sqrt(np.abs(np.diag(Q))) * k
 
 
+def _minus_itrf(t: np.ndarray, L: np.ndarray, l_ref: np.ndarray) -> np.ndarray:
+    """Baseline length minus its ITRF2020-u2024 length [m]; missing ITRF lengths are filled by a
+    linear fit in time to the available ones (nearest value if they all share one epoch)."""
+    ok = np.isfinite(l_ref)
+    if ok.all():
+        return L - l_ref
+    if ok.sum() < 2:
+        return L - L.mean()
+    fill = l_ref.copy()
+    if np.ptp(t[ok]) > 0:
+        coef = np.polyfit(t[ok] - t[ok].mean(), l_ref[ok], 1)
+        fill[~ok] = np.polyval(coef, t[~ok] - t[ok].mean())
+    else:
+        fill[~ok] = l_ref[ok].mean()
+    return L - fill
+
+
 def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
     """Residuals about a weighted linear trend, fitted robustly: points further than 5 robust
     standard deviations from the trend are excluded from the fit (twice), so that single broken
@@ -343,9 +360,12 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
         s = np.array([r[3] for r in rows])
         l_ref = np.array([r[4] for r in rows])
         # Length minus the ITRF length when both stations are in ITRF2020-u2024 (a linear trend
-        # alone would leave ITRF steps and post-seismic curvature in the residuals), else the
-        # length itself; then a robust linear trend per baseline and AC.
-        y = (L - l_ref) if np.isfinite(l_ref).all() else (L - L.mean())
+        # alone would leave ITRF steps and post-seismic curvature in the residuals); sessions
+        # without an ITRF length (a station outside its ITRF segments) take the ITRF length
+        # extrapolated linearly from the others, so one such session no longer drops the ITRF
+        # handling for the whole series. Without two ITRF lengths: the length itself. Then a
+        # robust linear trend per baseline and AC.
+        y = _minus_itrf(t, L, l_ref)
         res = _detrend(t, y * 1e3, np.maximum(s, 0.1))
         lengths.setdefault(f"{a}-{b}", round(float(L.mean()) / 1e3, 1))
         bl_series.append({"ac": ac, "bl": f"{a}-{b}", "i": [r[0] for r in rows],

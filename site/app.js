@@ -20,6 +20,17 @@
     Plotly.react.cleans = true;
   }
 
+  // Keyboard: Enter or Space on a sortable header (tabindex set by IvsStats.sortable) or on a
+  // clickable dashboard cell acts as a click.
+  document.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if ((e.key === "Enter" || e.key === " ") && t instanceof HTMLElement && t.tabIndex >= 0 &&
+        (t.matches("th[aria-sort]") || t.matches("td.link, .kpi.link, .tile.link"))) {
+      e.preventDefault();
+      t.click();
+    }
+  });
+
   let data, ops = null, eopi = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -261,6 +272,7 @@
     document.querySelectorAll("#stats th").forEach((th) => {
       th.classList.toggle("sorted", th.dataset.k === sort.k);
       th.classList.toggle("asc", th.dataset.k === sort.k && sort.asc);
+      window.IvsStats.sortable(th, th.dataset.k === sort.k, sort.asc);
     });
     const tb = document.querySelector("#stats tbody");
     tb.replaceChildren();
@@ -297,6 +309,12 @@
   }
 
   function baseLayout(extra) {
+    // Narrow screens: the top legend would wrap onto the first panel's title; put it at the top
+    // of the figure, left-aligned, above a taller top margin.
+    if (extra && extra.legend === legendTop && window.innerWidth < 700) {
+      extra = { ...extra, legend: { ...legendTop, x: 0, xanchor: "left", yref: "container", y: 1, yanchor: "top" },
+        margin: { ...(extra.margin || { l: 56, r: 16, t: 8, b: 36 }), t: ((extra.margin && extra.margin.t) || 8) + 28 } };
+    }
     return Object.assign({
       paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
       font: { family: "system-ui, -apple-system, Segoe UI, sans-serif", size: 12, color: css("--ink-2") },
@@ -336,6 +354,12 @@
     return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${a})` : hex;
   };
   function systems() { return systemsFor(INT_VIEWS.has(view)); }
+  // Categorical colours for k-th series (ACs): the eight theme slots, then again with another
+  // marker symbol, so more than eight series stay distinguishable in both themes.
+  function palette(k) {
+    const SYM = ["circle", "diamond", "square", "triangle-up"];
+    return { color: css(`--c${(k % 8) + 1}`), symbol: SYM[Math.floor(k / 8) % SYM.length] };
+  }
   function systemsFor(intensives) {
     const group = (key, name, color, has) => ({ key, name, color, soft: soft(color, 0.3), has });
     if (intensives) {
@@ -465,7 +489,7 @@
     f.types = f.types.filter((t) => INT_VIEWS.has(view) === intSet.has(t));
     showView();
     $("custom-range").hidden = view === "dash" || view === "idash" || f.range !== "custom";
-    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems };
+    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems, palette };
     if (view === "ops") {
       if (ops) { window.IvsOps.render(ops, f, helpers); window.IvsEff.render(ops, f, helpers); }
       return;
@@ -609,6 +633,13 @@
       render();
       window.addEventListener("hashchange", () => { applyState(readHash()); render(); });
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+      // layouts depend on the width (legend placement, number of baseline panel columns)
+      const bucket = () => (innerWidth < 700 ? 0 : innerWidth < 1100 ? 1 : 2);
+      let lastBucket = bucket(), resizeT = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeT);
+        resizeT = setTimeout(() => { if (bucket() !== lastBucket) { lastBucket = bucket(); render(); } }, 250);
+      });
       // Theme switch: automatic (system) -> light -> dark; the choice is kept in this browser.
       const THEMES = { auto: ["◐", "automatic (system)"], light: ["☀", "light"], dark: ["☾", "dark"] };
       const show = (t) => { btn.textContent = THEMES[t][0]; btn.title = `Colour theme: ${THEMES[t][1]} (click to switch)`; btn.setAttribute("aria-label", btn.title); };
