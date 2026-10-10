@@ -14,7 +14,7 @@
   <header class="top">
     <div>
       <h1>IVS Analysis Monitor</h1>
-      <p class="sub">Quality of IVS AC products · <a id="generated" class="sync" target="_blank" rel="noopener"></a></p>
+      <p class="sub">Quality of IVS AC products · <button id="generated" class="sync" type="button"></button> <span id="sync-status" class="sync-status" role="status"></span></p>
     </div>
     <div class="top-right">
     <nav class="tabs" aria-label="Pages">
@@ -36,6 +36,18 @@
     <button type="button" id="theme" class="theme-btn" title="Colour theme" aria-label="Colour theme">◐</button>
     </div>
   </header>
+  <dialog id="sync-dlg">
+    <form method="dialog">
+      <h2>Fetch new data</h2>
+      <p class="note">The site is static: a fetch runs the update workflow of the repository (download, build, deploy,
+        about 10–40 minutes). Starting it needs a GitHub token with write access to Actions of
+        <code>benediktsoja/ivs-analysis-monitor</code>: a
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>
+        for this repository with "Actions: Read and write". It is kept only in this browser.</p>
+      <label>Token <input id="sync-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <div class="dlg-buttons"><button value="cancel" type="submit">Cancel</button> <button id="sync-go" value="ok" type="submit">Save and fetch</button></div>
+    </form>
+  </dialog>
 
   <div id="demo-banner" class="banner" hidden>
     DEMO DATA: synthetic values for previewing the layout. Not real AC results.

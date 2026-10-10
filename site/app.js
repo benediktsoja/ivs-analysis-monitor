@@ -471,6 +471,76 @@
       .catch((e) => { trfLoading = null; document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/trf.json (" + e.message + ")."; });
   }
 
+  // ---- manual fetch: dispatch the update workflow through the GitHub API ---------------------
+  // A static site cannot fetch and process the sources itself; the button starts the repository's
+  // update workflow (fetch, build, deploy) with a token kept in this browser, follows the run and
+  // reloads the page when the new data are deployed.
+  const GH = "https://api.github.com/repos/benediktsoja/ivs-analysis-monitor/actions";
+  const TOKEN_KEY = "ivsmon-gh-token";
+  function initSync(btn) {
+    const status = $("sync-status"), dlg = $("sync-dlg");
+    const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; } };
+    const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) { /* no storage */ } };
+    const say = (text, bad) => { status.textContent = text; status.classList.toggle("flag", !!bad); };
+    const api = (path, opt = {}) => fetch(GH + path, { ...opt, cache: "no-store",
+      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", Authorization: `Bearer ${getToken()}`, ...(opt.headers || {}) } });
+    const latestRun = async () => {
+      const r = await api("/workflows/update.yml/runs?event=workflow_dispatch&per_page=1");
+      if (!r.ok) throw new Error(`GitHub ${r.status}`);
+      return (await r.json()).workflow_runs[0] || null;
+    };
+    let polling = false;
+    async function follow(since) {
+      if (polling) return;
+      polling = true; btn.disabled = true;
+      const t0 = Date.now();
+      try {
+        for (;;) {
+          const run = await latestRun();
+          const min = Math.round((Date.now() - t0) / 60e3);
+          if (run && Date.parse(run.created_at) >= since - 60e3) {
+            if (run.status === "completed") {
+              if (run.conclusion === "success") { say("new data deployed, reloading …"); setTimeout(() => location.reload(), 3000); return; }
+              say(`fetch ${run.conclusion} (see the workflow run on GitHub)`, true); break;
+            }
+            say(`fetching … ${run.status.replace("_", " ")}, ${min} min`);
+          } else say(`fetch requested, waiting for GitHub … ${min} min`);
+          if (Date.now() - t0 > 3 * 3600e3) { say("still running after 3 h, check GitHub", true); break; }
+          await new Promise((res) => setTimeout(res, 30e3));
+        }
+      } catch (e) {
+        say(`could not follow the fetch (${e.message})`, true);
+      } finally { polling = false; btn.disabled = false; }
+    }
+    async function start() {
+      const since = Date.now();
+      say("starting fetch …");
+      try {
+        // a fetch that is already running is followed instead of starting a second one
+        const run = await latestRun();
+        if (run && run.status !== "completed") { follow(Date.parse(run.created_at)); return; }
+        const r = await api("/workflows/update.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }), headers: { "Content-Type": "application/json" } });
+        if (r.status === 401 || r.status === 403 || r.status === 404) {
+          setToken("");
+          say(`GitHub refused the token (${r.status}): it needs "Actions: Read and write" for this repository`, true);
+          return;
+        }
+        if (!r.ok) throw new Error(`GitHub ${r.status}`);
+        follow(since);
+      } catch (e) { say(`fetch not started (${e.message})`, true); }
+    }
+    btn.addEventListener("click", () => {
+      if (polling) return;
+      if (getToken()) { start(); return; }
+      $("sync-token").value = "";
+      dlg.showModal();
+    });
+    dlg.addEventListener("close", () => {
+      const t = $("sync-token").value.trim();
+      if (dlg.returnValue === "ok" && t) { setToken(t); start(); }
+    });
+  }
+
   const load = (url) => fetch(url, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
 
   Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null)])
@@ -480,10 +550,9 @@
       const stamp = (iso) => iso.slice(0, 16).replace("T", " ") + " UTC";
       const fetched = d.fetched && d.fetched.time;
       const gen = $("generated");
-      // Clickable: GitHub's page of the update workflow ("Run workflow" needs write access to the repository).
-      gen.href = "https://github.com/benediktsoja/ivs-analysis-monitor/actions/workflows/update.yml";
       gen.textContent = fetched ? "data fetched " + stamp(fetched) : "updated " + stamp(d.generated);
-      gen.title = `Click to start a data update on GitHub (Run workflow) · site built ${stamp(d.generated)}` + (d.fetched && d.fetched.failed.length ? ` · sources not reached: ${d.fetched.failed.join(", ")}` : "");
+      gen.title = `Click to fetch new data now · site built ${stamp(d.generated)}` + (d.fetched && d.fetched.failed.length ? ` · sources not reached: ${d.fetched.failed.join(", ")}` : "");
+      initSync(gen);
       const ageH = fetched ? (Date.now() - Date.parse(fetched)) / 3600e3 : 0;
       if (ageH > 36 || (d.fetched && d.fetched.failed.length)) {
         gen.classList.add("flag");
