@@ -56,6 +56,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
       listings (Intensives operations page, dashboard latency cell)
 - [x] Network geometry per session (stations, east–west extent) in the dashboard Sessions and
       Session types cards, as context for flagged EOP values
+- [x] Performance evolution card (24h dashboard): one-year sliding windows since 2002 for the IVS
+      combined EOP and baselines per session type, each AC and each station, as inline curves
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.

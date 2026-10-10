@@ -31,6 +31,7 @@
     }
   });
 
+  let evo = null, evoLoading = null;  // data/evolution.json, loaded the first time the dashboard opens
   let data, ops = null, eopi = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -504,6 +505,8 @@
     if (view === "dash") {
       if (!$("f-recent").value) $("f-recent").value = "90";
       window.IvsDash.render(data, ops, trf, f, helpers);
+      if (evo) window.IvsEvo.render(evo, data, f, helpers);
+      else if (!evoLoading) evoLoading = load("data/evolution.json").then((d) => { evo = d; render(); }).catch(() => { evo = {}; render(); });
       if (!trf) loadTrf();
       return;
     }

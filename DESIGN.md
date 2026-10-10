@@ -72,7 +72,8 @@ new files within a time budget (first full pass ~1 h for ~11,000 files).
    Per baseline × AC, fit a linear trend and take the WRMS of the residuals (only baselines with
    at least 5 sessions). Plot WRMS vs length, fitted with `sqrt(a² + (b·L)²)` (robust,
 least absolute deviations). The repeatability reported everywhere (Baselines page, dashboard ACs,
-stations, sessions and IVS tile) is that curve at 6000 km (`IvsStats.fitRep` / `repAt`).
+stations, sessions and IVS tile) is that curve at 6000 km (`IvsStats.fitRep` / `repAt`; the same
+search in Python, `ivsmon.evolution.fit_rep`, for the evolution card; both pinned by tests).
 3. **Station position repeatability:** per station × AC, E/N/U residuals after removing a
    linear trend (with optional breaks from a discontinuity file); WRMS per component.
 4. **Formal errors:** median and time series of the sigmas for EOP, station positions and

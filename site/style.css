@@ -93,6 +93,18 @@ th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--gr
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--ink-2); font-weight: 600; }
 th[aria-sort] { cursor: pointer; }
+/* Performance evolution: three panels of sparkline tables */
+.evo-grid { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-start; }
+.evo-col { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.evo-col h3 { font-size: 13px; font-weight: 600; margin: 4px 0 6px; color: var(--ink-2); }
+table.evo td, table.evo th { padding: 2px 4px; border-bottom: 1px solid var(--grid); font-size: 12px; }
+table.evo th { font-size: 12px; text-align: left; }
+table.evo td.sp { white-space: nowrap; text-align: left; }
+table.evo svg { vertical-align: middle; display: inline-block; }
+table.evo .v { display: inline-block; min-width: 3.6em; font-size: 12px; color: var(--ink); text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+table.evo .d { font-size: 10px; color: var(--ink-2); }
+.evo-tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }
 .pick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
 .pick select { max-width: 60vw; }
 th[aria-sort]:focus-visible, td.link:focus-visible, .kpi.link:focus-visible, .tile.link:focus-visible, button:focus-visible {

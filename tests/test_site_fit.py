@@ -39,3 +39,29 @@ def test_coarse_to_fine_fit_matches_full_grid():
                          capture_output=True, text=True, check=True).stdout
     for fa, fb, ga, gb in json.loads(out):
         assert (fa, fb) == (ga, gb)
+
+
+def test_python_fit_matches_js():
+    """ivsmon.evolution.fit_rep (build-time evolution card) and site/stats.js fitRep agree."""
+    import numpy as np
+
+    from ivsmon import evolution
+
+    node = subprocess.run(["which", "node"], capture_output=True, text=True).stdout.strip()
+    if not node:
+        pytest.skip("node not installed")
+    rng = np.random.default_rng(5)
+    cases = []
+    for _ in range(40):
+        n = int(rng.integers(5, 120))
+        L = rng.uniform(100, 12000, n)
+        a, b = rng.uniform(1, 12), rng.uniform(0.2, 3) * 1e-3
+        w = np.sqrt(a * a + (b * L) ** 2) * rng.uniform(0.6, 1.4, n) + (rng.random(n) < 0.1) * rng.uniform(0, 20, n)
+        cases.append({"L": L.round(1).tolist(), "w": w.round(2).tolist()})
+    script = ("const S=require(process.argv[1]); const cs=JSON.parse(process.argv[2]);"
+              "console.log(JSON.stringify(cs.map(c=>{const f=S.fitRep(c.L.map((L,k)=>({L,w:c.w[k]})));return [f.a,f.b];})))")
+    out = subprocess.run([node, "-e", script, str(ROOT / "site" / "stats.js"), json.dumps(cases)],
+                         capture_output=True, text=True, check=True).stdout
+    for c, (ja, jb) in zip(cases, json.loads(out)):
+        pa, pb = evolution.fit_rep(c["L"], c["w"])
+        assert pa == pytest.approx(ja) and pb == pytest.approx(jb)

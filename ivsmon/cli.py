@@ -106,13 +106,15 @@ def cmd_build(cfg, args) -> int:
         logging.error("build: no eoxy files in %s; run `fetch` first", args.data / "ccivs_rapid")
         return 2
     start = (cfg.start_date - date(1858, 11, 17)).days
-    records = []
+    records, history = [], []  # history: all sessions of the series (since 2002) for the evolution card
     for f in files:
         ac = cfg.ac_key(eoxy.ac_from_filename(f.name))
         if ac is None:
             logging.warning("build: skipping %s (AC %r not in config)", f.name, ac)
             continue
-        records += [r for r in eoxy.read(f, ac) if r.mjd >= start]
+        recs = eoxy.read(f, ac)
+        history += recs
+        records += [r for r in recs if r.mjd >= start]
     c04 = None
     for c04_path in _c04_files(cfg, args.data):
         try:
@@ -137,7 +139,8 @@ def cmd_build(cfg, args) -> int:
     if not refs:
         logging.warning("build: no USNO finals2000A file, USNO finals2000A comparison skipped")
 
-    rows = eop.residuals(records, cfg, c04, refs) + vgos.residuals(args.data / "ccivs_vgos", cfg, c04, refs)
+    vgos_rows = vgos.residuals(args.data / "ccivs_vgos", cfg, c04, refs)
+    rows = eop.residuals(records, cfg, c04, refs) + vgos_rows
     data = eop.payload(rows, cfg)
     fetched = args.data / "fetched.json"
     if fetched.exists():
@@ -169,14 +172,23 @@ def cmd_build(cfg, args) -> int:
 
     extracts = trf.load_extracts(args.data / "sinex_extracts")
     ssc = args.data / "itrf" / "ITRF2020-u2024_VLBI.SSC.txt"
+    trf_data = None
     if extracts and ssc.exists():
         ref = ITRF(ssc, args.data / "itrf" / "ITRF2020-u2024-psd-vlbi.snx")
-        data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)))
+        data = trf_data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)))
         path = eop.write_json(data, args.out, "trf.json")
         logging.info("wrote %s (%d station and %d baseline series from %d solutions)", path,
                      len(data["pos"]), len(data["bl"]), len(extracts))
     else:
         logging.warning("build: no SINEX extracts or ITRF file yet, stations/baselines skipped")
+
+    # Long-term evolution (dashboard): EOP over the whole series, VO and SINEX where available.
+    from . import evolution
+    hist_rows = [r for r in eop.residuals(history, cfg, c04) if r.ref in ("C04", "IVS")]
+    hist_rows += [r for r in vgos_rows if r.ref in ("C04", "IVS")]
+    evo = evolution.build(cfg, hist_rows, trf_data)
+    path = eop.write_json(evo, args.out, "evolution.json")
+    logging.info("wrote %s (%d windows from %s)", path, len(evo.get("ends", [])), evo.get("ends", ["–"])[0])
     return 0
 
 
