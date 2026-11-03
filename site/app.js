@@ -82,7 +82,10 @@
     const inp = document.createElement("input");
     inp.type = "checkbox"; inp.value = value; inp.checked = checked;
     inp.addEventListener("change", render);
-    lab.append(inp, document.createTextNode(label));
+    const txt = document.createTextNode(label);
+    lab.append(inp, txt);
+    const mark = container.id === "f-acs" ? window.IvsStats.roleMark(value) : null;
+    if (mark) lab.insertBefore(mark, txt);
     container.append(lab);
   }
 
@@ -110,6 +113,7 @@
     // Intensive programmes start with INT1 and INT2 only when no state says otherwise: the others are many and small.
     for (const t of intTypes) chip($("f-types"), t, t, state.types ? types.includes(t) : t === "INT1" || t === "INT2", "small", VINT);
 
+    for (const src of [data, ops, eopi]) if (src) window.IvsStats.setRoles(src.acs);
     const allAcs = [...data.acs];
     for (const a of ops ? ops.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
     for (const a of eopi ? eopi.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
@@ -286,6 +290,7 @@
       cells.forEach((c, k) => {
         const td = document.createElement("td");
         td.textContent = c;
+        if (k === 0) window.IvsStats.withRole(td, it.key);
         if (tips[k]) td.title = tips[k];
         if (k === 2 && Math.abs(it.offset) > 3 * it.sigma) {
           td.classList.add("flag");

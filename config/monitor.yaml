@@ -71,6 +71,25 @@ analysis_centres:
 
 combined_ac: ivs
 
+# IVS role of each AC (https://ivscc.gsfc.nasa.gov/about/org/components/ac-list.html: "Full" =
+# operational, "Assoc" = associate); only the ACs that deliver solutions monitored here.
+ac_roles:
+  asi: operational   # CGS Matera
+  aus: operational   # Geoscience Australia
+  bkg: operational
+  dgfi: operational
+  gsfc: operational
+  gsi: operational
+  iaa: operational
+  usno: operational
+  gfz: associate
+  ige: associate     # IGN Spain
+  nma: associate
+  opa: associate     # Observatoire de Paris
+  oso: associate     # Onsala
+  uav: operational   # Universidad de Alicante (operational recently; the IVS web list still says Assoc)
+  vie: associate     # TU Wien
+
 # Other spellings of AC names used by ccivs (protocol codes, timeliness columns, CSV names).
 ac_aliases:
   combi: ivs

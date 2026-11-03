@@ -106,9 +106,10 @@
     const AX = { eop: firstOf([...Object.values(evo.ivs).flatMap((x) => evo.params.map((p) => x[p]))]), sinex: firstOf(sinexSeries) };
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 7);
     $("evo-span").textContent = `EOP ${d(AX.eop)} – ${d(x1)}, baselines and stations ${d(AX.sinex)} – ${d(x1)} · one-year windows, monthly`;
-    const row = (label, cells) => {
+    const row = (label, cells, acKey) => {
       const tr = document.createElement("tr");
       const th = document.createElement("td"); th.textContent = label; tr.append(th);
+      if (acKey) window.IvsStats.withRole(th, acKey);
       for (const [vals, unit, name, ax] of cells) {
         const td = document.createElement("td");
         if (vals) spark(td, vals, ends, unit, name, h, AX[ax || "eop"], x1); else { td.textContent = "–"; td.className = "sp"; }
@@ -130,7 +131,7 @@
     const acs = Object.keys(evo.acs).filter((k) => f.acs.includes(k)).sort((a, b) => name(a).localeCompare(name(b)));
     table("evo-acs", ["AC", ...COLS], acs.map((k) => {
       const s = evo.acs[k];
-      return row(name(k), [[s.pole, "µas", `${name(k)} pole`], [s.ut1, "µs", `${name(k)} UT1`], [s.nut, "µas", `${name(k)} nutation`], [s.blr, "mm", `${name(k)} baselines at 6000 km`, "sinex"]]);
+      return row(name(k), [[s.pole, "µas", `${name(k)} pole`], [s.ut1, "µs", `${name(k)} UT1`], [s.nut, "µas", `${name(k)} nutation`], [s.blr, "mm", `${name(k)} baselines at 6000 km`, "sinex"]], k);
     }));
     // stations: active ones first (latest window), then by name
     const last = (a) => { for (let k = a.length - 1; k >= 0; k--) if (a[k] !== null) return k; return -1; };

@@ -24,6 +24,7 @@ class Config:
     trf: dict = field(default_factory=dict)
     intensive_types: dict[str, re.Pattern] = field(default_factory=dict)
     reports: dict = field(default_factory=dict)
+    ac_roles: dict = field(default_factory=dict)  # ac key -> "operational" / "associate" (IVS)
     intensive_names: dict[str, str] = field(default_factory=dict)
     intensive_codes: dict[str, str] = field(default_factory=dict)  # from the master schedule, set by build
 
@@ -62,6 +63,7 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
     return Config(
         start_date=start if isinstance(start, date) else date.fromisoformat(str(start)),
         session_types={k: re.compile(v, re.I) for k, v in raw["session_types"].items()},
+        ac_roles={k.lower(): str(v) for k, v in (raw.get("ac_roles") or {}).items()},
         analysis_centres={k.lower(): v for k, v in raw["analysis_centres"].items()},
         combined_ac=raw["combined_ac"].lower(),
         eop_params=raw["eop_params"],

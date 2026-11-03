@@ -109,6 +109,11 @@ table.evo .v { display: inline-block; min-width: 3.6em; font-size: 12px; color: 
 table.evo .d { font-size: 10px; color: var(--ink-2); }
 .evo-tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
   border-radius: 6px; padding: 4px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); white-space: nowrap; }
+/* IVS role of an AC: filled dot operational, ring associate (shape, not colour) */
+.ac-role { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; box-sizing: border-box; }
+.ac-role.op { background: var(--ink-2); }
+.ac-role.as { border: 1.5px solid var(--ink-2); }
+.chip .ac-role { margin-left: 2px; }
 .pick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
 .pick select { max-width: 60vw; }
 th[aria-sort]:focus-visible, td.link:focus-visible, .kpi.link:focus-visible, .tile.link:focus-visible, button:focus-visible {
@@ -160,6 +165,7 @@ footer { padding: 16px 24px 32px; color: var(--muted); font-size: 12px; }
 .kpi-l { font-size: 12px; color: var(--ink-2); }
 .kpi-v { font-size: 22px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 .kpi-s { font-size: 11.5px; color: var(--muted); }
+.kpi-why { color: var(--ink-2); }
 .kpi.st-good { background: color-mix(in srgb, var(--good) 8%, transparent); }
 .kpi.st-warn { background: color-mix(in srgb, var(--warn) 18%, transparent); }
 .kpi.st-bad { background: color-mix(in srgb, var(--bad) 14%, transparent); }

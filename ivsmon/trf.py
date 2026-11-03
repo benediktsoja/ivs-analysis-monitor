@@ -406,7 +406,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
     acs = sorted({d["ac"] for d in extracts}, key=lambda a: (a == cfg.combined_ac, a))
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper())} for a in acs],
+        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper()), "role": cfg.ac_roles.get(a, "")} for a in acs],
         "combined_ac": cfg.combined_ac,
         "reference": "ITRF2020-u2024 (NNT/NNR)",
         "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in scode)],

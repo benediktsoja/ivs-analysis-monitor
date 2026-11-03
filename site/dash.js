@@ -74,7 +74,13 @@
       `latest ${last.code.toUpperCase()}: ${sgn(zl)}× the earlier WRMS`,
     ];
     if (few) why[1] = `recent: only ${recent.length} session(s), judged on the latest`;
-    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), text, why };
+    // The same reason in words, for the KPI tiles ("usual" = WRMS of this series in the two years
+    // before the recent window): what the multiplier is and why the colour.
+    const x2 = (v) => `${Math.abs(v).toFixed(1)}×`;
+    const reason = g.last === status && status !== "good" ? `latest session off by ${x2(zl)} its usual scatter`
+      : g.shift === status && status !== "good" ? `offset shifted by ${x2(mz)} its usual scatter`
+      : few ? `latest session off by ${x2(zl)} its usual scatter` : `recent scatter ${spread.toFixed(2)}× its usual`;
+    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), text, why, reason };
   }
 
   // Assess legacy S/X and VGOS separately (their noise levels differ a lot); the worse one counts.
@@ -106,9 +112,11 @@
     const judged = parts.filter((x) => x.a.status !== "none");
     if (!judged.length) return { status: "none", text: parts.map((x) => x.a.text).find((t) => t !== "–") || "–", why: parts.flatMap((x) => [x.sys.name + ": " + x.a.why[0]]) };
     const top = judged.reduce((p, q) => (RANK[q.a.status] > RANK[p.a.status] || (q.a.status === p.a.status && (q.a.ratio || 0) > (p.a.ratio || 0)) ? q : p));
+    const short = (sys) => (sys.key === "vgos" ? "VGOS" : "S/X");
     return {
       status: top.a.status, ratio: top.a.ratio, lastZ: top.a.lastZ,
       text: top.a.text,
+      reason: top.a.reason ? `${parts.length > 1 ? short(top.sys) + ": " : ""}${top.a.reason}` : top.a.text,
       why: parts.flatMap((x) => [`${x.sys.name}:`, ...x.a.why.map((l) => "  " + l)]),
     };
   }
@@ -431,6 +439,7 @@
       if (comb) tr.className = "combined";
       const name = document.createElement("td");
       name.textContent = ac.name;
+      window.IvsStats.withRole(name, ac.key);
       const ov = document.createElement("td");
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
       tr.append(name, ov);
@@ -1026,7 +1035,8 @@
       d.className = "kpi st-" + a.status;
       d.title = [LABEL[a.status].toUpperCase(), ...(a.why || [])].join("\n");
       d.innerHTML = `<span class="kpi-l"><span class="st-icon">${ICON[a.status]}</span> ${a.label}</span>` +
-        `<span class="kpi-v">${a.value}</span><span class="kpi-s">${a.sub || ""}</span>`;
+        `<span class="kpi-v">${a.value}</span><span class="kpi-s">${a.sub || ""}</span>` +
+        (a.sub2 ? `<span class="kpi-s kpi-why">${a.sub2}</span>` : "");
       if (a.link) { d.classList.add("link"); d.tabIndex = 0; d.addEventListener("click", () => { location.hash = a.link; }); }
       return d;
     }));
@@ -1058,7 +1068,7 @@
       const rec = (sys) => pts.filter((q) => q.mjd >= w.from && sys.has(q.type));
       const wr = h.obsSystems().map((sys) => { const st = summarize(rec(sys).map((q) => q.v), rec(sys).map((q) => q.e)); return st && st.n >= MIN_RECENT ? `${sys.key === "vgos" ? "VGOS" : "S/X"} ${fmt(st.wrms, 0)}` : null; }).filter(Boolean);
       items.push({ label: `${data.params[p].label} vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status, value: wr[0] ? wr[0].split(" ")[1] + " " + unit : "–",
-        sub: `WRMS ${wr.join(" · ")} · ${a.text}`, why: a.why, link: `#eop?param=${p}&ref=${ref}&range=1095` });
+        sub: `WRMS ${wr.join(" · ")} ${unit}`, sub2: a.reason || a.text, why: a.why, link: `#eop?param=${p}&ref=${ref}&range=1095` });
       panels.push({ label: data.params[p].label, unit, pts });
     }
     // formal errors of the combination: recent vs earlier median, per parameter and observing system
@@ -1079,7 +1089,7 @@
       }
       const q = median(ratios);
       items.push({ label: "Formal errors", status: Number.isFinite(q) ? (q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good") : "none",
-        value: Number.isFinite(q) ? `×${q.toFixed(2)}` : "–", sub: "median recent / earlier, all parameters",
+        value: Number.isFinite(q) ? `×${q.toFixed(2)}` : "–", sub: "recent formal errors / the two years before", sub2: "median over parameters; ! from ×1.5, ✕ from ×2",
         why: [`median over parameters and systems of the recent / earlier median formal error: ×${fmt(q, 2)}`] });
     }
     // combination: how fast, how many ACs
@@ -1102,7 +1112,8 @@
       const ty = new Set(f.types);
       const sta = trf.pos.filter((s) => s.ac === ivs).map((s) => ({ name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wT, ty), wT, "mm", 1, h) }));
       const c = trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095");
-      items.push({ label: "Stations (Up)", status: c.status, value: c.text, sub: "recent spread / earlier WRMS, median", why: c.why, link: c.link });
+      items.push({ label: "Stations (Up)", status: c.status, value: c.text, sub: "median over the stations",
+        sub2: Number.isFinite(c.ratio) ? `recent Up scatter ${c.ratio.toFixed(2)}× its usual` : "", why: c.why, link: c.link });
       const b = blRep(trf, trf.bl.filter((s) => s.ac === ivs), wT, ty, h, REP_T.ac, "#bl?range=1095");
       items.push({ label: `Baselines at ${REP_L} km`, status: b.status, value: b.text.split(" ×")[0],
         sub: Number.isFinite(b.ratio) ? `×${b.ratio.toFixed(2)} the two years before` : "repeatability, fitted curve", why: b.why, link: b.link });
@@ -1313,7 +1324,7 @@
       if (overall === "none") return null;
       counts[overall] = (counts[overall] || 0) + 1;
       const tr = document.createElement("tr");
-      const name = document.createElement("td"); name.textContent = ac.name;
+      const name = document.createElement("td"); name.textContent = ac.name; window.IvsStats.withRole(name, ac.key);
       const ov = document.createElement("td");
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
       tr.append(name, ov);

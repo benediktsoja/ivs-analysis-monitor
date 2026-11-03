@@ -99,6 +99,12 @@
           <label class="note">Reference <select id="ivs-ref"><option value="C04">IERS 20u24 C04</option><option value="FINALS">USNO finals2000A</option></select></label>
         </div>
         <div class="kpis" id="ivs-tiles"></div>
+        <p class="note">Big number: the current level (WRMS over the recent window). Colour: whether the product
+          changed compared with <em>its own</em> past, not how good it is compared with other parameters; the line under
+          the WRMS says why. "Its usual" is the WRMS of the same series in the two years before the recent window:
+          <span class="st-icon">!</span> / <span class="st-icon">✕</span> when the recent scatter reaches 2× / 3× of it, the offset
+          shifts by 1.5× / 2.5×, or the latest session is 5× / 8× off. So x pole can be orange while it is more precise than
+          y pole: x pole got worse, y pole did not. S/X and VGOS are judged separately; the worse one counts.</p>
         <div id="c-ivs-bands"></div>
         <p class="note" id="ivs-plot-note"></p>
       </section>
@@ -111,6 +117,8 @@
         <div class="table-wrap">
           <table id="dash-acs" class="dash"><thead></thead><tbody></tbody></table>
         </div>
+        <p class="note"><span class="ac-role op"></span>operational and <span class="ac-role as"></span>associate IVS analysis
+          centres (<a href="https://ivscc.gsfc.nasa.gov/about/org/components/ac-list.html" target="_blank" rel="noopener">IVS list</a>).</p>
         <p class="note" id="dash-acs-idle"></p>
         <p class="note">Each cell compares the recent window with the same series in the two years before it, so it
           flags changes, not ACs that are simply less precise than others. Hover a cell for the numbers, click it for

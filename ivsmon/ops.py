@@ -110,7 +110,7 @@ def build(cfg: Config, protocol_dir: Path, timeliness_html: Path | None,
 
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "acs": [{"key": a, "name": cfg.analysis_centres[a]} for a in ac_keys],
+        "acs": [{"key": a, "name": cfg.analysis_centres[a], "role": cfg.ac_roles.get(a, "")} for a in ac_keys],
         "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in codes)],
         "sessions": {
             "code": codes,

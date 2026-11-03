@@ -117,7 +117,7 @@ def payload(rows: list[Residual], cfg: Config, type_of=None, types=None) -> dict
 
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper())} for a in ac_keys],
+        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper()), "role": cfg.ac_roles.get(a, "")} for a in ac_keys],
         "combined_ac": cfg.combined_ac,
         "session_types": [t for t in types if any(type_of(c) == t for c in codes)],
         "params": cfg.eop_params,
