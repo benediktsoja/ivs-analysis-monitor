@@ -177,6 +177,9 @@
 
   function currentFilters() {
     const checked = (id) => [...$(id).querySelectorAll("input:checked")].map((i) => i.value);
+    // Chips hidden in this view (e.g. an AC with Intensives only on the 24h views) keep their state for the
+    // other views but must not enter the selection here, else "none" still leaves them selected.
+    const shown = (id) => [...$(id).querySelectorAll("label:not([hidden]) input:checked")].map((i) => i.value);
     // Links with a period that no longer exists fall back to the default.
     if (!$("f-range").value) $("f-range").value = "y2026";
     const range = $("f-range").value;
@@ -194,11 +197,11 @@
     }
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
-      types: checked("f-types"), acs: checked("f-acs"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
+      types: shown("f-types"), acs: shown("f-acs"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
       comp: $("f-comp").value,
     };
     writeHash({
-      param: f.param, ref: f.ref, range, types: f.types.join(","), acs: f.acs.join(","),
+      param: f.param, ref: f.ref, range, types: checked("f-types").join(","), acs: checked("f-acs").join(","),
       clip: f.clip ? "1" : "0", robust: f.robust ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
       recent: $("f-recent").value,
     });
