@@ -67,3 +67,20 @@ def test_detrend_is_robust_to_broken_solutions():
     res = trf._detrend(t, v, np.full(40, 3.0))
     assert np.abs(np.delete(res, 5)).max() < 15
     assert res[5] > 29000
+
+
+def test_itrf_files_found_by_name(tmp_path):
+    """The SSC and PSD files of an ITRF solution folder are found whatever the release is called."""
+    from ivsmon import cli, config
+
+    for n in ("ITRF2020-u2025_VLBI.SSC.txt", "ITRF2020-u2025-psd-vlbi.snx", "ITRF2020-u2025_DORIS.SSC.txt", "README.txt"):
+        (tmp_path / n).write_text("x")
+    ssc, psd = cli._itrf_files(tmp_path)
+    assert ssc.name == "ITRF2020-u2025_VLBI.SSC.txt" and psd.name == "ITRF2020-u2025-psd-vlbi.snx"
+    assert cli._itrf_files(tmp_path / "missing") == (None, None)
+    # the configured FTP pattern selects the VLBI files only
+    import re
+    rx = re.compile(config.load().sources["itrf_u2025"]["pattern"])
+    hits = [n for n in ("ITRF2020-u2025_VLBI.SSC.txt", "ITRF2020-u2025-psd-vlbi.snx", "ITRF2020-u2025_DORIS.SSC.txt",
+                        "ITRF2020-u2025-psd-gnss.snx", "ITRF2020-u2025_SLR.SSC.txt") if rx.search(n)]
+    assert hits == ["ITRF2020-u2025_VLBI.SSC.txt", "ITRF2020-u2025-psd-vlbi.snx"]

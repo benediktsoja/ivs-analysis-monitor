@@ -31,8 +31,12 @@
     }
   });
 
-  let evo = null, evoLoading = null;  // data/evolution.json, loaded the first time the dashboard opens
-  let data, ops = null, eopi = null, trf = null, trfLoading = null, view = "dash", sort = { k: "wrms", asc: true };
+  // Per ITRF solution (data/itrf.json): the Stations / Baselines data (trf*.json) and the long-term evolution
+  // (evolution*.json), each loaded the first time it is needed. `trf` / `evo` are the ones of the selected ITRF.
+  const trfBy = {}, evoBy = {}, trfLoadingBy = {}, evoLoadingBy = {};
+  let itrfs = { default: "u2024", solutions: [{ id: "u2024", label: "ITRF2020-u2024", trf: "trf.json", evolution: "evolution.json" }] };
+  let evo = null, trf = null;
+  let data, ops = null, eopi = null, view = "dash", sort = { k: "wrms", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -141,6 +145,10 @@
     allNone($("f-acs"));
     allNone($("f-types"));
 
+    const sel = $("f-itrf");
+    sel.replaceChildren(...itrfs.solutions.map((x) => Object.assign(document.createElement("option"), { value: x.id, textContent: x.label })));
+    sel.value = itrfs.solutions.some((x) => x.id === state.itrf) ? state.itrf : itrfs.default;
+    sel.addEventListener("change", render);
     if (state.comp) $("f-comp").value = state.comp;
     if (state.recent) $("f-recent").value = state.recent;
     for (const id of ["f-recent", "f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
@@ -163,6 +171,7 @@
     if (state.ref) wantRef = state.ref;
     set("f-range", state.range); set("f-from", state.from);
     set("f-to", state.to); set("f-comp", state.comp); set("f-recent", state.recent);
+    if (itrfs.solutions.some((x) => x.id === state.itrf)) $("f-itrf").value = state.itrf;
     if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
     if (state.robust !== undefined) $("f-robust").checked = state.robust !== "0";
     if (state.types) {
@@ -198,12 +207,12 @@
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
       types: shown("f-types"), acs: shown("f-acs"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
-      comp: $("f-comp").value,
+      comp: $("f-comp").value, itrf: $("f-itrf").value,
     };
     writeHash({
       param: f.param, ref: f.ref, range, types: checked("f-types").join(","), acs: checked("f-acs").join(","),
       clip: f.clip ? "1" : "0", robust: f.robust ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
-      recent: $("f-recent").value,
+      recent: $("f-recent").value, itrf: f.itrf,
     });
     return f;
   }
@@ -497,6 +506,9 @@
     const intSet = new Set(eopi ? eopi.session_types : []);
     f.types = f.types.filter((t) => INT_VIEWS.has(view) === intSet.has(t));
     showView();
+    const sol = itrfs.solutions.find((x) => x.id === f.itrf) || itrfs.solutions[0];
+    trf = trfBy[sol.id] || null; evo = evoBy[sol.id] || null;
+    document.querySelectorAll(".itrf-name").forEach((el) => (el.textContent = sol.label));
     $("custom-range").hidden = view === "dash" || view === "idash" || f.range !== "custom";
     const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems, palette };
     if (view === "ops") {
@@ -514,15 +526,15 @@
       if (!$("f-recent").value) $("f-recent").value = "90";
       window.IvsDash.render(data, ops, trf, f, helpers);
       if (evo) window.IvsEvo.render(evo, data, f, helpers);
-      else if (!evoLoading) evoLoading = load("data/evolution.json").then((d) => { evo = d; render(); }).catch(() => { evo = {}; render(); });
-      if (!trf) loadTrf();
+      else if (!evoLoadingBy[sol.id]) evoLoadingBy[sol.id] = load("data/" + sol.evolution).then((d) => { evoBy[sol.id] = d; render(); }).catch(() => { evoBy[sol.id] = {}; render(); });
+      if (!trf) loadTrf(sol);
       return;
     }
     if (view === "sta" || view === "bl") {
       if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
       if (trfError) showTrfError();
       // Station and baseline data are large; load them the first time one of these tabs opens.
-      loadTrf();
+      loadTrf(sol);
       return;
     }
     const D = view === "int" ? eopi : data;
@@ -536,11 +548,11 @@
   }
 
   let trfError = "";
-  function loadTrf() {
-    trfLoading = trfLoading || load("data/trf.json").then((d) => { trf = d; trfError = ""; render(); })
+  function loadTrf(sol) {
+    trfLoadingBy[sol.id] = trfLoadingBy[sol.id] || load("data/" + sol.trf).then((d) => { trfBy[sol.id] = d; trfError = ""; render(); })
       .catch((e) => {
         // the dashboard renders without it; Stations/Baselines say so in their first card
-        trfLoading = null; trfError = "Could not load data/trf.json (" + e.message + ").";
+        trfLoadingBy[sol.id] = null; trfError = "Could not load data/" + sol.trf + " (" + e.message + ").";
         if (view === "sta" || view === "bl") showTrfError();
       });
   }
@@ -624,9 +636,11 @@
 
   const load = (url) => fetch(url, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
 
-  Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null)])
-    .then(([d, o, i]) => {
+  Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null),
+               load("data/itrf.json").catch(() => null)])
+    .then(([d, o, i, t]) => {
       data = d; ops = o; eopi = i;
+      if (t && t.solutions && t.solutions.length) itrfs = t;
       // Time of the last data fetch (daily runs); the build time only when no fetch record exists.
       const stamp = (iso) => iso.slice(0, 16).replace("T", " ") + " UTC";
       const fetched = d.fetched && d.fetched.time;

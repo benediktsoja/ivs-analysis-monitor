@@ -148,10 +148,49 @@ def _looks_wrong(fname: str, content: bytes) -> bool:
     return head.startswith((b"<!doctype html", b"<html"))
 
 
+def mirror_ftp(name: str, src: dict, target: Path) -> list[Path]:
+    """Files of an FTP directory (`ftp`) whose names match `pattern`; re-downloaded when the
+    modification time (MDTM) or the size changed."""
+    import ftplib
+    from urllib.parse import urlparse
+
+    u = urlparse(src["ftp"])
+    rx = re.compile(src["pattern"])
+    manifest_path = target / ".manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    changed = []
+    with ftplib.FTP(u.hostname, timeout=120) as ftp:
+        ftp.login()
+        ftp.cwd(u.path or "/")
+        for fname in sorted(n for n in ftp.nlst() if rx.search(n)):
+            if not _safe_name(fname):
+                continue
+            try:
+                stamp = f"{ftp.voidcmd('MDTM ' + fname)[4:].strip()} {ftp.size(fname)}"
+            except ftplib.error_perm:
+                stamp = ""
+            local = target / fname
+            if local.exists() and stamp and manifest.get(fname) == stamp:
+                continue
+            tmp = local.with_name(local.name + ".part")
+            with open(tmp, "wb") as fh:
+                ftp.retrbinary("RETR " + fname, fh.write)
+            if _looks_wrong(fname, tmp.read_bytes()):
+                tmp.unlink()
+                raise RuntimeError(f"{fname}: empty or an HTML page")
+            tmp.replace(local)
+            manifest[fname] = stamp
+            changed.append(local)
+    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    return changed
+
+
 def mirror(name: str, src: dict, dest: Path) -> list[Path]:
     """Download new or changed files of source `src` into dest/name. Returns changed files."""
     target = dest / name
     target.mkdir(parents=True, exist_ok=True)
+    if "ftp" in src:
+        return mirror_ftp(name, src, target)
     manifest_path = target / ".manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     client = _Client(float(src.get("delay", 0.0)))

@@ -272,7 +272,7 @@ def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
     return res
 
 
-def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5) -> dict:
+def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF2020-u2024") -> dict:
     extracts = [d for d in extracts if cfg.session_type(d["session"])]
     names: dict[str, str] = dict(ref.names)
     for d in extracts:
@@ -408,7 +408,8 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5)
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper()), "role": cfg.ac_roles.get(a, "")} for a in acs],
         "combined_ac": cfg.combined_ac,
-        "reference": "ITRF2020-u2024 (NNT/NNR)",
+        "reference": f"{label} (NNT/NNR)",
+        "itrf": label,
         "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in scode)],
         "sessions": {"code": scode, "type": [cfg.session_type(c) for c in scode], "mjd": smjd},
         "stations": {c: names.get(c, c) for c in sorted({s["st"] for s in pos_series} |

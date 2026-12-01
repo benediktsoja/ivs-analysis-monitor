@@ -175,29 +175,46 @@ def cmd_build(cfg, args) -> int:
     path = eop.write_json(ops_data, args.out, "ops.json")
     logging.info("wrote %s (%d sessions)", path, len(ops_data["sessions"]["code"]))
 
-    from . import trf
+    from . import evolution, trf
     from .parsers.itrf import ITRF
 
     extracts = trf.load_extracts(args.data / "sinex_extracts")
-    ssc = args.data / "itrf" / "ITRF2020-u2024_VLBI.SSC.txt"
-    trf_data = None
-    if extracts and ssc.exists():
-        ref = ITRF(ssc, args.data / "itrf" / "ITRF2020-u2024-psd-vlbi.snx")
-        data = trf_data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)))
-        path = eop.write_json(data, args.out, "trf.json")
-        logging.info("wrote %s (%d station and %d baseline series from %d solutions)", path,
+    trf_data, solutions = None, []
+    for name, src in cfg.sources.items():
+        if not name.startswith("itrf"):
+            continue
+        ssc, psd = _itrf_files(args.data / name)
+        if not (extracts and ssc and psd):
+            logging.warning("build: %s: no SINEX extracts or ITRF files yet, skipped", src.get("label", name))
+            continue
+        sid, label = str(src.get("id", name)), str(src.get("label", name))
+        data = trf.analyse(cfg, extracts, ITRF(ssc, psd), int(cfg.trf.get("min_sessions", 5)), label)
+        # trf.json / evolution.json stay the first solution (u2024); the others get a suffix
+        suffix = "" if not solutions else "-" + sid
+        solutions.append({"id": sid, "label": label, "trf": f"trf{suffix}.json", "evolution": f"evolution{suffix}.json", "data": data})
+        path = eop.write_json(data, args.out, f"trf{suffix}.json")
+        logging.info("wrote %s (%s: %d station and %d baseline series from %d solutions)", path, label,
                      len(data["pos"]), len(data["bl"]), len(extracts))
-    else:
-        logging.warning("build: no SINEX extracts or ITRF file yet, stations/baselines skipped")
 
     # Long-term evolution (dashboard): EOP over the whole series, VO and SINEX where available.
-    from . import evolution
     hist_rows = [r for r in eop.residuals(history, cfg, c04) if r.ref in ("C04", "IVS")]
     hist_rows += [r for r in vgos_rows if r.ref in ("C04", "IVS")]
-    evo = evolution.build(cfg, hist_rows, trf_data)
-    path = eop.write_json(evo, args.out, "evolution.json")
-    logging.info("wrote %s (%d windows from %s)", path, len(evo.get("ends", [])), evo.get("ends", ["–"])[0])
+    for sol in solutions or [{"evolution": "evolution.json", "data": None}]:
+        evo = evolution.build(cfg, hist_rows, sol["data"])
+        path = eop.write_json(evo, args.out, sol["evolution"])
+        logging.info("wrote %s (%d windows from %s)", path, len(evo.get("ends", [])), evo.get("ends", ["–"])[0])
+    # the site's ITRF dropdown: one entry per solution built; the newest one is the default
+    eop.write_json({"default": solutions[-1]["id"] if solutions else None,
+                    "solutions": [{k: v for k, v in x.items() if k != "data"} for x in solutions]}, args.out, "itrf.json")
     return 0
+
+
+def _itrf_files(folder: Path):
+    """(SSC file, PSD SINEX) of an ITRF solution folder, found by name."""
+    files = sorted(folder.glob("*")) if folder.is_dir() else []
+    ssc = next((f for f in files if "vlbi" in f.name.lower() and "ssc" in f.name.lower() and f.suffix.lower() == ".txt"), None)
+    psd = next((f for f in files if "psd" in f.name.lower() and "vlbi" in f.name.lower() and f.suffix.lower() == ".snx"), None)
+    return ssc, psd
 
 
 def cmd_demo(cfg, args) -> int:

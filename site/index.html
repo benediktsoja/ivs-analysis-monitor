@@ -78,6 +78,7 @@
       </span>
       <label data-view="eop">Parameter <select id="f-param"></select></label>
       <label data-view="eop int">Reference <select id="f-ref"></select></label>
+      <label data-view="dash sta bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
       <label data-view="sta">Component
         <select id="f-comp">
@@ -145,7 +146,7 @@
           <table id="dash-sta" class="dash"><thead></thead><tbody></tbody></table>
         </div>
         <p class="note" id="dash-sta-idle"></p>
-        <p class="note">Position residuals (E/N/U about the linear trend w.r.t. ITRF2020-u2024) of the IVS combined
+        <p class="note">Position residuals (E/N/U about the linear trend w.r.t. <span class="itrf-name">ITRF2020-u2024</span>) of the IVS combined
           solution, same rules as above; Baselines: repeatability at 6000 km fitted over the station's baselines, recent
           against the two years before, <span class="st-icon">!</span> / <span class="st-icon">✕</span> from ×1.8 / ×2.6
           (fewer baselines, more scatter). A jump or a changed antenna shows as an offset or WRMS
@@ -328,10 +329,10 @@
             <tbody></tbody>
           </table>
         </div>
-        <p class="note">Each AC session solution is aligned to ITRF2020-u2024 (positions, velocities and post-seismic
+        <p class="note">Each AC session solution is aligned to <span class="itrf-name">ITRF2020-u2024</span> (positions, velocities and post-seismic
           deformation) with a no-net-translation/no-net-rotation datum over the ITRF stations; normal equations are
           solved here, BKG's constrained solutions are transformed. Residuals are E/N/U position differences to
-          ITRF2020-u2024 about a linear trend per station and AC (fitted 2020 onwards); WRMS uses the selected period.
+          <span class="itrf-name">ITRF2020-u2024</span> about a linear trend per station and AC (fitted 2020 onwards); WRMS uses the selected period.
           Medians over stations with at least 5 solutions in the period; with outlier rejection on, sessions
           beyond 5 robust standard deviations are not used. Error scale: per station and component the factor k for which
           the residuals divided by k·σ<sub>AC</sub> have a robust standard deviation (1.4826·MAD) of 1, median over the AC's
@@ -339,7 +340,7 @@
       </section>
       <section class="card">
         <div class="card-head">
-          <h2>Frame parameters vs ITRF2020-u2024</h2>
+          <h2>Frame parameters vs <span class="itrf-name">ITRF2020-u2024</span></h2>
           <label class="note">Plot <select id="frame-param">
             <option value="sc">scale</option><option value="tx">Tx</option><option value="ty">Ty</option><option value="tz">Tz</option>
             <option value="rx">Rx</option><option value="ry">Ry</option><option value="rz">Rz</option></select></label>
@@ -354,7 +355,7 @@
           </table>
         </div>
         <div id="c-frame" class="chart"></div>
-        <p class="note">Seven-parameter similarity transformation from ITRF2020-u2024 to each AC session solution
+        <p class="note">Seven-parameter similarity transformation from <span class="itrf-name">ITRF2020-u2024</span> to each AC session solution
           (IERS convention x<sub>sol</sub> = x<sub>ITRF</sub> + T + D·x<sub>ITRF</sub> + R·x<sub>ITRF</sub>), estimated over the
           datum stations of the alignment (at least 5), weighted with the coordinate variances. Table: medians over the
           selected sessions, hover for the robust scatter. The scale is a property of the solution: the normal equations are
@@ -508,7 +509,7 @@
     <a href="https://hpiers.obspm.fr/eoppc/eop/eopc04/" target="_blank" rel="noopener">IERS EOP Product Centre</a> (IERS 20u24 C04) ·
     <a href="https://maia.usno.navy.mil/" target="_blank" rel="noopener">IERS Rapid Service/Prediction Centre</a> (USNO finals2000A),
     both via the <a href="https://datacenter.iers.org/" target="_blank" rel="noopener">IERS data centre</a> ·
-    <a href="https://itrf.ign.fr/" target="_blank" rel="noopener">IGN</a> (ITRF2020-u2024 with post-seismic models).
+    <a href="https://itrf.ign.fr/" target="_blank" rel="noopener">IGN</a> (ITRF2020-u2024 / -u2025 with post-seismic models).
     Source: <a href="https://github.com/benediktsoja/ivs-analysis-monitor">ivs-analysis-monitor</a></footer>
   <script src="ops.js"></script>
   <script src="eff.js"></script>
