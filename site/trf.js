@@ -189,6 +189,9 @@
     if (!stList.length) {
       Plotly.purge("c-sta-matrix");
       $("c-sta-matrix").textContent = "No station has 5 or more solutions in this selection.";
+      // empty the AC / station pickers too, else they keep showing the previous selection (e.g. IAA)
+      pickSta = null;
+      fillPicker("sta", trf, new Map(), () => "", null, () => {});
       renderDetail("c-sta-detail", trf, null, null, [], f, h, "Station time series", "sta-detail-title");
       return;
     }
