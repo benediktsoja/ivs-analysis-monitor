@@ -56,6 +56,13 @@ body { margin: 0; background: var(--page); color: var(--ink); }
 a { color: var(--series); }
 .top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between;
        padding: 10px 24px; border-bottom: 1px solid var(--border); }
+/* Header, tabs and filter bar stay on screen while scrolling (large screens only: on a phone they would fill it) */
+.sticky-top { background: var(--page); }
+.bar { padding: 8px 24px; max-width: 1400px; margin: 0 auto; border-bottom: 1px solid var(--border); }
+.bar .chips { margin: 8px 0 0; }
+@media (min-width: 900px) and (min-height: 640px) {
+  .sticky-top { position: sticky; top: 0; z-index: 30; box-shadow: 0 1px 0 var(--border); }
+}
 h1 { margin: 0; font-size: 20px; }
 h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .sub, .note { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }

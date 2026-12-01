@@ -11,6 +11,7 @@
   <script src="stats.js"></script>
 </head>
 <body>
+  <div class="sticky-top">
   <header class="top">
     <div>
       <h1>IVS Analysis Monitor</h1>
@@ -36,24 +37,7 @@
     <button type="button" id="theme" class="theme-btn" title="Colour theme" aria-label="Colour theme">◐</button>
     </div>
   </header>
-  <dialog id="sync-dlg">
-    <form method="dialog">
-      <h2>Fetch new data</h2>
-      <p class="note">The site is static: a fetch runs the update workflow of the repository (download, build, deploy,
-        about 10–40 minutes). Starting it needs a GitHub token with write access to Actions of
-        <code>benediktsoja/ivs-analysis-monitor</code>: a
-        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>
-        for this repository with "Actions: Read and write". It is kept only in this browser.</p>
-      <label>Token <input id="sync-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
-      <div class="dlg-buttons"><button value="cancel" type="submit">Cancel</button> <button id="sync-go" value="ok" type="submit">Save and fetch</button></div>
-    </form>
-  </dialog>
-
-  <div id="demo-banner" class="banner" hidden>
-    DEMO DATA: synthetic values for previewing the layout. Not real AC results.
-  </div>
-
-  <main>
+    <div class="bar">
     <section class="filters" aria-label="Filters">
       <label data-view="dash idash">Recent window
         <select id="f-recent">
@@ -92,7 +76,26 @@
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
     </section>
     <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
+    </div>
+  </div>
+  <dialog id="sync-dlg">
+    <form method="dialog">
+      <h2>Fetch new data</h2>
+      <p class="note">The site is static: a fetch runs the update workflow of the repository (download, build, deploy,
+        about 10–40 minutes). Starting it needs a GitHub token with write access to Actions of
+        <code>benediktsoja/ivs-analysis-monitor</code>: a
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>
+        for this repository with "Actions: Read and write". It is kept only in this browser.</p>
+      <label>Token <input id="sync-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <div class="dlg-buttons"><button value="cancel" type="submit">Cancel</button> <button id="sync-go" value="ok" type="submit">Save and fetch</button></div>
+    </form>
+  </dialog>
 
+  <div id="demo-banner" class="banner" hidden>
+    DEMO DATA: synthetic values for previewing the layout. Not real AC results.
+  </div>
+
+  <main>
     <div data-view="dash" hidden>
       <section class="card">
         <div class="card-head">
