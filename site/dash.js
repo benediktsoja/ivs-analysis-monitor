@@ -229,7 +229,7 @@
       else if (!due.length) out.push(none("no recent session delivered by most ACs yet"));
       else out.push({
         status: behind >= 3 || rate1 < rate0 - 0.3 ? "bad" : behind >= 1 || rate1 < rate0 - 0.15 ? "warn" : "good",
-        text: behind ? `${behind} behind` : `${due.length - missed.length}/${due.length}`,
+        text: `${due.length - missed.length}/${due.length}`,
         why: [`${due.length - missed.length} of ${due.length} recent sessions delivered that most ACs delivered (${Math.round(100 * rate0)} % before)`,
           behind ? `latest ${behind} not delivered: ` + due.slice(0, behind).map((c) => c.code.toUpperCase()).join(", ") : "latest delivered",
           missed.length ? "missing: " + missed.map((c) => c.code.toUpperCase()).slice(0, 8).join(", ") : ""].filter(Boolean),
@@ -459,7 +459,7 @@
     const P = (k) => (data.params[k] ? data.params[k].label : k);
     // Without ops.json there are no delivery/combination cells: leave their columns out too.
     const opsHead = ops ? [
-      ["Delivery", "Recent sessions that most ACs already delivered: delivered / due, or how many of the latest are missing"],
+      ["Delivery", "Recent sessions that most ACs already delivered: delivered / due (hover for the missing ones)"],
       ["Combined", "Share of the solutions that arrived in time that went into the combination"],
       ["Latency", "Median days from session start to arrival of the SINEX"],
       ["Var. factor", "Median variance factor in the combination"]] : [];
@@ -1294,7 +1294,7 @@
         const lastMine = Math.max(...[...mine].map((i) => S.mjd[i]));
         cells.push({
           status: behind >= 3 || r1 < r0 - 0.3 ? "bad" : behind >= 1 || r1 < r0 - 0.15 ? "warn" : "good",
-          text: behind === rec.length && Number.isFinite(lastMine) ? `none since ${d(lastMine).slice(0, 7)}` : behind ? `${behind} behind` : `${rec.length - missed.length}/${rec.length}`,
+          text: behind === rec.length && Number.isFinite(lastMine) ? `none since ${d(lastMine).slice(0, 7)}` : `${rec.length - missed.length}/${rec.length}`,
           why: [`${rec.length - missed.length} of ${rec.length} recent sessions of ${[...usual].join(", ")} that at least ${minDue} ACs delivered, older than ${INT_GRACE} days (${Math.round(100 * r0)} % before)`,
             behind ? "latest not delivered: " + rec.slice(0, Math.min(behind, 8)).map((i) => S.code[i].toUpperCase()).join(", ") + (behind > 8 ? ` … (${behind})` : "") : "latest delivered",
             missed.length ? "missing: " + missed.slice(0, 8).map((i) => S.code[i].toUpperCase()).join(", ") : "",

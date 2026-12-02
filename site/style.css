@@ -122,6 +122,8 @@ table.evo .d { font-size: 10px; color: var(--ink-2); }
 .ac-role.as { border: 1.5px solid var(--ink-2); }
 .chip .ac-role { margin-left: 2px; }
 /* operational IVS analysis centres are underlined (chips, tables) */
+/* the IVS combined solution in the AC selection */
+.chip.chip-ivs { border: 2px solid var(--ink); font-weight: 700; color: var(--ink); padding: 2px 9px; }
 .ac-op { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .pick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
 .pick select { max-width: 60vw; }
@@ -131,7 +133,7 @@ th.sorted::after { content: " ▾"; }
 th.group { text-align: center; border-bottom: 1px solid var(--axis); }
 th.gstart, td.gstart { border-left: 1px solid var(--axis); padding-left: 14px; }
 th.sorted.asc::after { content: " ▴"; }
-tr.combined td { color: var(--ink-2); font-style: italic; }
+tr.combined td { font-weight: 700; }
 td.flag { color: var(--critical); font-weight: 600; }
 /* Dashboard status cells: tinted background + icon + text, never colour alone. */
 :root { --good: #0ca30c; --warn: #fab219; --bad: #d03b3b; }

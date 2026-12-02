@@ -106,6 +106,7 @@
     const txt = document.createTextNode(label);
     lab.append(inp, txt);
     if (container.id === "f-acs") window.IvsStats.withRole(lab, value);  // operational ACs are underlined
+    if (container.id === "f-acs" && value === (data && data.combined_ac)) lab.classList.add("chip-ivs");
     container.append(lab);
   }
 

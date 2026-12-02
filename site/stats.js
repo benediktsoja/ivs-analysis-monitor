@@ -138,6 +138,7 @@
   function roleMark() { return null; }
   function withRole(el, key) {
     if (roles[key] === "operational") { el.classList.add("ac-op"); el.title = el.title || "operational IVS analysis centre"; }
+    else if (roles[key] === "associate") el.title = el.title || "associate IVS analysis centre";
     return el;
   }
 
