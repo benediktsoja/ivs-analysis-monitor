@@ -1,12 +1,13 @@
 # IVS Analysis Monitor — Design
 
-Monitoring of IVS analysis-centre (AC) product quality, for the IVS Analysis Coordinator.
+Monitoring of the operations of the IVS analysis centres (ACs): delivery and timeliness, consistency of their
+results with each other, with the combination and with reference solutions, and the stability of their station,
+baseline and scale results. For 24h sessions and Intensives; for the IVS Analysis Coordinator.
 
 ## Scope
 
-- **Sessions:** R1, R4, VGOS VO from 2020-01-01. Session types are configuration
-  (`config/session_types.yaml`), so Intensives (`eopi/`) and other 24h types can be added later
-  without code changes.
+- **Sessions:** 24h session types (R1, R4, VGOS VO) and Intensive programmes, from 2020-01-01. Session types are
+  configuration (`config/monitor.yaml`), so further types can be added without code changes.
 - **ACs:** every AC that submits to `ivsproducts/eoxy/` and `ivsproducts/daily_sinex/`, plus the
   IVS combined solution, which is shown as a pseudo-AC called `IVS`.
 

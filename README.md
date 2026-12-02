@@ -2,24 +2,26 @@
 
 Site: [benediktsoja.github.io/ivs-analysis-monitor](https://benediktsoja.github.io/ivs-analysis-monitor/)
 
-Monitoring of operations for the products of the IVS analysis centres (ACs): how the ACs deliver, how their
-results compare with the IVS combined solution and with reference series, and how stable their station and
-baseline results are. It is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool
+Monitoring of operations of the IVS analysis centres (ACs), for 24h sessions and Intensives: how and when the
+ACs deliver, how their results compare with each other, with the combined solution and with reference
+solutions, and how stable their station, baseline and scale results are. It is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool
 (see [Data and acknowledgements](#data-and-acknowledgements)).
 
 ## What the site shows
 
 24h sessions (R1, R4, VO):
 
-- **Dashboard**: traffic-light status per AC, per session and per station (recent period against the two years
-  before), performance of the IVS combined solution, ACs and stations over time.
-- **Operations**: contribution to the combination, weights, variance factors, latency, observation efficiency
-  and station participation.
-- **EOP**: AC and combined EOP against IERS 20u24 C04, USNO finals2000A or the IVS combination.
-- **Baselines**, **Stations**, **Scale**: repeatability and station positions from the AC session SINEX files,
-  aligned to the selected ITRF solution (ITRF2020-u2024 or -u2025).
+- **Dashboard**: traffic-light status per AC, per session and per station (recent period against the period
+  before), the combined solution, and performance of ACs and stations over time.
+- **Operations**: delivery and timeliness, contribution to the combination, weights and variance factors,
+  observation efficiency and station participation.
+- **EOP**: Earth orientation parameters of the ACs and the combination compared with reference series and with
+  each other (offset, scatter, formal errors).
+- **Baselines**, **Stations**, **Scale**: repeatability, station positions and scale from the AC session SINEX
+  files against a selected terrestrial reference frame.
 
-Intensives: **Dashboard**, **Operations** (master schedule, AC solutions, latency) and **UT1** of the AC series.
+Intensives: **Dashboard**, **Operations** (schedule, processing, AC solutions, latency) and **UT1** of the AC
+series against reference series and the other ACs.
 
 Every page uses one filter ribbon: period, ITRF, EOP reference, parameter, session types and ACs. See
 [DESIGN.md](DESIGN.md) for the data sources, metrics and the calibration of the dashboard thresholds.
