@@ -324,16 +324,32 @@
     if (!panels.length) {
       Plotly.purge("c-bl-panels");
       $("c-bl-panels").textContent = "No baseline has 5 or more sessions in this selection.";
-      renderBigBaselines(trf, f, h, byKey, systems, Math.max(...Object.values(trf.baselines)) * 1.03, acs);
+      blMode = null;
       pickBl = null;
       renderBlDetail(trf, f, h, byKey);
+      return;
+    }
+    const xmax = Math.max(...Object.values(trf.baselines)) * 1.03;
+    const finish = () => {
+      const hasPts = (p) => byKey.has(p.ac + "|" + p.key) && window_(trf, byKey.get(p.ac + "|" + p.key), f, "v", "s").pts.length > 0;
+      if (!pickBl || !hasPts(pickBl) || (!f.acs.includes(pickBl.ac) && pickBl.ac !== trf.combined_ac)) {
+        // Default: the IVS combined solution's baseline with the most sessions (else the first AC).
+        const a = panels.find((x) => x.key === trf.combined_ac) || panels[0];
+        const best = systems.flatMap((sys) => per.get(a.key)[sys.key]).sort((p, q) => q.n - p.n)[0];
+        pickBl = best ? { ac: a.key, key: best.bl, user: false } : null;
+      }
+      renderBlDetail(trf, f, h, byKey);
+    };
+    // One AC selected: the plot becomes the single, large, zoomable one (instead of a small panel).
+    if (acs.length === 1) {
+      renderSingleBaselines(trf, f, h, byKey, systems, xmax, panels[0]);
+      finish();
       return;
     }
     const cols = window.innerWidth < 700 ? 1 : window.innerWidth < 1100 ? 2 : 3;
     const rows = Math.ceil(panels.length / cols);
     const grey = h.css("--muted");
     const ivs = per.get(trf.combined_ac);
-    const xmax = Math.max(...Object.values(trf.baselines)) * 1.03;
     // Shared scale tied to the typical AC: 2.5 x the median fitted repeatability at the longest baseline
     // (fits of the first selected session type). Points above sit on the top edge.
     const scaleSys = systems[0].key;
@@ -383,7 +399,7 @@
           (ft ? `${repAt(ft).toFixed(1)} mm at ${REP_L} km` : `${p.length} baselines`) + (off ? ` · ${off} ▲` : ""));
       }
       annotations.push({
-        text: `<b>${a.name}</b>`, captureevents: true, hovertext: "click for a larger, zoomable view",
+        text: `<b>${a.name}</b>`,
         xref: "x" + ax + " domain", yref: "y" + ax + " domain", x: 0, y: 1.02, xanchor: "left", yanchor: "bottom",
         showarrow: false, font: { size: 12, color: h.css("--ink") },
       });
@@ -396,6 +412,7 @@
       layout["xaxis" + ax] = { range: [0, xmax], gridcolor: h.css("--grid"), title: k >= panels.length - cols ? { text: "km" } : undefined };
       layout["yaxis" + ax] = { range: [0, ymax], gridcolor: h.css("--grid"), title: k % cols === 0 ? { text: "mm" } : undefined };
     });
+    if (blMode !== "panels") { Plotly.purge("c-bl-panels"); blMode = "panels"; }
     Plotly.react("c-bl-panels", traces, layout, h.config);
     $("c-bl-panels").removeAllListeners?.("plotly_click");
     $("c-bl-panels").on("plotly_click", (ev) => {
@@ -404,46 +421,19 @@
       pickBl = { ac: cd[2], key: cd[3], user: true };
       renderBlDetail(trf, f, h, byKey);
     });
-    // clicking an AC name in the panels opens it in the larger view
-    $("c-bl-panels").removeAllListeners?.("plotly_clickannotation");
-    $("c-bl-panels").on("plotly_clickannotation", (ev) => {
-      const a = panels.find((x) => `<b>${x.name}</b>` === ev.annotation.text);
-      if (!a) return;
-      bigAc = a.key;
-      renderBigBaselines(trf, f, h, byKey, systems, xmax, panels);
-      $("c-bl-big").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
-    renderBigBaselines(trf, f, h, byKey, systems, xmax, panels);
-    const hasPts = (p) => byKey.has(p.ac + "|" + p.key) && window_(trf, byKey.get(p.ac + "|" + p.key), f, "v", "s").pts.length > 0;
-    if (!pickBl || !hasPts(pickBl) || (!f.acs.includes(pickBl.ac) && pickBl.ac !== trf.combined_ac)) {
-      // Default: the IVS combined solution's baseline with the most sessions (else the first AC).
-      const a = panels.find((x) => x.key === trf.combined_ac) || panels[0];
-      const best = systems.flatMap((sys) => per.get(a.key)[sys.key]).sort((p, q) => q.n - p.n)[0];
-      pickBl = best ? { ac: a.key, key: best.bl, user: false } : null;
-    }
-    renderBlDetail(trf, f, h, byKey);
+    finish();
   }
 
-  // IVS combined solution only, per session type, independent of the AC selection.
-  // Larger, zoomable view of one AC's repeatability vs baseline length (default: the IVS combined solution);
-  // the AC is chosen here or by clicking its name in the panels above.
-  let bigAc = null;
-  function renderBigBaselines(trf, f, h, byKey, systems, xmax, list) {
-    if (!list.length) { Plotly.purge("c-bl-big"); $("c-bl-big").textContent = "No AC selected."; return; }
-    if (!bigAc || !list.some((a) => a.key === bigAc)) bigAc = (list.find((a) => a.key === trf.combined_ac) || list[0]).key;
-    const sel = $("bl-big-ac");
-    sel.replaceChildren(...list.map((a) => Object.assign(document.createElement("option"), { value: a.key, textContent: a.name })));
-    sel.value = bigAc;
-    sel.onchange = () => { bigAc = sel.value; renderBigBaselines(trf, f, h, byKey, systems, xmax, list); };
-    const acName = (list.find((a) => a.key === bigAc) || {}).name || bigAc;
-    $("bl-big-title").textContent = `Larger view: ${acName}`;
+  // One AC: repeatability vs baseline length as one large plot; zoom by dragging or scrolling, double-click resets.
+  let blMode = null;
+  function renderSingleBaselines(trf, f, h, byKey, systems, xmax, ac) {
     const traces = [];
     let ymax = 0;
     for (const sys of systems) {
       const fs = { ...f, types: f.types.filter(sys.has) };
       const p = [];
       for (const s of trf.bl) {
-        if (s.ac !== bigAc) continue;
+        if (s.ac !== ac.key) continue;
         const w = window_(trf, s, fs, "v", "s");
         if (w.st && w.st.n >= MIN_N) p.push({ bl: s.bl, L: trf.baselines[s.bl], w: w.rms0, n: w.st.n });
       }
@@ -452,8 +442,8 @@
       const fitTxt = ft ? ` · ${repAt(ft).toFixed(1)} mm at ${REP_L} km · ${p.length} baselines` : ` · ${p.length} baselines`;
       traces.push({ type: "scatter", mode: "markers", name: sys.name + fitTxt, legendgroup: sys.key,
         x: p.map((q) => q.L), y: p.map((q) => q.w), marker: { color: sys.color, size: 7 },
-        customdata: p.map((q) => [blName(trf, q.bl), q.n, bigAc, q.bl, q.w]),
-        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{y:.1f} mm</b> · N %{customdata[1]}<extra>${acName} ${sys.name}</extra>` });
+        customdata: p.map((q) => [blName(trf, q.bl), q.n, ac.key, q.bl, q.w]),
+        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{y:.1f} mm</b> · N %{customdata[1]}<extra>${ac.name} ${sys.name}</extra>` });
       if (ft) {
         const lmax = Math.max(...p.map((q) => q.L)) * 1.02;
         const xs = Array.from({ length: 60 }, (_, i) => (lmax * i) / 59);
@@ -462,25 +452,22 @@
         ymax = Math.max(ymax, 2.5 * Math.sqrt(ft.a ** 2 + (ft.b * lmax) ** 2));
       }
     }
-    if (!traces.length) {
-      Plotly.purge("c-bl-big");
-      $("c-bl-big").textContent = `No ${acName} baselines with 5 or more sessions in this selection.`;
-      return;
-    }
-    // points above the scale are shown on the top edge (zoom out / pan to see them in place: the axis is free)
+    if (blMode !== "single") { Plotly.purge("c-bl-panels"); blMode = "single"; }
+    // points above the scale are shown on the top edge (zoom or pan out to see them in place)
     for (const t of traces) {
       if (t.mode !== "markers" || !ymax) continue;
       t.marker.symbol = t.y.map((v) => (v > ymax ? "triangle-up" : "circle"));
       t.y = t.y.map((v) => Math.min(v, ymax * 0.985));
     }
-    Plotly.react("c-bl-big", traces, h.baseLayout({
-      showlegend: true, legend: { ...h.legendTop, x: 0, xanchor: "left" },
+    Plotly.react("c-bl-panels", traces, h.baseLayout({
+      height: 480, showlegend: true, legend: { ...h.legendTop, x: 0, xanchor: "left" },
       margin: { l: 56, r: 16, t: 44, b: 44 },
+      annotations: [{ text: `<b>${ac.name}</b>`, xref: "paper", yref: "paper", x: 1, y: 1.02, xanchor: "right", yanchor: "bottom", showarrow: false, font: { size: 12, color: h.css("--ink") } }],
       xaxis: { title: { text: "baseline length [km]" }, range: [0, xmax], gridcolor: h.css("--grid") },
       yaxis: { title: { text: "Repeatability [mm]" }, range: [0, ymax || undefined], rangemode: "tozero", gridcolor: h.css("--grid") },
     }), { ...h.config, scrollZoom: true });
-    $("c-bl-big").removeAllListeners?.("plotly_click");
-    $("c-bl-big").on("plotly_click", (ev) => {
+    $("c-bl-panels").removeAllListeners?.("plotly_click");
+    $("c-bl-panels").on("plotly_click", (ev) => {
       const cd = ev.points[0].customdata;
       if (!cd) return;
       pickBl = { ac: cd[2], key: cd[3], user: true };
@@ -524,7 +511,8 @@
     const all = sel.flatMap(({ x, k }) => k.map((j) => x.sc[j]));
     if (!all.length) { Plotly.purge("c-frame"); $("c-frame").textContent = "No solutions in this selection."; return; }
     const m = median(all), half = Math.max(6 * rsd(all), 1e-3);
-    const traces = sel.map(({ x, k, name }, q) => {
+    const traces = sel.map(({ x, k, name }) => {
+      const q = Math.max(0, trf.acs.findIndex((a) => a.key === x.ac));  // colour by AC, not by position in the selection
       const comb = x.ac === trf.combined_ac;
       return {
         type: "scatter", mode: "markers", name, x: k.map((j) => h.mjdToDate(S.mjd[x.i[j]])),

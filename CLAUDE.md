@@ -25,3 +25,5 @@ Monitoring website for IVS analysis-centre products (see README.md and DESIGN.md
 - External EOP references (C04, USNO finals2000A) and the AC Intensive series are re-checked on
   every fetch (conditional GET), i.e. daily by the scheduled run; a push build uses the cached copies.
 - Statistic definitions must stay identical in `ivsmon/stats.py` and `site/stats.js`.
+- A new ITRF release is one more `itrf*` source in `config/monitor.yaml` (HTTP `files` or an `ftp` directory with a
+  name `pattern`); the site's ITRF dropdown follows `data/itrf.json`. Run `pytest` (includes the FTP mirror and build tests).

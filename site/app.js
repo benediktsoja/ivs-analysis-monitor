@@ -42,9 +42,9 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|bl|int|idash|iops)\??(.*)$/);
-    if (m) view = m[1];
-    return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
+    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops)(?:\?(.*))?$/);
+    if (m) view = m[1] === "frame" ? "scale" : m[1];  // "frame" was the old name of the Scale tab
+    return Object.fromEntries(new URLSearchParams(m ? m[2] || "" : "").entries());
   }
   function writeHash(state) {
     try {  // embedded viewers may refuse history changes; the page works without them
@@ -61,13 +61,25 @@
       el.hidden = !el.dataset.area.split(" ").includes(area) || (el.dataset.show !== undefined && !el.dataset.show.split(" ").includes(view));
       el.classList.toggle("off", !on);
       el.querySelectorAll("select, input").forEach((c) => (c.disabled = !on));
+      if (el.dataset.title0 === undefined) el.dataset.title0 = el.title || "";
+      el.title = on ? el.dataset.title0 : (el.dataset.title0 ? el.dataset.title0 + " — " : "") + "not used on this page";
     });
+    const legend = document.querySelector("#f-types legend");
+    if (legend) legend.textContent = area === "int" ? "Programmes" : "Sessions";
     document.querySelectorAll(".tabs a").forEach((a) => {
       const on = a.getAttribute("href") === "#" + view;
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    fitSticky();
   }
+  // The pinned header only stays pinned while it leaves room for the page (the Intensives ribbon with many
+  // programme chips can be tall).
+  function fitSticky() {
+    const bar = document.querySelector(".sticky-top");
+    if (bar) bar.classList.toggle("nosticky", bar.offsetHeight > innerHeight * 0.4);
+  }
+  window.addEventListener("resize", fitSticky);
 
   // ---- filter controls -------------------------------------------------------
   // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO finals2000A; the
@@ -80,12 +92,31 @@
   const DASH_REFS = new Set(["C04", "FINALS"]);
   const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
   let wantRef = null;
-  // One period selection for all pages. Until the user picks one, the dashboards use the 90-day window their
-  // thresholds were calibrated for and the other pages the current year.
-  let rangeSet = false;
+  const refMemory = { eop: null, int: null };  // the EOP reference chosen in each area, kept while a dashboard shows C04/finals
+  // One period per kind of page: the dashboards use a recent window (default: the 90 days their thresholds were
+  // calibrated for), all other pages a plot period (default: the current year). Each is remembered while the
+  // other kind is open, so that a link from a dashboard (e.g. "range=1095" to the EOP page) does not change the
+  // dashboard's own window.
+  const YEAR = new Date().getFullYear();
+  const ranges = { dash: "90", other: "y" + YEAR };
+  const rangeUser = { dash: false, other: false };
+  let rangeKind = null;
+  const kindOf = (v) => (v === "dash" || v === "idash" ? "dash" : "other");
+  function ensureRangeOption(value) {  // "Since <year>" is the current year; an older link keeps its own year
+    const sel = $("f-range");
+    if (/^y\d{4}$/.test(value) && ![...sel.options].some((o) => o.value === value)) {
+      sel.insertBefore(Object.assign(document.createElement("option"), { value, textContent: "Since " + value.slice(1) }), sel.querySelector('[value="365"]'));
+    }
+    return [...sel.options].some((o) => o.value === value);
+  }
+  function syncRange() {
+    const kind = kindOf(view);
+    if (rangeKind !== kind) { if (rangeKind) ranges[rangeKind] = $("f-range").value; rangeKind = kind; }
+    $("f-range").value = ranges[kind];
+  }
   function setRefOptions(v, want, dash) {
     const sel = $("f-ref"), list = REFS[v] || REFS.eop;
-    let cur = want || sel.value;
+    let cur = want || refMemory[v] || sel.value;
     if (sel.dataset.set !== v) {
       sel.replaceChildren(...list.map(([k, label, title]) => Object.assign(document.createElement("option"), { value: k, textContent: label, title })));
       sel.dataset.set = v;
@@ -94,6 +125,7 @@
     for (const o of sel.options) o.disabled = !!dash && !DASH_REFS.has(o.value);
     if (dash && !DASH_REFS.has(cur)) cur = "C04";
     sel.value = list.some(([k]) => k === cur) ? cur : list[0][0];
+    if (want || !dash) refMemory[v] = sel.value;  // a dashboard's fallback to C04 does not overwrite the choice
   }
 
   function chip(container, value, label, checked, cls, views) {
@@ -105,7 +137,11 @@
     inp.addEventListener("change", render);
     const txt = document.createTextNode(label);
     lab.append(inp, txt);
-    if (container.id === "f-acs") window.IvsStats.withRole(lab, value);  // operational ACs are underlined
+    if (container.id === "f-acs") {
+      window.IvsStats.withRole(lab, value);  // operational ACs are underlined
+      const role = window.IvsStats.roleOf(value);
+      if (role) inp.setAttribute("aria-label", `${label}, ${role} IVS analysis centre`);
+    }
     if (container.id === "f-acs" && value === (data && data.combined_ac)) lab.classList.add("chip-ivs");
     container.append(lab);
   }
@@ -119,9 +155,12 @@
     }
     if (state.param && data.params[state.param]) fp.value = state.param;
     setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", state.ref);
-    // old links carried the dashboards' window as "recent"
-    const wantRange = state.range || (state.recent ? state.recent : "");
-    if (wantRange && [...$("f-range").options].some((o) => o.value === wantRange)) { $("f-range").value = wantRange; rangeSet = true; }
+    // "Since <year>" is the current year (the page may be older than the year); old links carried the window as "recent"
+    const yo = $("f-range").querySelector('option[value^="y"]');
+    yo.value = "y" + YEAR; yo.textContent = "Since " + YEAR;
+    const wantRange = state.range || state.recent || "";
+    if (wantRange && ensureRangeOption(wantRange)) { ranges[kindOf(view)] = wantRange; rangeUser[kindOf(view)] = true; }
+    syncRange();
     if (state.from) $("f-from").value = state.from;
     if (state.to) $("f-to").value = state.to;
     $("f-clip").checked = state.clip === "1";
@@ -151,7 +190,8 @@
     const inInt = new Set((eopi ? eopi.acs : []).map((a) => a.key));
     const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
     for (const a of allAcs) {
-      const views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? VINT : ""].join(" ").trim();
+      let views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? VINT : ""].join(" ").trim();
+      if (a.key === data.combined_ac) views = views.replace(/\bops\b/, "").replace(/\s+/g, " ").trim();  // no operations cells for the combination
       chip($("f-acs"), a.key, a.name, acs.includes(a.key), "", views);
     }
     // "all / none" toggles the chips visible in the current view only.
@@ -174,7 +214,11 @@
     sel.value = itrfs.solutions.some((x) => x.id === state.itrf) ? state.itrf : itrfs.default;
     sel.addEventListener("change", render);
     if (state.comp) $("f-comp").value = state.comp;
-    $("f-range").addEventListener("change", () => { rangeSet = true; });
+    $("f-range").addEventListener("change", () => { ranges[rangeKind] = $("f-range").value; rangeUser[rangeKind] = true; });
+    $("f-ref").addEventListener("change", () => { refMemory[INT_VIEWS.has(view) ? "int" : "eop"] = $("f-ref").value; });
+    // the two outlier switches are one setting for the user: a change in one is followed by the other
+    $("f-clip").addEventListener("change", () => { $("f-robust").checked = $("f-clip").checked; });
+    $("f-robust").addEventListener("change", () => { $("f-clip").checked = $("f-robust").checked; });
     for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
       $(id).addEventListener("change", render);
     }
@@ -193,15 +237,20 @@
     if (state.param && data.params[state.param]) $("f-param").value = state.param;
     // The reference options differ per view: keep the wanted one until they are rebuilt.
     if (state.ref) wantRef = state.ref;
-    if (state.range) rangeSet = true;
-    set("f-range", state.range); set("f-from", state.from);
+    const wantRange = state.range || state.recent || "";
+    if (wantRange && ensureRangeOption(wantRange)) { ranges[kindOf(view)] = wantRange; rangeUser[kindOf(view)] = true; }
+    set("f-from", state.from);
     set("f-to", state.to); set("f-comp", state.comp);
     if (itrfs.solutions.some((x) => x.id === state.itrf)) $("f-itrf").value = state.itrf;
     if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
     if (state.robust !== undefined) $("f-robust").checked = state.robust !== "0";
     if (state.types) {
-      const t = state.types.split(",");
-      $("f-types").querySelectorAll("input").forEach((i) => (i.checked = t.includes(i.value)));
+      // a list names the types of the group(s) it mentions (24h types, or Intensive programmes); the other group keeps its state
+      const t = state.types.split(","), area = (i) => ((i.closest("label") || {}).dataset || {}).view || "";
+      const groups = new Set([...$("f-types").querySelectorAll("input")].filter((i) => t.includes(i.value)).map((i) => INT_VIEWS.has(area(i).split(" ")[0]) ? "int" : "24h"));
+      $("f-types").querySelectorAll("input").forEach((i) => {
+        if (groups.has(INT_VIEWS.has(area(i).split(" ")[0]) ? "int" : "24h") || !groups.size) i.checked = t.includes(i.value);
+      });
     }
     if (state.acs) {
       const a = state.acs.split(",");
@@ -215,7 +264,7 @@
     // other views but must not enter the selection here, else "none" still leaves them selected.
     const shown = (id) => [...$(id).querySelectorAll("label:not([hidden]) input:checked")].map((i) => i.value);
     // Links with a period that no longer exists fall back to the default.
-    if (!$("f-range").value) $("f-range").value = "y2026";
+    if (!$("f-range").value) { ranges[rangeKind || kindOf(view)] = kindOf(view) === "dash" ? "90" : "y" + YEAR; $("f-range").value = ranges[kindOf(view)]; }
     const range = $("f-range").value;
     $("custom-range").hidden = range !== "custom";
     // Relative periods count back from today, as on ccivs.bkg.bund.de.
@@ -528,7 +577,7 @@
     document.querySelectorAll(".render-error").forEach((p) => p.remove());
     // the page's controls (which are active / hidden) first: the filters read the visible chips
     showView();
-    if (!rangeSet) $("f-range").value = view === "dash" || view === "idash" ? "90" : "y2026";
+    syncRange();
     setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef, view === "dash" || view === "idash"); wantRef = null;
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
@@ -557,9 +606,17 @@
       return;
     }
     if (view === "sta" || view === "scale" || view === "bl") {
-      if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
-      if (trfError) showTrfError();
-      // Station and baseline data are large; load them the first time one of these tabs opens.
+      const box = document.querySelector(`div[data-view="${view}"]`);
+      box.classList.toggle("loading", !trf && !trfErrorBy[sol.id]);
+      if (trf) {
+        const note = box.querySelector(".trf-error");
+        if (note) note.remove();
+        window.IvsTrf.render(view, trf, f, helpers);
+        return;
+      }
+      // Station and baseline data are large; load them the first time one of these tabs opens (or a solution is
+      // chosen). Meanwhile the old content is dimmed and says what is loading, not shown as the new solution.
+      if (trfErrorBy[sol.id]) showTrfNote(trfErrorBy[sol.id], true); else showTrfNote(`Loading ${sol.label} …`, false);
       loadTrf(sol);
       return;
     }
@@ -573,21 +630,23 @@
     renderSeries(rows, unit);
   }
 
-  let trfError = "";
+  const trfErrorBy = {};  // per ITRF solution
   function loadTrf(sol) {
-    trfLoadingBy[sol.id] = trfLoadingBy[sol.id] || load("data/" + sol.trf).then((d) => { trfBy[sol.id] = d; trfError = ""; render(); })
+    if (trfErrorBy[sol.id] && trfLoadingBy[sol.id] === null) return;  // failed before: not retried on every redraw
+    trfLoadingBy[sol.id] = trfLoadingBy[sol.id] || load("data/" + sol.trf).then((d) => { trfBy[sol.id] = d; delete trfErrorBy[sol.id]; render(); })
       .catch((e) => {
-        // the dashboard renders without it; Stations/Baselines say so in their first card
-        trfLoadingBy[sol.id] = null; trfError = "Could not load data/" + sol.trf + " (" + e.message + ").";
-        if (view === "sta" || view === "scale" || view === "bl") showTrfError();
+        // the dashboard renders without it; Stations/Scale/Baselines say so in their first card
+        trfLoadingBy[sol.id] = null; trfErrorBy[sol.id] = "Could not load data/" + sol.trf + " (" + e.message + ").";
+        render();
       });
   }
-  function showTrfError() {
-    const sec = document.querySelector(`[data-view="${view}"] .card`);
+  function showTrfNote(text, isError) {
+    const sec = document.querySelector(`div[data-view="${view}"] .card`);
     if (!sec) return;
     let p = sec.querySelector(".trf-error");
-    if (!p) { p = document.createElement("p"); p.className = "note trf-error flag"; sec.prepend(p); }
-    p.textContent = trfError;
+    if (!p) { p = document.createElement("p"); sec.prepend(p); }
+    p.className = "note trf-error" + (isError ? " flag" : "");
+    p.textContent = text;
   }
 
   // ---- manual fetch: dispatch the update workflow through the GitHub API ---------------------

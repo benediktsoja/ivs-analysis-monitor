@@ -80,7 +80,7 @@
       const own = correlated.filter((i) => progs.includes(M.type[i])).length;
       const lastM = mine.length ? Math.max(...mine.map((i) => M.mjd[i])) : NaN;
       return {
-        keys: [a.name, mine.length, pct(mine.length, own), progs.length, lastM],
+        keys: [window.IvsStats.acKey(a.name), mine.length, pct(mine.length, own), progs.length, lastM],
         cells: [a.name, String(mine.length), own ? h.fmt(pct(mine.length, own), 0) + " %" : "–",
           progs.join(", ") || "–", Number.isFinite(lastM) ? d(lastM) : "–"],
         cls: [, , , "wrap"],
@@ -161,8 +161,8 @@
     } else {
       const z = acs.map((a) => cols.map((i) => (dlv.get(a.key).has(M.code[i]) ? 1 : 0)));
       const text = acs.map((a) => cols.map((i) => `<b>${dlv.get(a.key).has(M.code[i]) ? "solution" : "no solution"}</b><br>` +
-        `${M.code[i].toUpperCase()} (${M.type[i]}) ${d(M.mjd[i])}<br>${M.stations[i]}` +
-        (M.removed[i] ? ` (removed ${M.removed[i]})` : "") + `<br>correlator ${M.correlator[i]} · ${nAc.get(i)} ACs`));
+        `${M.code[i].toUpperCase()} (${M.type[i]}) ${d(M.mjd[i])}<br>${M.stations[i].split(" ").filter(Boolean).map(nm).join(" ")}` +
+        (M.removed[i] ? ` (removed ${M.removed[i].split(" ").filter(Boolean).map(nm).join(" ")})` : "") + `<br>correlator ${M.correlator[i]} · ${nAc.get(i)} ACs`));
       const none = h.css("--grid"), yes = h.css("--series");
       Plotly.react("c-iops-matrix", [{
         type: "heatmap", x: cols.map((i) => M.code[i].toUpperCase()), y: acs.map((a) => a.name), z, text,
@@ -188,6 +188,7 @@
         const share = pct(e.rm, e.n + e.rm);
         return {
           keys: [nm(c), e.n, e.rm, share, e.last],
+          tips: [`code ${c}`],
           cells: [nm(c), String(e.n), String(e.rm), h.fmt(share, 0) + " %", Number.isFinite(e.last) ? d(e.last) : "–"],
           cls: [, , , share >= 20 ? "flag" : ""],
         };

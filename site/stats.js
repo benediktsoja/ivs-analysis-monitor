@@ -138,12 +138,12 @@
   const roles = {};
   function setRoles(acs) { for (const a of acs || []) if (a.role) roles[a.key] = a.role; }
   // Operational IVS analysis centres are underlined (class ac-op), associate ones are not.
-  function roleMark() { return null; }
+  function roleOf(key) { return roles[key] || ""; }
   function withRole(el, key) {
     if (roles[key] === "operational") { el.classList.add("ac-op"); el.title = el.title || "operational IVS analysis centre"; }
     else if (roles[key] === "associate") el.title = el.title || "associate IVS analysis centre";
     return el;
   }
 
-  return { summarize, median, errorScale, compare, acKey, acCompare, quantile, sortable, fitRep, repAt, REP_L, setRoles, roleMark, withRole };
+  return { summarize, median, errorScale, compare, acKey, acCompare, quantile, sortable, fitRep, repAt, REP_L, setRoles, roleOf, withRole };
 });

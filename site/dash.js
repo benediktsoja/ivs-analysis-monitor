@@ -179,7 +179,7 @@
       const pts = [];
       if (s) for (let k = 0; k < s.i.length; k++) {
         const i = s.i[k];
-        if (S.mjd[i] < w.priorFrom || !types.has(S.type[i]) || s.v[k] === null) continue;
+        if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now || !types.has(S.type[i]) || s.v[k] === null) continue;
         pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
       }
       const a = assessBySystem(pts, w, data.params[p].unit, 1, h, coverage(data, ref, p, h));
@@ -199,7 +199,7 @@
     for (let k = 0; k < C.i.length; k++) {
       if (C.a[k] !== a) continue;
       const i = C.i[k], m = S.mjd[i];
-      if (!types.has(S.type[i]) || m < w.priorFrom) continue;
+      if (!types.has(S.type[i]) || m < w.priorFrom || m >= w.now) continue;
       const c = { i, m, code: S.code[i], type: S.type[i], st: C.st[k], lat: C.lat[k], vf: C.vf[k] };
       (m >= w.from ? recent : prior).push(c);
     }
@@ -286,7 +286,7 @@
     const S = trf.sessions, pts = [];
     for (let k = 0; k < s.i.length; k++) {
       const i = s.i[k];
-      if (S.mjd[i] < w.priorFrom || !types.has(S.type[i])) continue;
+      if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now || !types.has(S.type[i])) continue;
       pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: s[vKey][k], e: s[sKey][k] });
     }
     return pts;
@@ -604,7 +604,7 @@
     return { ew: 360 - gap, ns: Math.max(...lat) - Math.min(...lat), maxBl };
   }
 
-  function sessionMetrics(data, ops, trf, f, from, priorFrom, h) {
+  function sessionMetrics(data, ops, trf, f, from, priorFrom, h, until = Infinity) {
     const ivs = data.combined_ac;
     const types = new Set(f.types);
     const rows = new Map();  // code -> {code, type, mjd, m: {...}}
@@ -612,7 +612,7 @@
       if (!rows.has(code)) rows.set(code, { code, type, mjd, m: {}, x: {} });
       return rows.get(code);
     };
-    const inRange = (m, t) => m >= priorFrom && types.has(t);
+    const inRange = (m, t) => m >= priorFrom && m < until && types.has(t);
     // Operations: ACs combined, days until the combination.
     if (ops) {
       const S = ops.sessions, C = ops.cells, comb = new Map(), deliv = new Map();
@@ -809,9 +809,9 @@
     ["out", "Station outliers", "Stations with an Up residual beyond 8 robust σ of their own series", null],
   ];
 
-  function renderSessions(data, ops, trf, f, h, end, days, calFrom) {
+  function renderSessions(data, ops, trf, f, h, end, days, calFrom, until = Infinity) {
     const from = Number.isFinite(calFrom) ? calFrom : Math.floor(end) + 1 - days, priorFrom = from - PRIOR_DAYS;
-    const all = sessionMetrics(data, ops, trf, f, from, priorFrom, h);
+    const all = sessionMetrics(data, ops, trf, f, from, priorFrom, h, until);
     const c04End = new Map();  // per session type (VO C04 residuals come from ccivs and end earlier)
     for (const x of data.series) if (x.ac === data.combined_ac && x.ref === "C04") for (const i of x.i) {
       const t = data.sessions.type[i];
@@ -956,23 +956,22 @@
     $("dash-window").classList.toggle("flag", stale);
     renderCombined(data, ops, trf, w, wO, wI, f, h);
     renderAcs(data, ops, trf, w, wO, wT, f, h, wI);
-    renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days, w.calendar ? w.from : NaN);
+    renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days, w.calendar ? w.from : NaN, Number.isFinite(f.to) ? f.to : Infinity);
     if (trf) renderStations(trf, ops, wI, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }
 
   // ---- Combined product: band plot and KPI tiles -----------------------------------------------
-  // Residuals in natural units; the shading uses the product's own earlier robust scatter, per observing system (VGOS
-  // has a pole offset of ~0.2 mas against C04 and would otherwise always sit in the red).
-  // green below 3 σ, yellow to 5 σ, red above (robust σ of the earlier residuals); backtest of the
-  // IVS combined − C04 series 2024-26: |z| > 3 for 3 % and > 5 for 1 % of the x/y pole sessions.
+  // Residuals in natural units; the shading uses the robust scatter of the sessions shown (pooled over the selected
+  // systems, or the one system left) in the two years before the period.
+  // green below 3 σ, yellow to 5 σ, red above; backtest of the IVS combined − C04 series 2024-26 (S/X, per
+  // system): |z| > 3 for 3 % and > 5 for 1 % of the x/y pole sessions. The KPI tiles judge S/X and VGOS separately.
   const BAND = [3, 5];
   const YMAX = 7;
 
-  function bandPlot(div, panels, w, h, sysList, groupsOf) {
+  function bandPlot(div, panels, w, h) {
     const x0 = w.from;  // the plots show the selected period (the earlier scatter only scales them)
     const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set(), ranges = [];
-    const tint = (v, a) => `color-mix(in srgb, ${v} ${a}%, transparent)`;
     const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
     const rgba = (hex, a) => { const m = hex.match(/^#?(..)(..)(..)$/); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
     panels.forEach((p, k) => {
@@ -1018,14 +1017,12 @@
           shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, yref, y0, y1, fillcolor: rgba(c, a), line: { width: 0 }, layer: "below" });
         }
       }
-      const selfScaled = basis === "this period" && usable ? ["all shown systems"] : [];
-      shapes.push({ type: "line", xref: "x", x0: h.mjdToDate(w.from), x1: h.mjdToDate(w.from), yref: yref + " domain", y0: 0, y1: 1,
-        line: { color: h.css("--axis"), width: 1.5, dash: "dot" } });
+      const selfScaled = basis === "this period" && usable;
       const nRed = shown.filter((q) => Math.abs(q.z) > BAND[1] && q.mjd >= w.from).length;
       const nY = shown.filter((q) => Math.abs(q.z) > BAND[0] && Math.abs(q.z) <= BAND[1] && q.mjd >= w.from).length;
       annotations.push({
         text: `<b>${p.label}</b>` + (p.note ? `  ${p.note}` : "") + `  ·  recent: ${nRed} red, ${nY} yellow` +
-          (selfScaled.length ? "  ·  no earlier data, scaled by this period" : ""),
+          (selfScaled ? "  ·  no earlier data, scaled by this period" : ""),
         xref: "paper", yref: yref + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom", showarrow: false,
         font: { size: 12, color: h.css("--ink") },
       });
@@ -1069,7 +1066,7 @@
       const pts = [];
       if (sr) for (let k = 0; k < sr.i.length; k++) {
         const i = sr.i[k];
-        if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.priorFrom) continue;
+        if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
         pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: sr.v[k], e: sr.e[k], f: sr.f[k] });
       }
       const unit = data.params[p].unit;
@@ -1090,7 +1087,7 @@
           const v1 = [], v0 = [];
           for (let k = 0; k < sr.i.length; k++) {
             const i = sr.i[k];
-            if (!(sr.f[k] > 0) || !types.has(S.type[i]) || !sys.has(S.type[i]) || S.mjd[i] < w.priorFrom) continue;
+            if (!(sr.f[k] > 0) || !types.has(S.type[i]) || !sys.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
             (S.mjd[i] >= w.from ? v1 : v0).push(sr.f[k]);
           }
           if (v1.length >= MIN_RECENT && v0.length >= MIN_PRIOR) ratios.push(median(v1) / median(v0));
@@ -1130,10 +1127,10 @@
     kpis("ivs-tiles", items);
     $("ivs-plot-note").textContent = `IVS combined minus ${refName} in µas / µs, each point one session. Shading from the robust scatter σ ` +
       `(1.4826·MAD) of the sessions shown (the selected session types, pooled; only VGOS when only VGOS is selected) in the two years before the ` +
-      `period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). Dotted vertical line: ` +
-      `start of the recent window. Hover a point for the values.` +
+      `period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). The tiles above judge ` +
+      `S/X and VGOS separately, so their colour can differ from this shading. Hover a point for the values.` +
       (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "");
-    bandPlot("c-ivs-bands", panels, w, h, h.obsSystems());
+    bandPlot("c-ivs-bands", panels, w, h);
   }
 
 
@@ -1189,7 +1186,7 @@
       const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
       const pts = [];
       for (let i = 0; i < S.code.length; i++) {
-        if (!types.has(S.type[i]) || S.mjd[i] < w.priorFrom) continue;
+        if (!types.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
         const v = src.get(i) || [];
         if (v.length >= 2) pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: median(v), e: 1 });
       }
@@ -1207,9 +1204,8 @@
       const a = assessBySystem(pts, w, "µs", 1, h, coverage(eopi, ref, "ut1", h));
       const rec = pts.filter((q) => q.mjd >= w.from);
       const rsd = (l) => { const m = median(l.map((q) => q.v)); return 1.4826 * median(l.map((q) => Math.abs(q.v - m))); };
-      const h24 = { ...h0, obsSystems: h0.obsSystems };
-      const w24 = { ...w, active: new Set(["legacy", "vgos"]) };
-      const a24 = assessBySystem(pts24, w24, "µs", 1, h24, w24.active);
+            const w24 = { ...w, active: new Set(["legacy", "vgos"]) };
+      const a24 = assessBySystem(pts24, w24, "µs", 1, h0, w24.active);
       const rec24 = pts24.filter((q) => q.mjd >= w.from);
       const items = [
         { label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
@@ -1238,19 +1234,19 @@
       // For reference only (no status): UT1 of the IVS combined solution from the 24h sessions.
       // Same selection and statistic as the IVS row of the EOP page (selected 24h types, the ribbon's period, WRMS),
       // so that the link leads to this number.
-      const t24 = new Set([...document.querySelectorAll("#f-types input:checked")].map((i) => i.value).filter((v) => data24 && data24.session_types.includes(v)));
+      const t24 = new Set(data24 ? data24.session_types : []);
       const p24 = pts24.filter((q) => t24.has(q.type) && q.mjd >= f.from && q.mjd < f.to && q.e > 0);
       const st24 = summarize(p24.map((q) => q.v), p24.map((q) => q.e));
       items.push({ label: "For reference: IVS combined UT1 (24h)", status: "none", noIcon: true,
-        value: st24 ? `${fmt(st24.wrms, 1)} µs` : "–", sub: `WRMS vs ${ref === "C04" ? "C04" : "finals"} of ${[...t24].join("/") || "no 24h type"}, ${p24.length} sessions of the period`,
+        value: st24 ? `${fmt(st24.wrms, 1)} µs` : "–", sub: `WRMS vs ${ref === "C04" ? "C04" : "finals"} of all 24h types (${[...t24].join("/") || "none"}), ${p24.length} sessions of the period`,
         why: ["UT1 of the IVS combined solution of the 24h sessions over the selected period, for comparison; not judged here", ...a24.why],
-        link: `#eop?param=ut1&ref=${ref}&range=${f.range}` + (f.range === "custom" ? `&from=${$("f-from").value}&to=${$("f-to").value}` : "") });
+        link: `#eop?param=ut1&ref=${ref}&range=${f.range}&types=${[...t24].join(",")}` + (f.range === "custom" ? `&from=${$("f-from").value}&to=${$("f-to").value}` : "") });
       kpis("int-tiles", items);
       $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
         `minus ${refName}, in µs. Shading from the robust scatter σ (1.4826·MAD) of the sessions shown (the selected programmes, pooled) in the ` +
-        `two years before the period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond. Dotted vertical line: ` +
-        `start of the recent window. Hover a point for the values.`;
-      bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h, intSystems());
+        `two years before the period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond. The tiles above ` +
+        `judge each programme group separately, so their colour can differ from this shading. Hover a point for the values.`;
+      bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h);
     }
 
     // ---- ACs
@@ -1438,7 +1434,8 @@
         const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
         const ov = document.createElement("td");
         cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((x) => x.status === overall && overall !== "good").flatMap((x) => x.why.slice(0, 1)) });
-        tr.append(t(nm(c)), ov, t(`${Math.round(w.today - e.last)} d ago`), t(String(e.rec.length)), t([...e.progs].join(", ")));
+        const nameCell = t(nm(c)); nameCell.title = `code ${c}`;
+        tr.append(nameCell, ov, t(`${Math.round(w.today - e.last)} d ago`), t(String(e.rec.length)), t([...e.progs].join(", ")));
         for (const x of cells) { const td = document.createElement("td"); cell(td, x); tr.append(td); }
         return { tr, rank: RANK[overall], n: e.rec.length, c };
       }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || (q.n - p.n) || nm(p.c).localeCompare(nm(q.c)));
@@ -1493,7 +1490,7 @@
     show.map((r) => {
       const i = r.i, tr = document.createElement("tr");
       const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
-      tr.append(t(M.code[i].toUpperCase()), t(M.type[i]), t(d(M.mjd[i])), t(M.stations[i] + (M.removed[i] ? ` (−${M.removed[i]})` : "")));
+      tr.append(t(M.code[i].toUpperCase()), t(M.type[i]), t(d(M.mjd[i])), t(M.stations[i].split(" ").filter(Boolean).map(nm).join(" ") + (M.removed[i] ? ` (−${M.removed[i].split(" ").filter(Boolean).map(nm).join(" ")})` : "")));
       const ov = document.createElement("td");
       cell(ov, { status: r.overall, text: LABEL[r.overall], why: r.cells.filter((c) => c.status === r.overall && r.overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
       tr.append(ov);

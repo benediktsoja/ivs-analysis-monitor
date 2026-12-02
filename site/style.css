@@ -75,7 +75,6 @@ h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .tab-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 8px;
   border: 1px dashed var(--border); }
 .tab-group-label { font-size: 10px; font-weight: 600; color: var(--muted); padding: 0 2px; text-transform: uppercase; letter-spacing: .03em; }
-.tab.disabled { color: var(--muted); cursor: default; }
 .banner { background: var(--warning-bg); padding: 8px 24px; font-size: 13px; font-weight: 600; }
 main { padding: 16px 24px; max-width: 1400px; margin: 0 auto; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; font-size: 14px; }
@@ -203,3 +202,6 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 
 .disclaimer { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
 .rb.off { opacity: .4; }
+.sticky-top.nosticky { position: static; box-shadow: none; }
+/* a page whose data (e.g. another ITRF solution) is still loading */
+[data-view].loading .card > :not(.trf-error) { opacity: .4; }

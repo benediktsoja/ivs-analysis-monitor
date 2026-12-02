@@ -25,7 +25,7 @@ Checked against the live servers on 2026-10-08.
 | ccivs `data/newspaper/reports/mail/mail_<date>-<session>.txt` (listed on `index.php?uri=more/archive`, 2023 onwards) | per-session combination protocol: AC passed / no contribution, weighting factor, variance factor, number of observations, scale (ppb) | Operations page | **done** |
 | ccivs `index.php?uri=timeliness` | date each AC SINEX arrived at the data centre (R1/R4) | latency | **done** |
 | OPAR `vlbi/ivsproducts/daily_sinex/<ac><version>/` | per-session SINEX per AC (normal equations, or for BKG constrained solutions) and the IVS combined normal equations | baseline and station repeatability | **done** |
-| IGN `itrf2020-u2024/ITRF2020-u2024_VLBI.SSC.txt` + `-psd-vlbi.snx`; `ftp://igs-rf.ign.fr/pub/ITRF2020-u2025/` (VLBI SSC + PSD files found by name pattern) | ITRF2020-u2024 positions, velocities, post-seismic deformation | datum (NNT/NNR) for station positions; every `itrf*` source in `config/monitor.yaml` is one solution, built into `trf[-id].json` / `evolution[-id].json`, listed in `itrf.json`, chosen by the site's ITRF dropdown (Dashboard, Stations, Baselines). The IERS 20u24 C04 reference stays aligned to u2024 | **done** (u2025: untested against the real files) |
+| IGN `itrf2020-u2024/ITRF2020-u2024_VLBI.SSC.txt` + `-psd-vlbi.snx`; `ftp://igs-rf.ign.fr/pub/ITRF2020-u2025/` (VLBI SSC + PSD files found by name pattern) | ITRF2020-u2024 positions, velocities, post-seismic deformation | datum (NNT/NNR) for station positions; every `itrf*` source in `config/monitor.yaml` is one solution, built into `trf[-id].json` / `evolution[-id].json`, listed in `itrf.json`, chosen by the site's ITRF dropdown (Dashboard, Stations, Baselines). The IERS 20u24 C04 reference stays aligned to u2024 | **done** (u2024 and u2025 built from the real files) |
 | ivscc `sessions/<year>/` and `sessions/intensive/<year>/` | master schedule (session type, stations scheduled / removed, processing state) | Operations pages, dashboards | **done** |
 | OPAR listings `vlbi/ivsproducts/int_sinex/<ac><version>/` and `vlbi/ivsdata/vgosdb/<year>/` (modification times, Paris time) | when each AC Intensive SINEX and each database reached the data centre | Intensive latency | **done** (re-uploads: shared times and > 60 days dropped) |
 | OPAR `vlbi/ivsdata/aux/<year>/<session>/<session>-<AC>-analysis-report-*.txt` | session analysis reports (official IVS and the ACs'): observations scheduled / correlated / recoverable / used, session fit, per-station data, problems | observation efficiency (Operations page, dashboard: obs used per session, station data yield) | **done** (reports younger than 120 days are re-checked) |
@@ -56,12 +56,12 @@ Statistics follow the ccivs definitions exactly (reproduced to 0.01 µas, see
 Station and baseline processing (`ivsmon/trf.py`, `ivsmon/parsers/sinex.py`, `ivsmon/parsers/itrf.py`):
 per (AC, session) one SINEX file is chosen (the version named in the ccivs protocol, else the
 newest version directory). Normal equations are solved with a minimum datum (Lagrange
-multipliers on the diagonally scaled system); the solution is then moved onto ITRF2020-u2024
-at the session epoch by translation + rotation over the stations with a valid ITRF2020-u2024
-solution (matched by CDP code and DOMES), i.e. NNT/NNR w.r.t. ITRF2020-u2024. Robustness:
+multipliers on the diagonally scaled system); the solution is then moved onto the selected ITRF solution
+at the session epoch by translation + rotation over the stations with a valid position in that
+ITRF release (matched by CDP code and DOMES), i.e. NNT/NNR w.r.t. that release. Robustness:
 stations with formal errors > 100x the solution median are dropped (singular), datum stations
 that are clear outliers are removed iteratively, positions > 0.5 m off are ignored, stations
-> 1 m from ITRF2020-u2024 after alignment give no baselines, and solutions without a consistent
+> 1 m from the ITRF release after alignment give no baselines, and solutions without a consistent
 datum are not used at all. Trends are fitted robustly (5 robust sigma, iterated); the site rejects
 sessions beyond 5 robust sigma by default before computing WRMS (switchable). Verified:
 solving GSFC's normal equations reproduces GSFC's own estimates; the ITRF reader reproduces
@@ -86,8 +86,22 @@ search in Python, `ivsmon.evolution.fit_rep`, for the evolution card; both pinne
 SINEX note: when an AC provides normal equations, the system solves them under minimal
 no-net-translation/no-net-rotation (NNT/NNR) conditions. When it provides a solution with
 constraints (BKG), the solution is used as given (constraints are not removed) and aligned to
-ITRF2020-u2024 with the same NNT/NNR conditions over the datum stations; baseline lengths do not
+the selected ITRF release with the same NNT/NNR conditions over the datum stations; baseline lengths do not
 depend on the datum. Solutions whose covariance has negative variances are rejected.
+
+ITRF solutions: every source named `itrf*` in `config/monitor.yaml` is one solution (u2024 over HTTPS, u2025 from
+`ftp://igs-rf.ign.fr/pub/ITRF2020-u2025/`, files found by name pattern). `build` analyses each one in isolation
+(`cli._build_itrf`): a solution whose files are missing, unreadable or match no station is reported and skipped, so it
+can neither stop the others nor become the default (the last one built). Output: `trf-<id>.json`,
+`evolution-<id>.json` and the manifest `itrf.json` that feeds the site's ITRF dropdown. The FTP mirror
+(`fetch.mirror_ftp`) skips a bad file, always saves its manifest and logs a pattern that matches nothing.
+SINEX download errors are retried in the next run; only a missing file (404/410) or a file that cannot be read
+is marked done.
+
+Periods on the site: one "Period" dropdown; the dashboards read it as their recent window (default 90 days, the
+window their thresholds were calibrated for; "Since <year>", "Since 2020" and custom periods start at that
+date and end at the latest result or the custom end), all other pages as the plot period (default: the current
+year). Each kind of page remembers its own value.
 
 ## Architecture
 

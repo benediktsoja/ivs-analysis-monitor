@@ -36,7 +36,7 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
       latency (ccivs combination protocols and timeliness table)
 - [ ] AC-submitted eoxy from OPAR (ACs' own formal errors, VO before Sep 2024)
 - [x] Stations and Baselines pages from the AC session SINEX files (OPAR), NNT/NNR datum
-      w.r.t. ITRF2020-u2024
+      w.r.t. the selected ITRF solution (ITRF2020-u2024 / -u2025, dropdown "ITRF")
 - [x] Dashboard: traffic-light status per AC (delivery, combination, latency, variance factor,
       EOP, station and baseline repeatability), per session (R1/R4/VO vs earlier sessions of the
       same type) and per station, recent window vs the two years before
@@ -50,8 +50,8 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
       dashboard cells for the obs-used share per session and the data yield per station
 - [x] Formal-error calibration: error scale factor per AC (robust scatter of residual / formal error)
       on the EOP and Stations pages, with scaled formal errors comparable between ACs
-- [x] Frame parameters per AC: 7-parameter Helmert (T, R, scale) of every session solution w.r.t.
-      ITRF2020-u2024 from the alignment (Stations page)
+- [x] Scale per AC: the scale of the 7-parameter Helmert of every session solution w.r.t. the selected ITRF
+      solution (Scale page; T and R are only the AC's own for constrained solutions and are not shown)
 - [x] Intensive latency: database and AC Intensive SINEX submission times from the OPAR directory
       listings (Intensives operations page, dashboard latency cell)
 - [x] Network geometry per session (stations, east–west extent) in the dashboard Sessions and
