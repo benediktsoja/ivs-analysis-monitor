@@ -216,7 +216,12 @@
     sel.value = itrfs.solutions.some((x) => x.id === state.itrf) ? state.itrf : itrfs.default;
     sel.addEventListener("change", render);
     if (state.comp) $("f-comp").value = state.comp;
-    $("f-range").addEventListener("change", () => { ranges[rangeKind] = $("f-range").value; rangeUser[rangeKind] = true; });
+    // A period the user picks applies to all pages (dashboards and the others); only a period set by a link (e.g. the
+    // range=1095 of a dashboard tile) is kept to the kind of page it opens.
+    $("f-range").addEventListener("change", () => {
+      ranges.dash = ranges.other = $("f-range").value;
+      rangeUser.dash = rangeUser.other = true;
+    });
     $("f-ref").addEventListener("change", () => { refMemory[INT_VIEWS.has(view) ? "int" : "eop"] = $("f-ref").value; });
     // the two outlier switches are one setting for the user: a change in one is followed by the other
     $("f-clip").addEventListener("change", () => { $("f-robust").checked = $("f-clip").checked; });

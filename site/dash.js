@@ -166,6 +166,10 @@
     return { today, now, end, days, from, calendar, periodFrom, clamped: from > periodFrom, priorFrom: from - PRIOR_DAYS,
       lo: Math.min(from - PRIOR_DAYS, periodFrom), active };
   }
+  // The reference series (C04 especially) are published weeks after the sessions: when the last residual is much
+  // older than the latest session, say why the points stop.
+  const endNote = (lastPt, w, d, refName) => (Number.isFinite(lastPt) && w.now - lastPt > 14
+    ? ` The points end ${d(lastPt)}: ${refName} does not cover the later sessions yet (select "finals" for newer ones).` : "");
   // how the window is named in the card headers
   const winText = (w, d) => (w.clamped ? `the last ${w.days} days (the period is longer: the statuses judge the last year, the plots show the whole period since ${d(w.periodFrom)})`
     : w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`);
@@ -1095,6 +1099,7 @@
     const ref = refOf(f), ivs = data.combined_ac, S = data.sessions, types = new Set(f.types);
     const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
     const panels = [], items = [];
+    const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     for (const p of EOP_COLS.filter((k) => data.params[k])) {
       const sr = data.series.find((x) => x.ac === ivs && x.ref === ref && x.param === p);
       const pts = [];
@@ -1163,7 +1168,8 @@
       `(1.4826·MAD) of the sessions shown (the selected session types, pooled; only VGOS when only VGOS is selected) in the two years before the ` +
       `period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). The tiles above judge ` +
       `S/X and VGOS separately, so their colour can differ from this shading. Hover a point for the values.` +
-      (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "");
+      (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "") +
+      endNote(Math.max(-Infinity, ...panels.flatMap((p) => p.pts.map((q) => q.mjd))), w, d, refName);
     bandPlot("c-ivs-bands", panels, w, h);
   }
 
@@ -1281,7 +1287,8 @@
       $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
         `minus ${refName}, in µs. Shading from the robust scatter σ (1.4826·MAD) of the sessions shown (the selected programmes, pooled) in the ` +
         `two years before the period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond. The tiles above ` +
-        `judge each programme group separately, so their colour can differ from this shading. Hover a point for the values.`;
+        `judge each programme group separately, so their colour can differ from this shading. Hover a point for the values.` +
+        endNote(pts.reduce((m, q) => Math.max(m, q.mjd), -Infinity), w, d, refName);
       bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h);
     }
 
