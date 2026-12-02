@@ -263,10 +263,10 @@
           <a href="https://ccivs.bkg.bund.de/index.php?uri=more/archive" target="_blank" rel="noopener">Combination protocols on ccivs ↗</a>
         </div>
         <div class="table-wrap">
-          <table id="ops-stats">
+          <table id="ops-stats" class="compact">
             <thead><tr>
               <th data-k="name">AC</th><th data-k="sessions" title="Sessions for which the AC submitted a solution">Delivered</th><th data-k="combined">Combined</th>
-              <th data-k="share" title="Delivered sessions as a share of all sessions in the selection">Participation</th><th data-k="late">Arrived late</th><th data-k="notcomb">In time, not combined</th><th data-k="noproto">Submitted, not combined (no protocol)</th>
+              <th data-k="share" title="Delivered sessions as a share of all sessions in the selection">Participation</th><th data-k="late">Arrived late</th><th data-k="notcomb">In time, not combined</th><th data-k="noproto" title="Submitted but not combined, and without a combination protocol">Not combined, no protocol</th>
               <th data-k="lat50">Latency median [d]</th><th data-k="lat90">Latency 90 % [d]</th>
               <th data-k="w">Weight median</th><th data-k="vf">Variance factor median</th>
               <th data-k="sc">Scale mean [ppb]</th><th data-k="scs">Scale std [ppb]</th>
@@ -385,15 +385,15 @@
           </table>
         </div>
         <p class="note">Baseline lengths from each AC session solution (independent of the datum), residuals about
-          a linear trend per baseline and AC (fitted 2020 onwards). WRMS of these residuals (about zero, as on the
-          dashboard) in the selected period, baselines with at
+          a linear trend per baseline and AC (fitted 2020 onwards). The repeatability of a baseline is the WRMS of these
+          residuals (about zero, as on the dashboard) in the selected period, for baselines with at
           least 5 sessions; with outlier rejection on, sessions beyond 5 robust standard deviations are not used.
-          R1, R4 and VO sessions are evaluated and fitted separately: WRMS = √(a² + (b·L)²) over the baselines, robust
-          (least absolute deviations); the repeatability is that curve at 6000 km, the same number on every page and in the
+          R1, R4 and VO sessions are evaluated and fitted separately: repeatability = √(a² + (b·L)²) over the baselines, robust
+          (least absolute deviations); the number in the table is that curve at 6000 km, the same number on every page and in the
           dashboard. Click a column header to sort.</p>
       </section>
       <section class="card">
-        <h2>WRMS vs baseline length</h2>
+        <h2>Repeatability vs baseline length</h2>
         <p class="note">One panel per AC, same scale (2.5× the median AC fit of the first selected session type at the longest baseline); grey: IVS combined.
           Triangles on the top edge are baselines above the scale. Click a point for the time series.</p>
         <div id="c-bl-panels"></div>

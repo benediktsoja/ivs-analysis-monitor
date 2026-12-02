@@ -127,7 +127,7 @@
         }
         if (!isRef) {
           annotations.push({
-            text: `<b>${label}</b>  WRMS ${h.fmt(w.st && w.st.wrms, 1)} mm · N ${w.st ? w.st.n : 0}` +
+            text: `<b>${label}</b>  ${titleEl === "bl-detail-title" ? "repeatability" : "WRMS"} ${h.fmt(w.st && w.st.wrms, 1)} mm · N ${w.st ? w.st.n : 0}` +
               (off ? ` · ${off} off-scale ▲▼` : "") + (w.dropped ? ` · ${w.dropped} rejected` : ""),
             xref: "paper", yref: "y" + ax + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom",
             showarrow: false, font: { size: 12, color: h.css("--ink") },
@@ -333,7 +333,7 @@
     const grey = h.css("--muted");
     const ivs = per.get(trf.combined_ac);
     const xmax = Math.max(...Object.values(trf.baselines)) * 1.03;
-    // Shared scale tied to the typical AC: 2.5 x the median fitted WRMS at the longest baseline
+    // Shared scale tied to the typical AC: 2.5 x the median fitted repeatability at the longest baseline
     // (fits of the first selected session type). Points above sit on the top edge.
     const scaleSys = systems[0].key;
     const atMax = panels.map((a) => fits.get(a.key)[scaleSys]).filter(Boolean).map((ft) => Math.sqrt(ft.a ** 2 + (ft.b * xmax) ** 2));
@@ -456,7 +456,7 @@
       showlegend: true, legend: { ...h.legendTop, x: 0, xanchor: "left" },
       margin: { l: 56, r: 16, t: 44, b: 44 },
       xaxis: { title: { text: "baseline length [km]" }, range: [0, xmax], gridcolor: h.css("--grid") },
-      yaxis: { title: { text: "WRMS [mm]" }, range: [0, ymax || undefined], rangemode: "tozero", gridcolor: h.css("--grid") },
+      yaxis: { title: { text: "Repeatability [mm]" }, range: [0, ymax || undefined], rangemode: "tozero", gridcolor: h.css("--grid") },
     }), h.config);
     $("c-bl-ivs").removeAllListeners?.("plotly_click");
     $("c-bl-ivs").on("plotly_click", (ev) => {

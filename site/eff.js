@@ -50,6 +50,7 @@
   const live = (M, i) => M.status[i] !== "cancelled" && M.status[i] !== "failed";
   const sum = (a) => a.reduce((p, q) => p + (Number.isFinite(q) ? q : 0), 0);
 
+  const PS_MM = 0.299792458;  // 1 ps of delay in mm (speed of light)
   function render(ops, f, h) {
     last = [ops, f, h];
     const M = ops.master, R = ops.reports || {}, ivs = "ivs";
@@ -68,14 +69,14 @@
       ["With IVS report"], ["Obs scheduled", "Sum over the sessions with an IVS analysis report"],
       ["Correlated", "Observations in the database, share of scheduled"], ["Recoverable", "Usable in the solution, share of scheduled"],
       ["Used", "Used in the official IVS analysis, share of scheduled"], ["Used per session", "Median over sessions of used / scheduled"],
-      ["Session fit", "Median post-fit WRMS of the IVS analysis [ps]"], ["Stations", "Median stations per session (scheduled, kept in the schedule)"],
+      ["Session fit [mm]", "Median post-fit WRMS of the IVS analysis: the delay residual [ps] times the speed of light, in mm"], ["Stations", "Median stations per session (scheduled, kept in the schedule)"],
       ["Removed", "Stations removed from scheduled sessions"]],
     f.types.filter((t) => sel.some((i) => M.type[i] === t)).map((t) => {
       const r = sel.filter((i) => M.type[i] === t), l = r.filter((i) => live(M, i)), w = l.filter((i) => rep(i) && rep(i).scheduled);
       const S = sum(w.map((i) => rep(i).scheduled)), C = sum(w.map((i) => rep(i).correlated)),
         V = sum(w.map((i) => rep(i).recoverable)), U = sum(w.map((i) => rep(i).used));
       const per = median(w.map((i) => pct(rep(i).used, rep(i).scheduled)));
-      const fit = median(w.map((i) => rep(i).fit_ps ?? NaN));
+      const fit = median(w.map((i) => rep(i).fit_ps ?? NaN)) * PS_MM;
       const nst = median(l.map((i) => M.stations[i].split(" ").filter(Boolean).length));
       const rm = sum(l.map((i) => M.removed[i].split(" ").filter(Boolean).length));
       const keys = [t, r.length, r.length - l.length, w.length, S, pct(C, S), pct(V, S), pct(U, S), per, fit, nst, rm];
@@ -101,9 +102,9 @@
         type: "scatter", mode: "markers", x: q.map((p) => h.mjdToDate(p.mjd)), y: q.map((p) => p.used),
         marker: { color: sys.color, size: 7 },
         customdata: q.map((p) => [M.code[p.i].toUpperCase(), p.type, p.r.scheduled, p.r.correlated, p.r.recoverable, p.r.used,
-          p.r.fit_ps ?? "–", (p.r.problems || "").slice(0, 220).replace(/(.{70}\S*)\s/g, "$1<br>")]),
+          p.r.fit_ps == null ? "–" : (p.r.fit_ps * PS_MM).toFixed(1), (p.r.problems || "").slice(0, 220).replace(/(.{70}\S*)\s/g, "$1<br>")]),
         hovertemplate: "<b>%{customdata[0]}</b> (%{customdata[1]}) %{x|%Y-%m-%d}<br>obs scheduled %{customdata[2]} · correlated %{customdata[3]}" +
-          "<br>recoverable %{customdata[4]} · used %{customdata[5]} (%{y:.0f} %)<br>fit %{customdata[6]} ps<br>%{customdata[7]}<extra></extra>",
+          "<br>recoverable %{customdata[4]} · used %{customdata[5]} (%{y:.0f} %)<br>session fit %{customdata[6]} mm<br>%{customdata[7]}<extra></extra>",
       }), legend));
       Plotly.react("c-eff", traces, h.baseLayout({
         showlegend: true, legend: h.legendTop, margin: { l: 50, r: 16, t: 30, b: 36 },
@@ -152,14 +153,14 @@
     const acs = (ops.acs || []).filter((a) => f.acs.includes(a.key) && a.key !== ivs);
     table("eff-acs", [["AC"], ["Reports", "Sessions with a contributed analysis report of the AC"],
       ["Used vs IVS", "Median over sessions of the AC's used observations / those of the official IVS analysis"],
-      ["Used", "Median share of the scheduled observations the AC used"], ["Session fit", "Median post-fit WRMS of the AC's analysis [ps]"],
+      ["Used", "Median share of the scheduled observations the AC used"], ["Session fit [mm]", "Median post-fit WRMS of the AC's analysis: the delay residual [ps] times the speed of light, in mm"],
       ["Fit vs IVS", "Median of the AC's session fit / IVS session fit"]],
     acs.map((a) => {
       const w = sel.filter((i) => R[M.code[i]] && R[M.code[i]][a.key] && rep(i));
       const ac = (i) => R[M.code[i]][a.key];
       const ratio = median(w.map((i) => (rep(i).used ? ac(i).used / rep(i).used : NaN)));
       const used = median(w.map((i) => pct(ac(i).used, ac(i).scheduled || rep(i).scheduled)));
-      const fit = median(w.map((i) => ac(i).fit_ps ?? NaN));
+      const fit = median(w.map((i) => ac(i).fit_ps ?? NaN)) * PS_MM;
       const fr = median(w.map((i) => (ac(i).fit_ps && rep(i).fit_ps ? ac(i).fit_ps / rep(i).fit_ps : NaN)));
       return { keys: [window.IvsStats.acKey(a.name), w.length, ratio, used, fit, fr],
         cells: [a.name, String(w.length), w.length ? `×${fmt(ratio, 3)}` : "–", `${fmt(used, 0)} %`, fmt(fit, 1), w.length ? `×${fmt(fr, 2)}` : "–"] };
