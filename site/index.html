@@ -340,6 +340,12 @@
           beyond 5 robust standard deviations are not used. Error scale: per station and component the factor k for which
           the residuals divided by k·σ<sub>AC</sub> have a robust standard deviation (1.4826·MAD) of 1, median over the AC's
           stations and E/N/U (hover for the components); the residuals are about a trend, so k is slightly too small for short series.</p>
+        <p class="note"><b>Non-tidal atmospheric loading (APL):</b> IVS analysis centres are expected to apply it, and most do
+          (declared in the SINEX header). It is <em>not</em> removed here, so the positions are those the ACs delivered, including
+          any APL, while ITRF has none. The SINEX <code>LOADING_EFFECT</code> blocks that would allow removal are not usable for
+          all ACs (GFZ: zero; several give only the normal-equation vector or no block; IGE, NMA and the IVS combination
+          do not state it), so a consistent removal is not possible. The ACs differ in this and the scatter of the stations
+          (WRMS, mainly Up) includes the loading signal, a few mm peak to peak in the horizontal and 10–20 mm in the vertical.</p>
       </section>
       <section class="card">
         <div class="card-head">
