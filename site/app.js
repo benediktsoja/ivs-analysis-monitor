@@ -66,6 +66,8 @@
     });
     const legend = document.querySelector("#f-types legend");
     if (legend) legend.textContent = area === "int" ? "Programmes" : "Sessions";
+    // the many programme chips of the Intensives flow through the filter row; the few 24h types stay together
+    $("f-types").classList.toggle("flow", area === "int");
     document.querySelectorAll(".tabs a").forEach((a) => {
       const on = a.getAttribute("href") === "#" + view;
       a.classList.toggle("active", on);
