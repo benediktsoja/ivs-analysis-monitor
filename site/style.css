@@ -107,7 +107,9 @@ th:first-child, td:first-child { text-align: left; }
 /* tables that should fit the card without scrolling: tighter, headers may wrap */
 table.compact th, table.compact td { padding: 4px 6px; }
 table.compact th { white-space: normal; vertical-align: bottom; }
-td.wrap { white-space: normal; text-align: left; min-width: 10em; }
+td.wrap, th.wrap { white-space: normal; text-align: left; }
+td.wrap { min-width: 10em; }
+#iops-acs td.wrap { width: 100%; }
 th { color: var(--ink-2); font-weight: 600; }
 th[aria-sort] { cursor: pointer; }
 /* Performance evolution: three panels of sparkline tables */

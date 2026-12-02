@@ -25,6 +25,7 @@
     head.forEach(([label, title], k) => {
       const th = document.createElement("th");
       th.textContent = label; if (title) th.title = title;
+      if (rows.length && rows[0].cls && rows[0].cls[k] === "wrap") th.classList.add("wrap");  // text column: left-aligned header
       th.classList.toggle("sorted", !!st && st.col === k);
       th.classList.toggle("asc", !!st && st.col === k && st.asc);
       window.IvsStats.sortable(th, !!st && st.col === k, !!st && st.asc);
@@ -72,7 +73,7 @@
     // ACs (the number of sessions is the same for all: it is in the title)
     table("iops-acs", [["AC"], ["Delivered", "Correlated sessions with a solution of the AC"],
       ["Share", "Delivered / correlated sessions of the programmes the AC delivered for"],
-      ["Programmes", "Programmes the AC delivered for"], ["Latest solution"]],
+      ["Latest solution"], ["Programmes", "Programmes the AC delivered for"]],
     acs.map((a) => {
       const set = dlv.get(a.key);
       const mine = correlated.filter((i) => set.has(M.code[i]));
@@ -80,10 +81,10 @@
       const own = correlated.filter((i) => progs.includes(M.type[i])).length;
       const lastM = mine.length ? Math.max(...mine.map((i) => M.mjd[i])) : NaN;
       return {
-        keys: [window.IvsStats.acKey(a.name), mine.length, pct(mine.length, own), progs.length, lastM],
+        keys: [window.IvsStats.acKey(a.name), mine.length, pct(mine.length, own), lastM, progs.length],
         cells: [a.name, String(mine.length), own ? h.fmt(pct(mine.length, own), 0) + " %" : "–",
-          progs.join(", ") || "–", Number.isFinite(lastM) ? d(lastM) : "–"],
-        cls: [, , , "wrap"],
+          Number.isFinite(lastM) ? d(lastM) : "–", progs.join(", ") || "–"],
+        cls: [, , , , "wrap"],
       };
     }), { col: 0, asc: true });
 
