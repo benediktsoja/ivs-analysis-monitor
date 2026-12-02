@@ -190,3 +190,5 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 #sync-dlg input { flex: 1; min-width: 0; font: inherit; padding: 0.3rem 0.4rem; }
 .dlg-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .kpi.st-none { background: transparent; border-style: dashed; } .kpi.st-none .kpi-v { color: var(--ink-2); }
+
+.disclaimer { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
