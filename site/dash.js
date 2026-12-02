@@ -464,7 +464,18 @@
         td.colSpan = 4; td.className = "st-na"; td.textContent = "combined solution";
         tr.append(td);
       }
-      for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      // An AC that delivers nothing / stopped usually does so in several columns: adjacent cells with the same
+      // "none" / "none since ..." / "stopped ..." text are written once over all of them.
+      const gap = (c) => c.status !== "good" && /^(none|stopped)/.test(c.text);
+      for (let k = 0; k < cells.length;) {
+        let n = 1;
+        while (gap(cells[k]) && k + n < cells.length && gap(cells[k + n]) && cells[k + n].text === cells[k].text) n++;
+        const td = document.createElement("td");
+        if (n > 1) td.colSpan = n;
+        cell(td, cells[k]);
+        tr.append(td);
+        k += n;
+      }
       return { tr, rank: RANK[overall], name: ac.name, comb };
     }).filter(Boolean);
     rows.sort((p, q) => (p.comb - q.comb) || window.IvsStats.acCompare(p.name, q.name));

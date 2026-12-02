@@ -213,3 +213,5 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 .sticky-top.nosticky { position: static; }
 /* a page whose data (e.g. another ITRF solution) is still loading */
 [data-view].loading .card > :not(.trf-error) { opacity: .4; }
+/* the dashboard AC table on narrower windows */
+@media (max-width: 1150px) { #dash-acs th, #dash-acs td { padding: 4px 3px; font-size: 12px; } }
