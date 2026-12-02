@@ -147,7 +147,9 @@
   // results in each source (EOP, combination protocols, SINEX), not today.
   function windows(f, h, end, eopSessions) {
     const today = Math.floor(Date.now() / 86400e3 + 40587);
-    const days = Number($("f-recent").value) || 90;
+    // The ribbon's period is the recent window: 30-180 days as such; a year, 3 years, "since ..." or a custom start
+    // reaches back from today (at most 3 years, at least 14 days).
+    const days = /^\d+$/.test(f.range) ? Number(f.range) : Number.isFinite(f.from) ? Math.min(1095, Math.max(14, Math.round(today - f.from))) : 1095;
     const now = Number.isFinite(end) ? Math.floor(end) + 1 : today;
     const from = now - days, active = new Set();
     const S = eopSessions;

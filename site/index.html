@@ -25,6 +25,7 @@
         <a class="tab" href="#eop">EOP</a>
         <a class="tab" href="#bl">Baselines</a>
         <a class="tab" href="#sta">Stations</a>
+        <a class="tab" href="#frame">Frame</a>
         <a class="tab" href="#ops">Operations</a>
       </span>
       <span class="tab-group" role="group" aria-label="Intensives">
@@ -39,17 +40,12 @@
   </header>
     <div class="bar">
     <section class="filters" aria-label="Filters">
-      <label class="rb" data-area="24h int" data-view="dash idash" title="Length of the recent window the dashboards assess (compared with the two years before)">Recent window
-        <select id="f-recent">
+      <label class="rb" data-area="24h int" data-view="dash eop bl sta frame ops idash int iops" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
+        <select id="f-range">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
-          <option value="90" selected>Last 90 days</option>
-          <option value="180">Last 180 days</option>
-        </select>
-      </label>
-      <label class="rb" data-area="24h int" data-view="eop ops sta bl int iops">Period
-        <select id="f-range">
           <option value="90">Last 90 days</option>
+          <option value="180">Last 180 days</option>
           <option value="365">Last 12 months</option>
           <option value="y2026" selected>Since 2026</option>
           <option value="1095">Last 3 years</option>
@@ -60,7 +56,7 @@
       <span id="custom-range" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
-      <label class="rb" data-area="24h" data-view="dash sta bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
+      <label class="rb" data-area="24h" data-view="dash sta frame bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
       <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP reference <select id="f-ref"></select></label>
       <label class="rb" data-area="24h" data-view="eop">Parameter <select id="f-param"></select></label>
       <label class="rb" data-area="24h" data-view="sta">Component
@@ -325,7 +321,7 @@
         <p class="note">Click a column header to sort.</p>
         <div class="table-wrap">
           <table id="sta-summary">
-            <thead><tr><th>AC</th><th>Stations</th><th>Solutions</th><th>Median WRMS E</th><th>Median WRMS N</th><th>Median WRMS U</th>
+            <thead><tr><th>AC</th><th>Stations</th><th>Solutions</th><th>Median WRMS E</th><th>Median WRMS N</th><th>Median WRMS U</th><th title="Median over the stations of sqrt(E² + N² + U²) of the station WRMS">Median WRMS 3D</th>
               <th title="Formal-error scale factor: robust scatter of the residuals / formal errors, median over the AC's stations and E/N/U">Error scale</th>
               <th>Median formal err. U</th><th title="Median formal error U × error scale: comparable between ACs">Scaled formal err. U</th></tr></thead>
             <tbody></tbody>
@@ -339,13 +335,20 @@
           beyond 5 robust standard deviations are not used. Error scale: per station and component the factor k for which
           the residuals divided by k·σ<sub>AC</sub> have a robust standard deviation (1.4826·MAD) of 1, median over the AC's
           stations and E/N/U (hover for the components); the residuals are about a trend, so k is slightly too small for short series.</p>
-        <p class="note"><b>Non-tidal atmospheric loading (APL):</b> IVS analysis centres are expected to apply it, and most do
-          (declared in the SINEX header). It is <em>not</em> removed here, so the positions are those the ACs delivered, including
-          any APL, while ITRF has none. The SINEX <code>LOADING_EFFECT</code> blocks that would allow removal are not usable for
-          all ACs (GFZ: zero; several give only the normal-equation vector or no block; IGE, NMA and the IVS combination
-          do not state it), so a consistent removal is not possible. The ACs differ in this and the scatter of the stations
-          (WRMS, mainly Up) includes the loading signal, a few mm peak to peak in the horizontal and 10–20 mm in the vertical.</p>
       </section>
+      <section class="card">
+        <h2 id="sta-matrix-title">WRMS per station and AC</h2>
+        <p class="note">Click a cell for the time series.</p>
+        <div id="c-sta-matrix"></div>
+      </section>
+      <section class="card">
+        <h2 id="sta-detail-title">Station time series</h2>
+        <div class="pick"><label>AC <select id="sta-pick-ac"></select></label> <label>Station <select id="sta-pick-key"></select></label></div>
+        <div id="c-sta-detail"></div>
+      </section>
+    </div>
+
+    <div data-view="frame" hidden>
       <section class="card">
         <div class="card-head">
           <h2>Frame parameters vs <span class="itrf-name">ITRF2020-u2024</span></h2>
@@ -372,16 +375,8 @@
           not shown (–); they are given only for constrained solutions (BKG, a few USNO), where they show the AC's datum.
           Solutions whose covariance has negative variances (an ill-conditioned solve) are not used. The combination protocols' scale
           (Operations page) is the ccivs estimate w.r.t. the combined solution.</p>
-      </section>
-      <section class="card">
-        <h2 id="sta-matrix-title">WRMS per station and AC</h2>
-        <p class="note">Click a cell for the time series.</p>
-        <div id="c-sta-matrix"></div>
-      </section>
-      <section class="card">
-        <h2 id="sta-detail-title">Station time series</h2>
-        <div class="pick"><label>AC <select id="sta-pick-ac"></select></label> <label>Station <select id="sta-pick-key"></select></label></div>
-        <div id="c-sta-detail"></div>
+        <p class="note"><b>Non-tidal atmospheric loading:</b> ITRF does not include it, which can explain some extra
+          scatter in the frame parameters and in the station positions.</p>
       </section>
     </div>
 

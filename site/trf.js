@@ -171,13 +171,15 @@
       const kc = Object.fromEntries(["e", "n", "u"].map((c) => [c, median(rs.map((r) => r.k[c]))]));
       const k = median(rs.flatMap((r) => ["e", "n", "u"].map((c) => r.k[c])));
       const fu = median(rs.map((r) => r.fu));
+      // 3D: per station sqrt(E² + N² + U²) of its WRMS, then the median over the stations
+      const d3 = median(rs.map((r) => Math.hypot(r.e.wrms, r.n.wrms, r.u.wrms)));
       const keys = [a.name, rs.length, rs.reduce((p, r) => p + r.u.n, 0),
-        ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms))), k, fu, fu * k];
+        ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms))), d3, k, fu, fu * k];
       return {
         combined: a.key === trf.combined_ac, keys,
-        cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3, 6).map((x) => h.fmt(x, 1)),
+        cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3, 7).map((x) => h.fmt(x, 1)),
           h.fmt(k, 2), h.fmt(fu, 1), h.fmt(fu * k, 1)],
-        tips: [, , , , , , `E ×${h.fmt(kc.e, 2)} · N ×${h.fmt(kc.n, 2)} · U ×${h.fmt(kc.u, 2)}`],
+        tips: [, , , , , , , `E ×${h.fmt(kc.e, 2)} · N ×${h.fmt(kc.n, 2)} · U ×${h.fmt(kc.u, 2)}`],
       };
     }));
     // heatmap: stations (rows) x ACs (columns)
@@ -525,7 +527,8 @@
 
   function render(view, trf, f, h) {
     rerender = () => render(view, trf, f, h);
-    if (view === "sta") { renderStations(trf, f, h); renderFrame(trf, f, h); }
+    if (view === "sta") renderStations(trf, f, h);
+    else if (view === "frame") renderFrame(trf, f, h);
     else renderBaselines(trf, f, h);
   }
 

@@ -42,7 +42,7 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|bl|int|idash|iops)\??(.*)$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|frame|bl|int|idash|iops)\??(.*)$/);
     if (m) view = m[1];
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
@@ -78,6 +78,9 @@
   };
   const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
   let wantRef = null;
+  // One period selection for all pages. Until the user picks one, the dashboards use the 90-day window their
+  // thresholds were calibrated for and the other pages the current year.
+  let rangeSet = false;
   function setRefOptions(v, want) {
     const sel = $("f-ref"), list = REFS[v] || REFS.eop;
     const cur = want || sel.value;
@@ -111,14 +114,16 @@
     }
     if (state.param && data.params[state.param]) fp.value = state.param;
     setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", state.ref);
-    if (state.range) $("f-range").value = state.range;
+    // old links carried the dashboards' window as "recent"
+    const wantRange = state.range || (state.recent ? state.recent : "");
+    if (wantRange && [...$("f-range").options].some((o) => o.value === wantRange)) { $("f-range").value = wantRange; rangeSet = true; }
     if (state.from) $("f-from").value = state.from;
     if (state.to) $("f-to").value = state.to;
     $("f-clip").checked = state.clip === "1";
     $("f-robust").checked = state.robust !== "0";
 
     // Session-type chips: 24h types on the 24h views and the dashboard, programmes on Intensives.
-    const V24 = "dash eop ops sta bl", VINT = "idash int iops";
+    const V24 = "dash eop ops sta frame bl", VINT = "idash int iops";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
     const types = state.types ? state.types.split(",") : [...allTypes, ...intTypes];
@@ -159,8 +164,8 @@
     sel.value = itrfs.solutions.some((x) => x.id === state.itrf) ? state.itrf : itrfs.default;
     sel.addEventListener("change", render);
     if (state.comp) $("f-comp").value = state.comp;
-    if (state.recent) $("f-recent").value = state.recent;
-    for (const id of ["f-recent", "f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
+    $("f-range").addEventListener("change", () => { rangeSet = true; });
+    for (const id of ["f-param", "f-ref", "f-range", "f-from", "f-to", "f-clip", "f-robust", "f-comp"]) {
       $(id).addEventListener("change", render);
     }
     document.querySelectorAll("#stats th").forEach((th) =>
@@ -178,8 +183,9 @@
     if (state.param && data.params[state.param]) $("f-param").value = state.param;
     // The reference options differ per view: keep the wanted one until they are rebuilt.
     if (state.ref) wantRef = state.ref;
+    if (state.range) rangeSet = true;
     set("f-range", state.range); set("f-from", state.from);
-    set("f-to", state.to); set("f-comp", state.comp); set("f-recent", state.recent);
+    set("f-to", state.to); set("f-comp", state.comp);
     if (itrfs.solutions.some((x) => x.id === state.itrf)) $("f-itrf").value = state.itrf;
     if (state.clip !== undefined) $("f-clip").checked = state.clip === "1";
     if (state.robust !== undefined) $("f-robust").checked = state.robust !== "0";
@@ -221,7 +227,7 @@
     writeHash({
       param: f.param, ref: f.ref, range, types: checked("f-types").join(","), acs: checked("f-acs").join(","),
       clip: f.clip ? "1" : "0", robust: f.robust ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
-      recent: $("f-recent").value, itrf: f.itrf,
+      itrf: f.itrf,
     });
     return f;
   }
@@ -511,6 +517,7 @@
     document.querySelectorAll(".render-error").forEach((p) => p.remove());
     // the page's controls (which are active / hidden) first: the filters read the visible chips
     showView();
+    if (!rangeSet) $("f-range").value = view === "dash" || view === "idash" ? "90" : "y2026";
     setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef); wantRef = null;
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
@@ -519,7 +526,7 @@
     const sol = itrfs.solutions.find((x) => x.id === f.itrf) || itrfs.solutions[0];
     trf = trfBy[sol.id] || null; evo = evoBy[sol.id] || null;
     document.querySelectorAll(".itrf-name").forEach((el) => (el.textContent = sol.label));
-    $("custom-range").hidden = view === "dash" || view === "idash" || f.range !== "custom";
+    $("custom-range").hidden = f.range !== "custom";
     const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems, palette };
     if (view === "ops") {
       if (ops) { window.IvsOps.render(ops, f, helpers); window.IvsEff.render(ops, f, helpers); }
@@ -527,20 +534,18 @@
     }
     if (view === "idash" || view === "iops") {
       if (!eopi) { document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/eopi.json."; return; }
-      if (!$("f-recent").value) $("f-recent").value = "90";
       if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers, data);
       else window.IvsIops.render(eopi, f, helpers);
       return;
     }
     if (view === "dash") {
-      if (!$("f-recent").value) $("f-recent").value = "90";
       window.IvsDash.render(data, ops, trf, f, helpers);
       if (evo) window.IvsEvo.render(evo, data, f, helpers);
       else if (!evoLoadingBy[sol.id]) evoLoadingBy[sol.id] = load("data/" + sol.evolution).then((d) => { evoBy[sol.id] = d; render(); }).catch(() => { evoBy[sol.id] = {}; render(); });
       if (!trf) loadTrf(sol);
       return;
     }
-    if (view === "sta" || view === "bl") {
+    if (view === "sta" || view === "frame" || view === "bl") {
       if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
       if (trfError) showTrfError();
       // Station and baseline data are large; load them the first time one of these tabs opens.
@@ -563,7 +568,7 @@
       .catch((e) => {
         // the dashboard renders without it; Stations/Baselines say so in their first card
         trfLoadingBy[sol.id] = null; trfError = "Could not load data/" + sol.trf + " (" + e.message + ").";
-        if (view === "sta" || view === "bl") showTrfError();
+        if (view === "sta" || view === "frame" || view === "bl") showTrfError();
       });
   }
   function showTrfError() {
