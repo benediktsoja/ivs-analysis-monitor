@@ -61,3 +61,24 @@ Session types, ACs, parameters and sources are configured in `config/monitor.yam
 - [ ] Alerts (e-mail / issue when the dashboard turns red)
 
 Enable Pages once: *Settings → Pages → Source: GitHub Actions*.
+
+## Licence
+
+The code (Python package `ivsmon` and the site in `site/`) is licensed under the
+[Apache License 2.0](LICENSE); see also [NOTICE](NOTICE). Copyright 2026 Benedikt Soja.
+
+## Data and acknowledgements
+
+The licence above does not cover data. The site shows results derived from products of the International VLBI
+Service for Geodesy and Astrometry (IVS) and others; they remain subject to the terms of their providers:
+
+- IVS products and data (analysis-centre solutions at OPAR, master schedules and session analysis reports at the
+  IVS Coordinating Center / CDDIS): "This research has made use of products provided by the International VLBI
+  Service for Geodesy and Astrometry." The IVS provides its products for use in research; for questions about
+  other uses contact the IVS Analysis Coordinator ([citation instructions](https://ivscc.gsfc.nasa.gov/products-data/cite.html)).
+- IVS Combination Centre (BKG / DGFI-TUM): combined EOP series, residuals, combination protocols, timeliness.
+- IERS and USNO: EOP 20 C04 and finals2000A.
+- IGN: ITRF2020 (u2024, u2025).
+
+This is a monitoring of operations, not for scientific purposes, and not an official service of the IVS or of
+any of these institutions. `tests/data/` holds small excerpts of such products for the tests only.

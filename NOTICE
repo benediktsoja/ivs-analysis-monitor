@@ -1,0 +1,12 @@
+IVS Analysis Monitor
+Copyright 2026 Benedikt Soja
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). The licence covers the source code of this
+repository (the Python package `ivsmon` and the static site in `site/`).
+
+It does not cover data. The products shown by the site and read by the code (combination centre results,
+analysis-centre solutions, session analysis reports, master schedules, ITRF, EOP series) belong to their
+providers and are subject to their terms; see "Data and acknowledgements" in README.md. The files in
+`tests/data/` are small excerpts of such products and are included for testing only.
+
+Third-party software loaded at run time: Plotly.js (MIT licence), from cdnjs.cloudflare.com.

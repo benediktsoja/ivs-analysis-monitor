@@ -46,7 +46,7 @@
   function assess(prior, recent, unit, d = 1) {
     const p = prior.length >= MIN_PRIOR ? summ(clean(prior)) : null;
     if (!p || !(p.wrms > 0)) {
-      return { status: "none", text: recent.length ? `new · N ${recent.length}` : "–",
+      return { status: "none", text: recent.length ? (prior.length ? `new · N ${recent.length}` : `no earlier data · N ${recent.length}`) : "–",
         why: [`${prior.length} earlier sessions: too few to define the normal level`] };
     }
     if (!recent.length) {
@@ -868,18 +868,26 @@
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
       tr.append(td0, td1, td2, ov);
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
-      return { tr, overall };
+      // "has results": a combination or an EOP / baseline result exists (the network extent and the obs-used share are known earlier)
+      return { tr, overall, has: ["acs", "lat", "sta", "c04", "sig", "agree", "bl", "out"].some((k) => Number.isFinite(r.m[k])) };
     });
     // A long period would list hundreds of sessions, most of them fine or without results: show the latest ones and
     // every session flagged problem / check (newest first, at most SES_MAX rows); the cards below count all of them.
-    const SES_LATEST = 12, SES_MAX = 60;
-    const keep = rowsAll.filter((x, k) => k < SES_LATEST || x.overall === "bad" || x.overall === "warn");
+    // Sessions without any result yet (the newest ones) are not listed: the latest SES_LATEST sessions that have results
+    // and every flagged one.
+    const SES_LATEST = 25, SES_MAX = 80;
+    let nWith = 0;
+    const keep = rowsAll.filter((x) => {
+      if (x.overall === "bad" || x.overall === "warn") return true;
+      return x.has && nWith++ < SES_LATEST;
+    });
     const shownRows = keep.length > SES_MAX ? keep.slice(0, SES_MAX) : keep;
     table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...sesCols().map(([, a, b]) => [a, b])], shownRows.map((x) => x.tr));
     const sn = $("dash-ses-shown");
     if (sn) sn.textContent = shownRows.length < rowsAll.length
-      ? `${shownRows.length} of ${rowsAll.length} sessions of the period are listed: the latest ${SES_LATEST} and those flagged problem or check` +
-        (keep.length > SES_MAX ? ` (the newest ${SES_MAX})` : "") + `; the Session types card below counts all of them.`
+      ? `${shownRows.length} of ${rowsAll.length} sessions of the period are listed: the latest ${SES_LATEST} with results and those flagged ` +
+        `problem or check` + (keep.length > SES_MAX ? ` (the newest ${SES_MAX})` : "") +
+        `; ${rowsAll.filter((x) => !x.has).length} sessions have no combination or EOP result yet. The Session types card below counts all of them.`
       : "";
     renderTypes(prior, recent, counts, h);
   }
@@ -969,6 +977,8 @@
     $("dash-window").textContent = `Recent: ${w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`} of results, compared with the two years before · ` +
       `latest results: EOP ${age(w)}, protocols ${age(wO)}` + (trf ? `, SINEX ${age(wT)}` : "") +
       (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
+    const first24 = data.sessions.mjd.reduce((m, x) => Math.min(m, x), Infinity), have = Math.max(0, Math.round(w.from - first24));
+    if (have < PRIOR_DAYS) $("dash-window").textContent += ` · ! only ${have} days of earlier data (the series begins ${d(first24)}): the statuses compare with the two years before and need them`;
     $("dash-window").classList.toggle("flag", stale);
     renderCombined(data, ops, trf, w, wO, wI, f, h);
     renderAcs(data, ops, trf, w, wO, wT, f, h, wI);
@@ -1177,6 +1187,8 @@
     const acs = eopi.acs.filter((a) => f.acs.includes(a.key));
     $("idash-window").textContent = `Recent: ${w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
       `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
+    const firstI = S.mjd.reduce((m, x) => Math.min(m, x), Infinity), haveI = Math.max(0, Math.round(w.from - firstI));
+    if (haveI < PRIOR_DAYS) $("idash-window").textContent += ` · ! only ${haveI} days of earlier data (the series begins ${d(firstI)}): the statuses compare with the two years before and need them`;
 
     // Per session: which ACs delivered, AC values vs C04 (for spread and median).
     const byAc = new Map(acs.map((a) => [a.key, new Set()]));
@@ -1466,11 +1478,13 @@
 
     // ---- Sessions: flagged ones in the window, plus the latest few
     const today = w.today;
+    // the median-vs-reference column follows the ribbon's EOP reference (C04 or finals)
+    const refKey = refOf(f), refVals = refKey === "C04" ? vals : valsF, refLbl = refKey === "C04" ? "C04" : "finals";
     const pri = new Map(), cand = [];
     for (let i = 0; i < M.code.length; i++) {
       if (!types.has(M.type[i]) || M.mjd[i] < w.priorFrom || M.mjd[i] > today) continue;
       const si = code2s.get(M.code[i]);
-      const v = si !== undefined ? vals.get(si) || [] : [];
+      const v = si !== undefined ? refVals.get(si) || [] : [];
       const m = { spread: si !== undefined ? spreadOf(si) : NaN, off: v.length >= 2 ? Math.abs(median(v)) : NaN };
       if (M.mjd[i] < w.from) {
         if (!pri.has(M.type[i])) pri.set(M.type[i], { spread: [], off: [] });
@@ -1493,16 +1507,20 @@
       const sp = { status: pgrade(m.spread, p && p.spread), text: Number.isFinite(m.spread) ? `${m.spread.toFixed(1)} µs` : "–",
         why: [Number.isFinite(m.spread) ? `robust spread of the AC values; ${M.type[i]} before: median ${fmt(median(p ? p.spread : []), 1)}, 97.5 % ${fmt(quant(p ? p.spread : [], 0.975), 1)} µs` : "fewer than two AC solutions"] };
       const off = { status: pgrade(m.off, p && p.off), text: Number.isFinite(m.off) ? `${median(v) >= 0 ? "+" : "−"}${m.off.toFixed(1)} µs` : "–",
-        why: [Number.isFinite(m.off) ? `median of the ACs minus C04; ${M.type[i]} before: median |·| ${fmt(median(p ? p.off : []), 1)}, 97.5 % ${fmt(quant(p ? p.off : [], 0.975), 1)} µs` : "no C04 yet or fewer than two AC solutions"] };
-      if (!Number.isFinite(m.off) && n >= 2) off.text = "no C04 yet";
+        why: [Number.isFinite(m.off) ? `median of the ACs minus ${refLbl}; ${M.type[i]} before: median |·| ${fmt(median(p ? p.off : []), 1)}, 97.5 % ${fmt(quant(p ? p.off : [], 0.975), 1)} µs` : "no C04 yet or fewer than two AC solutions"] };
+      if (!Number.isFinite(m.off) && n >= 2) off.text = `no ${refLbl} yet`;
       const cells = [proc, nCell, sp, off];
       const overall = worst(cells.map((c) => c.status));
-      return { i, cells, overall };
+      return { i, cells, overall, has: n > 0 || Number.isFinite(m.spread) || Number.isFinite(m.off) };
     }).sort((p, q) => M.mjd[q.i] - M.mjd[p.i]);
     const flagged = sessRows.filter((r) => RANK[r.overall] >= RANK.warn);
-    const show = [...new Set([...sessRows.slice(0, 12), ...flagged])].sort((p, q) => M.mjd[q.i] - M.mjd[p.i]);
+    // The latest sessions that already have AC solutions (the newest ones are mostly still empty) and every flagged one.
+    const SES_LATEST = 25, SES_MAX = 80;
+    let nWith = 0;
+    const keep = sessRows.filter((r) => RANK[r.overall] >= RANK.warn || (r.has && nWith++ < SES_LATEST));
+    const show = keep.length > SES_MAX ? keep.slice(0, SES_MAX) : keep;
     table("idash-ses", [["Session"], ["Programme"], ["Date"], ["Stations"], ["Status"], ["Processing", "Furthest step in the master schedule"],
-      ["ACs", "AC solutions"], ["AC spread", "Spread of the AC UT1 values"], ["Median vs C04", "Median of the AC values minus C04"]],
+      ["ACs", "AC solutions"], ["AC spread", "Spread of the AC UT1 values"], [`Median vs ${refLbl}`, `Median of the AC values minus ${refKey === "C04" ? "C04" : "USNO finals2000A"}`]],
     show.map((r) => {
       const i = r.i, tr = document.createElement("tr");
       const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
@@ -1513,8 +1531,9 @@
       for (const c of r.cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
       return tr;
     }));
-    $("idash-ses-note").textContent = `${sessRows.length} sessions in the window: ${flagged.length} flagged (all shown) and the latest 12. ` +
-      `AC spread and median vs C04 are compared with the same programme in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
+    $("idash-ses-note").textContent = `${show.length} of ${sessRows.length} sessions in the window are listed: the latest ${SES_LATEST} with AC solutions and the ${flagged.length} flagged` +
+      (keep.length > SES_MAX ? ` (the newest ${SES_MAX})` : "") + `; ${sessRows.filter((r) => !r.has).length} have no AC solution yet. ` +
+      `AC spread and median vs ${refLbl} are compared with the same programme in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
       `processing ! when not correlated three weeks after the session; ACs ! when no AC solution 30 days after a correlated session; stations in brackets were removed from the schedule.`;
   }
 
