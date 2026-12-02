@@ -57,8 +57,8 @@ a { color: var(--series); }
 .top { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between;
        padding: 10px 24px; border-bottom: 1px solid var(--border); }
 /* Header, tabs and filter bar stay on screen while scrolling (large screens only: on a phone they would fill it) */
-.sticky-top { background: var(--page); }
-.bar { padding: 8px 24px; max-width: 1400px; margin: 0 auto; border-bottom: 1px solid var(--border); }
+.sticky-top { background: var(--page); border-bottom: 1px solid var(--border); }
+.bar { padding: 8px 24px; max-width: 1400px; margin: 0 auto; }
 .bar .chips { margin: 8px 0 0; }
 /* the session chips are flex items of the filter row themselves: they continue after the selectors and wrap
    onto the next line over the full width */
@@ -68,7 +68,7 @@ a { color: var(--series); }
 .filters #f-types.flow .chip.small { padding: 2px 6px; }
 .filters #f-types.flow legend { display: inline-flex; align-items: center; padding: 0; float: none; }
 @media (min-width: 900px) and (min-height: 640px) {
-  .sticky-top { position: sticky; top: 0; z-index: 30; box-shadow: 0 1px 0 var(--border); }
+  .sticky-top { position: sticky; top: 0; z-index: 30; }
 }
 h1 { margin: 0; font-size: 20px; }
 h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
@@ -209,6 +209,6 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 
 .disclaimer, .ack { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
 .rb.off { opacity: .4; }
-.sticky-top.nosticky { position: static; box-shadow: none; }
+.sticky-top.nosticky { position: static; }
 /* a page whose data (e.g. another ITRF solution) is still loading */
 [data-view].loading .card > :not(.trf-error) { opacity: .4; }
