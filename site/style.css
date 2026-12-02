@@ -192,3 +192,4 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 .kpi.st-none { background: transparent; border-style: dashed; } .kpi.st-none .kpi-v { color: var(--ink-2); }
 
 .disclaimer { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.rb.off { opacity: .4; }

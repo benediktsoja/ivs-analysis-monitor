@@ -52,7 +52,16 @@
     } catch (e) { /* ignore */ }
   }
   function showView() {
-    document.querySelectorAll("[data-view]").forEach((el) => (el.hidden = !el.dataset.view.split(" ").includes(view)));
+    document.querySelectorAll("[data-view]:not(.rb)").forEach((el) => (el.hidden = !el.dataset.view.split(" ").includes(view)));
+    // Filter ribbon: the same controls on every page of an area (24h / Intensives); those a page does not use are
+    // greyed out (a pair of alternatives, e.g. the two outlier switches, shows only the one that applies).
+    const area = INT_VIEWS.has(view) ? "int" : "24h";
+    document.querySelectorAll(".rb").forEach((el) => {
+      const on = el.dataset.view.split(" ").includes(view);
+      el.hidden = !el.dataset.area.split(" ").includes(area) || (!on && "swap" in el.dataset);
+      el.classList.toggle("off", !on);
+      el.querySelectorAll("select, input").forEach((c) => (c.disabled = !on));
+    });
     document.querySelectorAll(".tabs a").forEach((a) => {
       const on = a.getAttribute("href") === "#" + view;
       a.classList.toggle("active", on);
@@ -101,7 +110,7 @@
       fp.append(o);
     }
     if (state.param && data.params[state.param]) fp.value = state.param;
-    setRefOptions(view === "int" ? "int" : "eop", state.ref);
+    setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", state.ref);
     if (state.range) $("f-range").value = state.range;
     if (state.from) $("f-from").value = state.from;
     if (state.to) $("f-to").value = state.to;
@@ -500,12 +509,13 @@
   }
   function renderView() {
     document.querySelectorAll(".render-error").forEach((p) => p.remove());
-    if (view === "eop" || view === "int") { setRefOptions(view, wantRef); wantRef = null; }
+    // the page's controls (which are active / hidden) first: the filters read the visible chips
+    showView();
+    setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef); wantRef = null;
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
     const intSet = new Set(eopi ? eopi.session_types : []);
     f.types = f.types.filter((t) => INT_VIEWS.has(view) === intSet.has(t));
-    showView();
     const sol = itrfs.solutions.find((x) => x.id === f.itrf) || itrfs.solutions[0];
     trf = trfBy[sol.id] || null; evo = evoBy[sol.id] || null;
     document.querySelectorAll(".itrf-name").forEach((el) => (el.textContent = sol.label));

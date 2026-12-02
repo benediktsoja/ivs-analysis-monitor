@@ -39,7 +39,7 @@
   </header>
     <div class="bar">
     <section class="filters" aria-label="Filters">
-      <label data-view="dash idash">Recent window
+      <label class="rb" data-area="24h int" data-view="dash idash" title="Length of the recent window the dashboards assess (compared with the two years before)">Recent window
         <select id="f-recent">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
@@ -47,7 +47,7 @@
           <option value="180">Last 180 days</option>
         </select>
       </label>
-      <label data-view="eop ops sta bl int iops">Period
+      <label class="rb" data-area="24h int" data-view="eop ops sta bl int iops">Period
         <select id="f-range">
           <option value="90">Last 90 days</option>
           <option value="365">Last 12 months</option>
@@ -57,22 +57,22 @@
           <option value="custom">Custom…</option>
         </select>
       </label>
-      <span id="custom-range" data-view="eop ops sta bl int iops" hidden>
+      <span id="custom-range" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
-      <label data-view="eop">Parameter <select id="f-param"></select></label>
-      <label data-view="eop int">Reference <select id="f-ref"></select></label>
-      <label data-view="dash sta bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
-      <fieldset id="f-types"><legend>Sessions</legend></fieldset>
-      <label data-view="sta">Component
+      <label class="rb" data-area="24h" data-view="dash sta bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
+      <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP reference <select id="f-ref"></select></label>
+      <label class="rb" data-area="24h" data-view="eop">Parameter <select id="f-param"></select></label>
+      <label class="rb" data-area="24h" data-view="sta">Component
         <select id="f-comp">
           <option value="u">Up</option>
           <option value="n">North</option>
           <option value="e">East</option>
         </select>
       </label>
-      <label class="check" data-view="eop int" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
-      <label class="check" data-view="sta bl" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
+      <fieldset id="f-types"><legend>Sessions</legend></fieldset>
+      <label class="check rb" data-swap data-area="24h int" data-view="eop int" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
+      <label class="check rb" data-swap data-area="24h" data-view="sta bl" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
     </section>
     <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
@@ -100,7 +100,6 @@
       <section class="card">
         <div class="card-head">
           <h2>IVS combined solution</h2>
-          <label class="note">Reference <select id="ivs-ref"><option value="C04">IERS 20u24 C04</option><option value="FINALS">USNO finals2000A</option></select></label>
         </div>
         <div class="kpis" id="ivs-tiles"></div>
         <p class="note">Big number: the current level (WRMS over the recent window). Colour: whether the product
@@ -425,7 +424,6 @@
       <section class="card">
         <div class="card-head">
           <h2>Intensive UT1 (median of the AC solutions)</h2>
-          <label class="note">Reference <select id="int-ref"><option value="C04">IERS 20u24 C04</option><option value="FINALS">USNO finals2000A</option></select></label>
         </div>
         <div class="kpis" id="int-tiles"></div>
         <div id="c-int-bands"></div>

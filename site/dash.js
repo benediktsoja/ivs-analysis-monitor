@@ -966,7 +966,7 @@
   const YMAX = 7;
 
   function bandPlot(div, panels, w, h, sysList, groupsOf) {
-    const x0 = Math.max(w.priorFrom, w.now - 365);
+    const x0 = Math.max(w.priorFrom, w.now - Math.max(2 * w.days, 60));  // the recent window and as much before it
     const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set();
     const tint = (v, a) => `color-mix(in srgb, ${v} ${a}%, transparent)`;
     const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
@@ -1041,18 +1041,12 @@
       return d;
     }));
   }
-  const refSel = (id) => ($(id) && $(id).value) || "C04";
-  const lastArgs = {};
-  function bindRef(id, again) {
-    const el = $(id);
-    if (el && !el.dataset.bound) { el.dataset.bound = "1"; el.addEventListener("change", () => lastArgs[id] && again(...lastArgs[id])); }
-  }
+  // The dashboards compare with C04 or USNO finals2000A (the ribbon's EOP reference; IVS / median: C04).
+  const refOf = (f) => (f.ref === "FINALS" ? "FINALS" : "C04");
 
   // ---- 24h: IVS combined solution
   function renderCombined(data, ops, trf, w, wO, wT, f, h) {
-    lastArgs["ivs-ref"] = [data, ops, trf, w, wO, wT, f, h];
-    bindRef("ivs-ref", renderCombined);
-    const ref = refSel("ivs-ref"), ivs = data.combined_ac, S = data.sessions, types = new Set(f.types);
+    const ref = refOf(f), ivs = data.combined_ac, S = data.sessions, types = new Set(f.types);
     const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
     const panels = [], items = [];
     for (const p of EOP_COLS.filter((k) => data.params[k])) {
@@ -1173,9 +1167,7 @@
 
     // ---- Combined product: median of the AC solutions per session (no IVS Intensive combination)
     {
-      lastArgs["int-ref"] = [eopi, f, h0, data24];
-      bindRef("int-ref", renderInt);
-      const ref = refSel("int-ref"), src = ref === "C04" ? vals : valsF;
+      const ref = refOf(f), src = ref === "C04" ? vals : valsF;
       const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
       const pts = [];
       for (let i = 0; i < S.code.length; i++) {
