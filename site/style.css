@@ -98,6 +98,10 @@ select, input[type=date] { font: inherit; padding: 4px 6px; border: 1px solid va
 table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
+/* tables that should fit the card without scrolling: tighter, headers may wrap */
+table.compact th, table.compact td { padding: 4px 6px; }
+table.compact th { white-space: normal; vertical-align: bottom; }
+td.wrap { white-space: normal; text-align: left; min-width: 10em; }
 th { color: var(--ink-2); font-weight: 600; }
 th[aria-sort] { cursor: pointer; }
 /* Performance evolution: three panels of sparkline tables */

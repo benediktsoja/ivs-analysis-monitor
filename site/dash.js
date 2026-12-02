@@ -1167,7 +1167,9 @@
     return 1.4826 * median(v.map((x) => Math.abs(x - m)));
   };
 
-  function renderInt(eopi, f, h0, data24) {
+  function renderInt(eopi, f, h0, data24, ops) {
+    // full station names (IVS 8-character names) from the 24h master schedule; the codes are two letters
+    const nm = (c) => (ops && ops.station_names && ops.station_names[c.toLowerCase()]) || c;
     const h = { ...h0, obsSystems: intSystems };
     const S = eopi.sessions, M = eopi.master, types = new Set(f.types);
     const live = (i) => M.status[i] !== "cancelled" && M.status[i] !== "failed";  // 'released' counts as held
@@ -1446,17 +1448,17 @@
         const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
         const ov = document.createElement("td");
         cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((x) => x.status === overall && overall !== "good").flatMap((x) => x.why.slice(0, 1)) });
-        tr.append(t(c), ov, t(`${Math.round(w.today - e.last)} d ago`), t(String(e.rec.length)), t([...e.progs].join(", ")));
+        tr.append(t(nm(c)), ov, t(`${Math.round(w.today - e.last)} d ago`), t(String(e.rec.length)), t([...e.progs].join(", ")));
         for (const x of cells) { const td = document.createElement("td"); cell(td, x); tr.append(td); }
         return { tr, rank: RANK[overall], n: e.rec.length, c };
-      }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || (q.n - p.n) || p.c.localeCompare(q.c));
+      }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || (q.n - p.n) || nm(p.c).localeCompare(nm(q.c)));
       table("idash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Held in the recent window"], ["Programmes"],
         ["Removed", "Removed from scheduled sessions in the recent window"],
         ["UT1 vs C04", "Median |median of the ACs − C04| of the station's sessions, recent vs before"],
         ["AC spread", "Median spread of the AC values of the station's sessions, recent vs before"]], srows.map((r) => r.tr));
       tiles("idash-sta-tiles", scounts, "stations");
       idle.sort((p, q) => q[1] - p[1]);
-      $("idash-sta-idle").textContent = idle.length ? "Not in the recent window (last session): " + idle.map(([c, m]) => `${c} (${Math.round(w.today - m)} d)`).join(", ") + "." : "";
+      $("idash-sta-idle").textContent = idle.length ? "Not in the recent window (last session): " + idle.map(([c, m]) => `${nm(c)} (${Math.round(w.today - m)} d)`).join(", ") + "." : "";
     }
 
     // ---- Sessions: flagged ones in the window, plus the latest few

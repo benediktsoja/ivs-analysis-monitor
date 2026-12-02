@@ -52,8 +52,10 @@
   const pct = (a, b) => (b ? (100 * a) / b : NaN);
   const live = (M, i) => M.status[i] !== "cancelled" && M.status[i] !== "failed";
 
-  function render(eopi, f, h) {
-    last = [eopi, f, h];
+  function render(eopi, f, h, ops) {
+    last = [eopi, f, h, ops];
+    // full station names (IVS 8-character names) from the 24h master schedule; the codes are two letters
+    const nm = (c) => (ops && ops.station_names && ops.station_names[c.toLowerCase()]) || c;
     const M = eopi.master, today = Date.now() / 86400e3 + 40587;
     const types = new Set(f.types);
     const rows = [];
@@ -69,8 +71,7 @@
 
     // ACs (the number of sessions is the same for all: it is in the title)
     table("iops-acs", [["AC"], ["Delivered", "Correlated sessions with a solution of the AC"],
-      ["Share", "Delivered / all correlated sessions of the selected programmes"],
-      ["Share of its programmes", "Delivered / correlated sessions of the programmes the AC delivered for"],
+      ["Share", "Delivered / correlated sessions of the programmes the AC delivered for"],
       ["Programmes", "Programmes the AC delivered for"], ["Latest solution"]],
     acs.map((a) => {
       const set = dlv.get(a.key);
@@ -79,9 +80,10 @@
       const own = correlated.filter((i) => progs.includes(M.type[i])).length;
       const lastM = mine.length ? Math.max(...mine.map((i) => M.mjd[i])) : NaN;
       return {
-        keys: [a.name, mine.length, pct(mine.length, correlated.length), pct(mine.length, own), progs.length, lastM],
-        cells: [a.name, String(mine.length), h.fmt(pct(mine.length, correlated.length), 0) + " %",
-          own ? h.fmt(pct(mine.length, own), 0) + " %" : "–", progs.join(", ") || "–", Number.isFinite(lastM) ? d(lastM) : "–"],
+        keys: [a.name, mine.length, pct(mine.length, own), progs.length, lastM],
+        cells: [a.name, String(mine.length), own ? h.fmt(pct(mine.length, own), 0) + " %" : "–",
+          progs.join(", ") || "–", Number.isFinite(lastM) ? d(lastM) : "–"],
+        cls: [, , , "wrap"],
       };
     }), { col: 1, asc: false });
 
@@ -185,8 +187,8 @@
       [...sta].map(([c, e]) => {
         const share = pct(e.rm, e.n + e.rm);
         return {
-          keys: [c, e.n, e.rm, share, e.last],
-          cells: [c, String(e.n), String(e.rm), h.fmt(share, 0) + " %", Number.isFinite(e.last) ? d(e.last) : "–"],
+          keys: [nm(c), e.n, e.rm, share, e.last],
+          cells: [nm(c), String(e.n), String(e.rm), h.fmt(share, 0) + " %", Number.isFinite(e.last) ? d(e.last) : "–"],
           cls: [, , , share >= 20 ? "flag" : ""],
         };
       }), { col: 1, asc: false });

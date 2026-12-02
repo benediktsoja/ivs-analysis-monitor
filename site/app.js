@@ -539,8 +539,8 @@
     }
     if (view === "idash" || view === "iops") {
       if (!eopi) { document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/eopi.json."; return; }
-      if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers, data);
-      else window.IvsIops.render(eopi, f, helpers);
+      if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers, data, ops);
+      else window.IvsIops.render(eopi, f, helpers, ops);
       return;
     }
     if (view === "dash") {
