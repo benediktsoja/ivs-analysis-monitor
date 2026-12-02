@@ -978,12 +978,19 @@
     panels.forEach((p, k) => {
       const ax = k === 0 ? "" : String(k + 1);
       // normalise per system with the earlier (prior window) median and robust scatter
-      const scale = new Map();
+      const scale = new Map(), selfScaled = [];
       for (const sys of p.sysList || sysList) {
-        const pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= w.priorFrom && q.mjd < w.from).map((q) => q.v);
-        if (pri.length < MIN_PRIOR) continue;  // no earlier scale: not shown (the KPI says "no data" too)
+        let pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= w.priorFrom && q.mjd < w.from).map((q) => q.v), basis = "earlier";
+        if (pri.length < MIN_PRIOR) {
+          // No earlier data (e.g. VGOS when the period reaches back beyond its start): the values of the period
+          // itself set the scale, so the sessions are still shown (the KPI tiles say "no data" for them).
+          pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= x0 && q.mjd <= w.now).map((q) => q.v);
+          basis = "this period";
+          if (pri.length < MIN_PRIOR) continue;
+          selfScaled.push(sys.name || sys.key);
+        }
         const med = median(pri), rsd = 1.4826 * median(pri.map((x) => Math.abs(x - med)));
-        scale.set(sys.key, { med, rsd, n: pri.length });
+        scale.set(sys.key, { med, rsd, n: pri.length, basis });
       }
       const shown = [];
       for (const q of p.pts) {
@@ -999,9 +1006,9 @@
         x: pts.map((q) => h.mjdToDate(q.mjd)), y: pts.map((q) => Math.max(-YMAX * 0.97, Math.min(YMAX * 0.97, q.z))),
         marker: { color: sys.color, size: 7, line: { color: h.css("--surface"), width: 1 },
           symbol: pts.map((q) => (q.z > YMAX ? "triangle-up" : q.z < -YMAX ? "triangle-down" : "circle")) },
-        customdata: pts.map((q) => [q.code.toUpperCase(), q.type, q.v, q.z, q.sc.med, q.sc.rsd]),
+        customdata: pts.map((q) => [q.code.toUpperCase(), q.type, q.v, q.z, q.sc.med, q.sc.rsd, q.sc.basis]),
         hovertemplate: `<b>%{customdata[1]} %{customdata[0]}</b> %{x|%Y-%m-%d}<br>${p.label}: %{customdata[2]:+.1f} ${p.unit}` +
-          ` (%{customdata[3]:+.1f} σ)<br>earlier: median %{customdata[4]:+.1f}, σ %{customdata[5]:.1f} ${p.unit}<extra></extra>`,
+          ` (%{customdata[3]:+.1f} σ)<br>%{customdata[6]}: median %{customdata[4]:+.1f}, σ %{customdata[5]:.1f} ${p.unit}<extra></extra>`,
       }), legend, p.groups));
       // background bands
       const yref = "y" + ax;
@@ -1014,7 +1021,8 @@
       const nRed = shown.filter((q) => Math.abs(q.z) > BAND[1] && q.mjd >= w.from).length;
       const nY = shown.filter((q) => Math.abs(q.z) > BAND[0] && Math.abs(q.z) <= BAND[1] && q.mjd >= w.from).length;
       annotations.push({
-        text: `<b>${p.label}</b>` + (p.note ? `  ${p.note}` : "") + `  ·  recent: ${nRed} red, ${nY} yellow`,
+        text: `<b>${p.label}</b>` + (p.note ? `  ${p.note}` : "") + `  ·  recent: ${nRed} red, ${nY} yellow` +
+          (selfScaled.length ? `  ·  ${selfScaled.join(", ")}: no earlier data, scaled by this period` : ""),
         xref: "paper", yref: yref + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom", showarrow: false,
         font: { size: 12, color: h.css("--ink") },
       });

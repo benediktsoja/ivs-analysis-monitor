@@ -107,7 +107,9 @@
       }), legend));
       Plotly.react("c-eff", traces, h.baseLayout({
         showlegend: true, legend: h.legendTop, margin: { l: 50, r: 16, t: 30, b: 36 },
-        yaxis: { title: { text: "% of scheduled observations" }, range: [0, 100], gridcolor: h.css("--grid") },
+        // some reports list more correlated / used observations than were scheduled: shown above 100 %
+        yaxis: { title: { text: "% of scheduled observations" }, range: [0, Math.max(100, Math.ceil(Math.max(...pts.flatMap((p) => [p.used, p.corr]).filter(Number.isFinite)) / 10) * 10)], gridcolor: h.css("--grid") },
+        shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, yref: "y", y0: 100, y1: 100, line: { color: h.css("--axis"), width: 1, dash: "dot" } }],
         xaxis: { type: "date", gridcolor: h.css("--grid") },
       }), h.config);
     }
