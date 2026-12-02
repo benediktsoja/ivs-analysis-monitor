@@ -88,7 +88,7 @@ def _params(lines: list[str], value_col: int) -> list[Param]:
     return out
 
 
-def _matrix(lines: list[str], n: int, header: str) -> np.ndarray:
+def _matrix(lines: list[str], n: int) -> np.ndarray:
     m = np.zeros((n, n))
     for line in lines:
         t = line.split()
@@ -204,8 +204,10 @@ def read(path: Path | str) -> SessionStations:
     if "SOLUTION/NORMAL_EQUATION_MATRIX" in blocks and "SOLUTION/APRIORI" in blocks:
         params = _params(blocks["SOLUTION/APRIORI"][1], 8)
         n = len(params)
-        head, mat = blocks["SOLUTION/NORMAL_EQUATION_MATRIX"]
-        N = _matrix(mat, n, head)
+        mat = blocks["SOLUTION/NORMAL_EQUATION_MATRIX"][1]
+        N = _matrix(mat, n)
+        if "SOLUTION/NORMAL_EQUATION_VECTOR" not in blocks:
+            raise ValueError("normal equation matrix without SOLUTION/NORMAL_EQUATION_VECTOR")
         b = np.zeros(n)
         for line in blocks["SOLUTION/NORMAL_EQUATION_VECTOR"][1]:
             t = line.split()
@@ -230,7 +232,7 @@ def read(path: Path | str) -> SessionStations:
         if cov_key is None:
             raise ValueError(f"{path.name}: estimate without covariance")
         head = blocks[cov_key][0]
-        M = _matrix(blocks[cov_key][1], n, head)
+        M = _matrix(blocks[cov_key][1], n)
         if "CORR" in head:  # correlation matrix with standard deviations on the diagonal
             sd = np.diag(M).copy()
             M = M * np.outer(sd, sd)

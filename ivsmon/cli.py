@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -48,7 +49,8 @@ def cmd_fetch(cfg, args) -> int:
     args.data.mkdir(parents=True, exist_ok=True)
     (args.data / "fetched.json").write_text(json.dumps(
         {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "failed": failed}))
-    return 1 if len(failed) >= len(cfg.sources) else 0
+    sources_failed = [f for f in failed if f in cfg.sources]
+    return 1 if cfg.sources and len(sources_failed) >= len(cfg.sources) else 0
 
 
 def _protocol_files(cfg, folder: Path) -> dict[str, dict[str, str]]:
@@ -176,25 +178,9 @@ def cmd_build(cfg, args) -> int:
     logging.info("wrote %s (%d sessions)", path, len(ops_data["sessions"]["code"]))
 
     from . import evolution, trf
-    from .parsers.itrf import ITRF
 
     extracts = trf.load_extracts(args.data / "sinex_extracts")
-    trf_data, solutions = None, []
-    for name, src in cfg.sources.items():
-        if not name.startswith("itrf"):
-            continue
-        ssc, psd = _itrf_files(args.data / name)
-        if not (extracts and ssc and psd):
-            logging.warning("build: %s: no SINEX extracts or ITRF files yet, skipped", src.get("label", name))
-            continue
-        sid, label = str(src.get("id", name)), str(src.get("label", name))
-        data = trf.analyse(cfg, extracts, ITRF(ssc, psd), int(cfg.trf.get("min_sessions", 5)), label)
-        # trf.json / evolution.json stay the first solution (u2024); the others get a suffix
-        suffix = "" if not solutions else "-" + sid
-        solutions.append({"id": sid, "label": label, "trf": f"trf{suffix}.json", "evolution": f"evolution{suffix}.json", "data": data})
-        path = eop.write_json(data, args.out, f"trf{suffix}.json")
-        logging.info("wrote %s (%s: %d station and %d baseline series from %d solutions)", path, label,
-                     len(data["pos"]), len(data["bl"]), len(extracts))
+    solutions = _build_itrf(cfg, extracts, args.data, args.out)
 
     # Long-term evolution (dashboard): EOP over the whole series, VO and SINEX where available.
     hist_rows = [r for r in eop.residuals(history, cfg, c04) if r.ref in ("C04", "IVS")]
@@ -203,18 +189,71 @@ def cmd_build(cfg, args) -> int:
         evo = evolution.build(cfg, hist_rows, sol["data"])
         path = eop.write_json(evo, args.out, sol["evolution"])
         logging.info("wrote %s (%d windows from %s)", path, len(evo.get("ends", [])), evo.get("ends", ["–"])[0])
-    # the site's ITRF dropdown: one entry per solution built; the newest one is the default
-    eop.write_json({"default": solutions[-1]["id"] if solutions else None,
-                    "solutions": [{k: v for k, v in x.items() if k != "data"} for x in solutions]}, args.out, "itrf.json")
+    _write_itrf_manifest(solutions, args.out)
     return 0
 
 
+_ID_OK = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def _build_itrf(cfg, extracts, data_dir: Path, out_dir: Path) -> list[dict]:
+    """One analysis per ITRF solution (every config source named itrf*): trf-<id>.json. A solution whose files
+    are missing, unreadable or match no station is reported and skipped - it must not stop the others or
+    become the site's default. Returns the solutions built, in config order (the last one is the default)."""
+    from . import trf
+    from .parsers.itrf import ITRF
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for pattern in ("trf*.json", "evolution*.json"):  # files of solutions that are no longer built
+        for old in out_dir.glob(pattern):
+            old.unlink()
+    solutions, seen = [], set()
+    for name, src in cfg.sources.items():
+        if not name.startswith("itrf"):
+            continue
+        sid, label = str(src.get("id", name)), str(src.get("label", name))
+        if not _ID_OK.match(sid) or sid in seen:
+            logging.error("build: %s: ITRF id %r is not usable (characters, or used twice)", name, sid)
+            continue
+        ssc, psd = _itrf_files(data_dir / name)
+        if not (extracts and ssc and psd):
+            logging.warning("build: %s: no SINEX extracts or ITRF files yet, skipped", label)
+            continue
+        try:
+            ref = ITRF(ssc, psd)
+            if not ref.segments:
+                raise ValueError(f"no VLBI positions read from {ssc.name} (file format changed?)")
+            if ref.psd_skipped:
+                logging.warning("build: %s: %d lines of %s not understood (post-seismic terms may be missing)",
+                                label, ref.psd_skipped, psd.name)
+            data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)), label)
+            if not data["pos"]:
+                raise ValueError("no station of the sessions matches this ITRF release (wrong files?)")
+        except Exception as exc:
+            logging.error("build: %s: %s", label, exc)
+            continue
+        seen.add(sid)
+        fname = f"trf-{sid}.json"
+        path = eop.write_json(data, out_dir, fname)
+        logging.info("wrote %s (%s: %d station and %d baseline series from %d solutions)", path, label,
+                     len(data["pos"]), len(data["bl"]), len(extracts))
+        solutions.append({"id": sid, "label": label, "trf": fname, "evolution": f"evolution-{sid}.json", "data": data})
+    return solutions
+
+
+def _write_itrf_manifest(solutions: list[dict], out_dir: Path) -> None:
+    """data/itrf.json: the solutions the site's ITRF dropdown offers; the last one built is the default."""
+    eop.write_json({"default": solutions[-1]["id"] if solutions else None,
+                    "solutions": [{k: v for k, v in x.items() if k != "data"} for x in solutions]}, out_dir, "itrf.json")
+
+
 def _itrf_files(folder: Path):
-    """(SSC file, PSD SINEX) of an ITRF solution folder, found by name."""
+    """(SSC file, PSD SINEX) of an ITRF solution folder, found by name; with several releases in the folder
+    the one that sorts last (the newest by name)."""
     files = sorted(folder.glob("*")) if folder.is_dir() else []
-    ssc = next((f for f in files if "vlbi" in f.name.lower() and "ssc" in f.name.lower() and f.suffix.lower() == ".txt"), None)
-    psd = next((f for f in files if "psd" in f.name.lower() and "vlbi" in f.name.lower() and f.suffix.lower() == ".snx"), None)
-    return ssc, psd
+    ssc = [f for f in files if "vlbi" in f.name.lower() and "ssc" in f.name.lower() and f.suffix.lower() == ".txt"]
+    psd = [f for f in files if "psd" in f.name.lower() and "vlbi" in f.name.lower() and f.suffix.lower() == ".snx"]
+    return (ssc[-1] if ssc else None), (psd[-1] if psd else None)
 
 
 def cmd_demo(cfg, args) -> int:

@@ -7,10 +7,10 @@ Pipeline
 2. extract: download each file once, solve it (parsers.sinex) and keep only a small JSON
    extract (station positions + covariance). Raw SINEX files are deleted again. Each run works
    within a time budget and continues where the previous run stopped.
-3. analyse: align every solution to ITRF2020-u2024 (SSC positions/velocities + PSD, see
+3. analyse: align every solution to the selected ITRF solution (SSC positions/velocities + PSD, see
    parsers.itrf) by a 6-parameter transformation (translation + rotation) over the stations
-   with a valid ITRF2020-u2024 solution - equivalent to a NNT/NNR minimum datum w.r.t.
-   ITRF2020-u2024 - then
+   with a valid solution in the ITRF release - equivalent to a NNT/NNR minimum datum w.r.t.
+   the ITRF solution - then
    - station residuals: E/N/U of (position - reference) about a linear trend per station and AC
    - baseline residuals: length about a linear trend per baseline and AC (datum-free).
 """
@@ -20,6 +20,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import math
 import re
 import time
 from collections import defaultdict
@@ -44,10 +45,10 @@ _FILE = re.compile(r"^(\d{8})-([a-z0-9]+)_([a-z]+)(\d{4}[a-z0-9])\.snx(\.gz)?$",
 _DIR = re.compile(r'href="([a-z]+)(\d{4})([a-z])/".*?(\d{4}-\d\d-\d\d \d\d:\d\d)', re.S)
 MJD0 = date(1858, 11, 17)
 SINGULAR = 100.0      # stations with formal errors > SINGULAR x the solution median are dropped
-MAX_DATUM_DEV = 0.20  # m: datum stations further than this from ITRF2020-u2024 after alignment
+MAX_DATUM_DEV = 0.20  # m: datum stations further than this from the ITRF solution after alignment
                       #    (or 5x the robust scatter of the others) are removed from the datum
 MAX_DEV = 0.50        # m: positions further off than this are not used at all
-MAX_FROM_ITRF = 1.0     # m: stations further from ITRF2020-u2024 after alignment are broken (no baselines)
+MAX_FROM_ITRF = 1.0     # m: stations further from the ITRF solution after alignment are broken (no baselines)
 
 
 # ---- 1. discovery ------------------------------------------------------------------------------
@@ -78,7 +79,9 @@ def discover(cfg: Config, protocols: dict[str, dict[str, str]], session_ok, star
     """
     dbmap = dbmap or {}
     s = requests.Session()
-    page = s.get(OPAR, timeout=120).text
+    resp = s.get(OPAR, timeout=120)
+    resp.raise_for_status()  # an error page must fail the fetch, not look like "no files"
+    page = resp.text
     dirs = []
     for prefix, year, letter, mtime in _DIR.findall(page):
         ac = cfg.ac_key(prefix)
@@ -90,9 +93,11 @@ def discover(cfg: Config, protocols: dict[str, dict[str, str]], session_ok, star
     for ac, d, mtime in dirs:
         time.sleep(delay)
         try:
-            listing = s.get(OPAR + d + "/", timeout=120).text
+            lr = s.get(OPAR + d + "/", timeout=120)
+            lr.raise_for_status()
+            listing = lr.text
         except requests.RequestException as exc:
-            log.warning("trf: cannot list %s: %s", d, exc)
+            log.warning("trf: cannot list %s (its files are missing or taken from an older version): %s", d, exc)
             continue
         for fname in set(re.findall(r'href="([^"/]+\.snx(?:\.gz)?)"', listing)):
             parsed = parse_name(fname, dbmap)
@@ -107,6 +112,8 @@ def discover(cfg: Config, protocols: dict[str, dict[str, str]], session_ok, star
             if key not in best or rank > best[key][0]:
                 best[key] = (rank, {"ac": ac, "session": session, "date": day,
                                     "version": d, "file": fname, "url": OPAR + d + "/" + fname})
+    if not dirs:
+        raise RuntimeError("no AC solution directories found on OPAR (page layout changed or empty answer)")
     out = [v for _, v in best.values()]
     log.info("trf: %d candidate files in %d solution directories", len(out), len(dirs))
     return out
@@ -138,8 +145,18 @@ def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float 
                 r = s.get(c["url"], timeout=180)
                 r.raise_for_status()
                 tmp.write_bytes(r.content)
+            except (requests.RequestException, OSError) as exc:
+                # Network trouble or a server error: try again next run. Only a missing file (404/410) is final.
+                code = getattr(getattr(exc, "response", None), "status_code", None)
+                log.warning("trf: %s: %s", c["file"], exc)
+                if code in (404, 410):
+                    done[_extract_name(c)] = c["version"]
+                continue
+            try:
                 st = sinex.read(tmp)
-            except Exception as exc:  # one bad file must not stop the run
+                if not math.isfinite(st.epoch_mjd):
+                    raise ValueError("no session epoch (SOLUTION/EPOCHS missing)")
+            except Exception as exc:  # a file we cannot read will not read better next time
                 log.warning("trf: %s: %s", c["file"], exc)
                 done[_extract_name(c)] = c["version"]
                 n += 1
@@ -235,7 +252,7 @@ def helmert(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum) -> tuple[n
 
 
 def _minus_itrf(t: np.ndarray, L: np.ndarray, l_ref: np.ndarray) -> np.ndarray:
-    """Baseline length minus its ITRF2020-u2024 length [m]; missing ITRF lengths are filled by a
+    """Baseline length minus its ITRF length [m]; missing ITRF lengths are filled by a
     linear fit in time to the available ones (nearest value if they all share one epoch)."""
     ok = np.isfinite(l_ref)
     if ok.all():
@@ -272,8 +289,8 @@ def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
     return res
 
 
-def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF2020-u2024") -> dict:
-    extracts = [d for d in extracts if cfg.session_type(d["session"])]
+def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF") -> dict:
+    extracts = [d for d in extracts if cfg.session_type(d["session"]) and math.isfinite(d.get("epoch", float("nan")))]
     names: dict[str, str] = dict(ref.names)
     for d in extracts:
         for c, n in d["names"].items():
@@ -326,7 +343,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
                     hp[:6] = np.nan
                     hs[:6] = np.nan
                 frame[d["ac"]].append((sindex[d["session"]], hp, hs, len(datum)))
-            # stations still far from ITRF2020-u2024 after alignment are broken: no baselines either
+            # stations still far from the ITRF solution after alignment are broken: no baselines either
             for i, v in enumerate(r):
                 if v is not None and np.linalg.norm(xa[i] - refx[i]) > MAX_FROM_ITRF:
                     ok[i] = False
@@ -351,13 +368,13 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
                 J = np.concatenate([u, -u])
                 idx = [3 * i, 3 * i + 1, 3 * i + 2, 3 * j, 3 * j + 1, 3 * j + 2]
                 sig = float(np.sqrt(abs(J @ C[np.ix_(idx, idx)] @ J))) * 1e3
-                # ITRF2020-u2024 length at the epoch: carries the segment breaks (equipment
+                # ITRF length at the epoch: carries the segment breaks (equipment
                 # changes, earthquakes) and the non-linear post-seismic motion of both stations
                 l_ref = float(np.linalg.norm(r[i] - r[j])) if r[i] is not None and r[j] is not None else np.nan
                 if sig > 0:
                     bl[(d["ac"], a, b)].append((sindex[d["session"]], d["epoch"], L, sig, l_ref))
     if skipped:
-        log.info("trf: %d solutions without 3 consistent ITRF2020-u2024 stations (positions skipped)", skipped)
+        log.info("trf: %d solutions without 3 consistent %s stations (positions skipped)", skipped, label)
     if invalid:
         log.info("trf: %d solutions with negative variances in the covariance (skipped)", invalid)
 
@@ -383,7 +400,7 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
         L = np.array([r[2] for r in rows])
         s = np.array([r[3] for r in rows])
         l_ref = np.array([r[4] for r in rows])
-        # Length minus the ITRF length when both stations are in ITRF2020-u2024 (a linear trend
+        # Length minus the ITRF length when both stations are in the ITRF solution (a linear trend
         # alone would leave ITRF steps and post-seismic curvature in the residuals); sessions
         # without an ITRF length (a station outside its ITRF segments) take the ITRF length
         # extrapolated linearly from the others, so one such session no longer drops the ITRF

@@ -1,9 +1,10 @@
-"""ITRF2020-u2024 station positions for VLBI sites at any epoch.
+"""ITRF2020 (u2024, u2025, ...) station positions for VLBI sites at any epoch.
 
-Inputs (https://itrf.ign.fr/ftp/pub/itrf/itrf2020-u2024/):
-- ITRF2020-u2024_VLBI.SSC.txt: position at 2020.0 and velocity per solution segment, with the
+Inputs (one release; ITRF2020-u2024: https://itrf.ign.fr/ftp/pub/itrf/itrf2020-u2024/,
+ITRF2020-u2025: ftp://igs-rf.ign.fr/pub/ITRF2020-u2025/):
+- <release>_VLBI.SSC.txt: position at 2020.0 and velocity per solution segment, with the
   segment's validity interval
-- ITRF2020-u2024-psd-vlbi.snx: post-seismic deformation, sums of exponential and logarithmic
+- <release>-psd-vlbi.snx: post-seismic deformation, sums of exponential and logarithmic
   terms in the local E/N/U frame (ITRF2020 PSD model):
       exp: A * (1 - exp(-dt / T))        log: A * log(1 + dt / T)       dt, T in years
 """
@@ -81,6 +82,7 @@ class ITRF:
             else:
                 k += 1
         self.psd: dict[str, list[tuple[str, int, float, float, float]]] = defaultdict(list)
+        self.psd_skipped = 0
         if psd:
             self._read_psd(Path(psd))
 
@@ -98,8 +100,12 @@ class ITRF:
             if not inside or line.startswith("*"):
                 continue
             t = line.split()
-            ptype, code, epoch, value = t[1], t[2] + t[3], t[5], float(t[8])
-            kind, comp = ptype[1:4], "ENU".index(ptype[-1])  # AEXP_E, TLOG_N, ALOG_U, ...
+            try:
+                ptype, code, epoch, value = t[1], t[2] + t[3], t[5], float(t[8])
+                kind, comp = ptype[1:4], "ENU".index(ptype[-1])  # AEXP_E, TLOG_N, ALOG_U, ...
+            except (IndexError, ValueError):
+                self.psd_skipped += 1  # a layout we do not know: counted, reported by the caller
+                continue
             key = (code, kind, comp, epoch)
             if ptype[0] == "A":
                 pending[key].append(value)

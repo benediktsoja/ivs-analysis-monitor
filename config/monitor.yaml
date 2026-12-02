@@ -174,6 +174,8 @@ sources:
   # Reference frames for the station positions (NNT/NNR datum). Every source named itrf* is one
   # selectable solution (dropdown "ITRF" on the site); the files are found by pattern, so the exact
   # names in an FTP directory need not be known: SSC = positions/velocities, PSD = post-seismic.
+  # The LAST solution in this list that can be built is the default of the site; `id` becomes part of the
+  # file name trf-<id>.json (letters, digits, _ . - only) and must be unique.
   itrf:
     id: u2024
     label: ITRF2020-u2024
@@ -184,7 +186,7 @@ sources:
     id: u2025
     label: ITRF2020-u2025
     ftp: ftp://igs-rf.ign.fr/pub/ITRF2020-u2025/
-    pattern: '(?i)vlbi.*(ssc.*\.txt|\.snx)$|psd.*vlbi.*\.snx$|vlbi.*psd.*\.snx$'
+    pattern: '(?i)vlbi.*ssc.*\.txt$|psd.*vlbi.*\.snx$|vlbi.*psd.*\.snx$'
 
 # Station and baseline repeatability from AC session SINEX files (OPAR daily_sinex).
 # Each fetch run extracts new files for at most `budget_minutes` (newest first) and

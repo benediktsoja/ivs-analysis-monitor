@@ -150,38 +150,55 @@ def _looks_wrong(fname: str, content: bytes) -> bool:
 
 def mirror_ftp(name: str, src: dict, target: Path) -> list[Path]:
     """Files of an FTP directory (`ftp`) whose names match `pattern`; re-downloaded when the
-    modification time (MDTM) or the size changed."""
+    modification time (MDTM) or the size changed. A bad file is reported and skipped (as in the
+    HTTP mirror), the manifest is saved whatever happens, and a pattern that matches nothing is logged."""
     import ftplib
     from urllib.parse import urlparse
 
     u = urlparse(src["ftp"])
     rx = re.compile(src["pattern"])
+    delay = float(src.get("delay", 0.0))
     manifest_path = target / ".manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
-    changed = []
-    with ftplib.FTP(u.hostname, timeout=120) as ftp:
-        ftp.login()
-        ftp.cwd(u.path or "/")
-        for fname in sorted(n for n in ftp.nlst() if rx.search(n)):
-            if not _safe_name(fname):
-                continue
-            try:
-                stamp = f"{ftp.voidcmd('MDTM ' + fname)[4:].strip()} {ftp.size(fname)}"
-            except ftplib.error_perm:
-                stamp = ""
-            local = target / fname
-            if local.exists() and stamp and manifest.get(fname) == stamp:
-                continue
-            tmp = local.with_name(local.name + ".part")
-            with open(tmp, "wb") as fh:
-                ftp.retrbinary("RETR " + fname, fh.write)
-            if _looks_wrong(fname, tmp.read_bytes()):
-                tmp.unlink()
-                raise RuntimeError(f"{fname}: empty or an HTML page")
-            tmp.replace(local)
-            manifest[fname] = stamp
-            changed.append(local)
-    manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    changed, errors, wanted = [], [], []
+    try:
+        with ftplib.FTP(u.hostname, timeout=120) as ftp:
+            ftp.login()
+            ftp.cwd(u.path or "/")
+            names = sorted({n.rsplit("/", 1)[-1] for n in ftp.nlst()})  # some servers list full paths
+            wanted = [n for n in names if rx.search(n) and _safe_name(n)]
+            if not wanted:
+                log.warning("%s: no file of %s matches the pattern (%d names listed)", name, src["ftp"], len(names))
+            for fname in wanted:
+                local = target / fname
+                tmp = local.with_name(local.name + ".part")
+                try:
+                    try:
+                        stamp = f"{ftp.voidcmd('MDTM ' + fname)[4:].strip()} {ftp.size(fname)}"
+                    except ftplib.error_perm:
+                        stamp = ""  # no MDTM/SIZE on this server: such files are fetched again every run
+                    if local.exists() and stamp and manifest.get(fname) == stamp:
+                        continue
+                    time.sleep(delay)
+                    with open(tmp, "wb") as fh:
+                        ftp.retrbinary("RETR " + fname, fh.write)
+                    if _looks_wrong(fname, tmp.read_bytes()):
+                        raise RuntimeError("empty or an HTML page")
+                    tmp.replace(local)  # atomic: an interrupted run never leaves half a file
+                    manifest[fname] = stamp
+                    changed.append(local)
+                except (*ftplib.all_errors, RuntimeError) as exc:
+                    errors.append(f"{fname}: {exc}")
+                    if isinstance(exc, (OSError, EOFError)) and not isinstance(exc, ftplib.Error):
+                        break  # the connection is gone: the rest would fail the same way
+                finally:
+                    tmp.unlink(missing_ok=True)
+    finally:
+        manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    if errors:
+        log.warning("%s: %d files not fetched: %s", name, len(errors), "; ".join(errors[:5]))
+        if len(errors) >= len(wanted):  # nothing worked at all
+            raise RuntimeError(f"all {len(errors)} files failed")
     return changed
 
 
