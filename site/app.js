@@ -54,11 +54,11 @@
   function showView() {
     document.querySelectorAll("[data-view]:not(.rb)").forEach((el) => (el.hidden = !el.dataset.view.split(" ").includes(view)));
     // Filter ribbon: the same controls on every page of an area (24h / Intensives); those a page does not use are
-    // greyed out (a pair of alternatives, e.g. the two outlier switches, shows only the one that applies).
+    // greyed out (the two outlier switches share one place: data-show says on which pages each appears).
     const area = INT_VIEWS.has(view) ? "int" : "24h";
     document.querySelectorAll(".rb").forEach((el) => {
       const on = el.dataset.view.split(" ").includes(view);
-      el.hidden = !el.dataset.area.split(" ").includes(area) || (!on && "swap" in el.dataset);
+      el.hidden = !el.dataset.area.split(" ").includes(area) || (el.dataset.show !== undefined && !el.dataset.show.split(" ").includes(view));
       el.classList.toggle("off", !on);
       el.querySelectorAll("select, input").forEach((c) => (c.disabled = !on));
     });
