@@ -93,26 +93,38 @@
 
   function render(evo, data, f, h) {
     if (!evo || !evo.ends) { $("evo-span").textContent = "no data/evolution.json yet (run a build)"; return; }
-    const ends = evo.ends, x1 = ends[ends.length - 1];
+    // Only the windows that end in the selected period (the ribbon's Period; "Since 2020" from 2020-01-01), at
+    // least three so that a curve exists. Every series is cut the same way.
+    const all = evo.ends;
+    const pFrom = Number.isFinite(f.from) ? f.from : f.range === "all" ? 58849 : -Infinity;
+    const pTo = Number.isFinite(f.to) ? f.to : Infinity;
+    let i1 = all.length - 1;
+    while (i1 > 0 && all[i1] > pTo) i1--;
+    let i0 = all.findIndex((e) => e >= pFrom);
+    if (i0 < 0 || i0 > i1) i0 = i1;
+    const widened = i1 - i0 < 2;
+    if (widened) i0 = Math.max(0, i1 - 2);
+    const sl = (a) => (a ? a.slice(i0, i1 + 1) : a);
+    const ends = sl(all), x1 = ends[ends.length - 1];
     // two time axes, each shared by all its curves: EOP (from the first window, 2002) and the
     // SINEX-based metrics (baselines, station Up; from their first window, 2020)
     const firstOf = (series) => {
       let k = Infinity;
-      for (const a of series) { const j = a ? a.findIndex((v) => v !== null) : -1; if (j >= 0) k = Math.min(k, j); }
+      for (const a0 of series) { const a = sl(a0), j = a ? a.findIndex((v) => v !== null) : -1; if (j >= 0) k = Math.min(k, j); }
       return Number.isFinite(k) ? ends[k] : ends[0];  // curves are drawn at the window ends
     };
     const sinexSeries = [...Object.values(evo.ivs).map((x) => x.blr), ...Object.values(evo.acs).map((x) => x.blr),
       ...Object.values(evo.stations).flatMap((x) => [x.up, x.blr])];
     const AX = { eop: firstOf([...Object.values(evo.ivs).flatMap((x) => evo.params.map((p) => x[p]))]), sinex: firstOf(sinexSeries) };
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 7);
-    $("evo-span").textContent = `EOP ${d(AX.eop)} – ${d(x1)}, baselines and stations ${d(AX.sinex)} – ${d(x1)} · one-year windows, monthly`;
+    $("evo-span").textContent = `EOP ${d(AX.eop)} – ${d(x1)}, baselines and stations ${d(AX.sinex)} – ${d(x1)} · one-year windows, monthly; windows ending in the selected period${widened ? " (at least three shown)" : ""}`;
     const row = (label, cells, acKey) => {
       const tr = document.createElement("tr");
       const th = document.createElement("td"); th.textContent = label; tr.append(th);
       if (acKey) window.IvsStats.withRole(th, acKey);
       for (const [vals, unit, name, ax] of cells) {
         const td = document.createElement("td");
-        if (vals) spark(td, vals, ends, unit, name, h, AX[ax || "eop"], x1); else { td.textContent = "–"; td.className = "sp"; }
+        if (vals) spark(td, sl(vals), ends, unit, name, h, AX[ax || "eop"], x1); else { td.textContent = "–"; td.className = "sp"; }
         tr.append(td);
       }
       return tr;
@@ -138,7 +150,7 @@
     }));
     // stations: active ones first (latest window), then by name
     const last = (a) => { for (let k = a.length - 1; k >= 0; k--) if (a[k] !== null) return k; return -1; };
-    const sts = Object.entries(evo.stations).sort(([, p], [, q]) => (last(q.up) >= ends.length - 3) - (last(p.up) >= ends.length - 3) || p.name.localeCompare(q.name));
+    const sts = Object.entries(evo.stations).sort(([, p], [, q]) => (last(sl(q.up)) >= ends.length - 3) - (last(sl(p.up)) >= ends.length - 3) || p.name.localeCompare(q.name));
     table("evo-sta", ["Station", "Up [mm]", "Baselines [mm]"], sts.map(([, s]) => row(s.name, [[s.up, "mm", `${s.name} Up`, "sinex"], [s.blr, "mm", `${s.name} baselines at 6000 km`, "sinex"]])));
   }
 
