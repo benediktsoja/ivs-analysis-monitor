@@ -642,7 +642,7 @@
           (rp.problems ? `\n${rp.problems.slice(0, 200)}` : "");
       }
     }
-    // EOP: IVS combined vs C04 (normalized per type), its formal errors, AC agreement.
+    // EOP: IVS combined vs the ribbon's reference (C04 or finals; normalized per type), its formal errors, AC agreement.
     const S = data.sessions, params = EOP_COLS.filter((p) => data.params[p]);
     const byType = (vals) => {  // code -> value, normalized per type with prior median / robust scale
       const out = new Map(), groups = new Map();
@@ -661,7 +661,7 @@
     const perParam = { c04: [], sig: [], agree: [] };
     for (const p of params) {
       const unit = data.params[p].unit, label = data.params[p].label;
-      const c = data.series.find((x) => x.ac === ivs && x.ref === "C04" && x.param === p);
+      const c = data.series.find((x) => x.ac === ivs && x.ref === sesRef && x.param === p);
       // IVS formal errors (f) are the same in every reference series; take them from the
       // finals2000A series, which reaches newer sessions than C04 (VO: recovered from the three
       // ccivs residual sigmas, vgos.py). C04's own errors jump to mas on some days, so f, not e.
@@ -796,7 +796,7 @@
   // their quantiles are labelled as quantiles of the counts.
   const NEG = new Set(["acs", "sta", "used", "net"]);
   const qLabel = (k, q) => `${NEG.has(k) ? +(100 - q).toFixed(1) : q} %`;
-  const SES_COLS = [
+  const SES_COLS_BASE = [
     ["acs", "ACs", "ACs combined", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
     ["lat", "Combined after", "Days from the session to the combination", (v) => `${fmt(v, Number.isInteger(v) ? 0 : 1)} d`],
     ["sta", "Stations", "Stations in the IVS combined solution", (v) => fmt(-v, Number.isInteger(v) ? 0 : 1)],
@@ -808,31 +808,37 @@
     ["bl", "Baselines", `Baseline repeatability of the session at ${REP_L} km [mm] (fitted curve over its baselines)`, (v) => `${v.toFixed(1)} mm`],
     ["out", "Station outliers", "Stations with an Up residual beyond 8 robust σ of their own series", null],
   ];
+  // The EOP column follows the ribbon's EOP reference (C04 or finals), set by renderSessions.
+  let sesRef = "C04";
+  const sesCols = () => SES_COLS_BASE.map((c) => (c[0] === "c04" ? ["c04", `EOP vs ${sesRef === "C04" ? "C04" : "finals"}`,
+    `IVS combined minus ${sesRef === "C04" ? "C04" : "USNO finals2000A"}, largest parameter in robust σ of the session type`, null] : c));
 
   function renderSessions(data, ops, trf, f, h, end, days, calFrom, until = Infinity) {
     const from = Number.isFinite(calFrom) ? calFrom : Math.floor(end) + 1 - days, priorFrom = from - PRIOR_DAYS;
+    sesRef = refOf(f);
+    const refName = sesRef === "C04" ? "C04" : "finals";
     const all = sessionMetrics(data, ops, trf, f, from, priorFrom, h, until);
     const c04End = new Map();  // per session type (VO C04 residuals come from ccivs and end earlier)
-    for (const x of data.series) if (x.ac === data.combined_ac && x.ref === "C04") for (const i of x.i) {
+    for (const x of data.series) if (x.ac === data.combined_ac && x.ref === sesRef) for (const i of x.i) {
       const t = data.sessions.type[i];
       c04End.set(t, Math.max(c04End.get(t) ?? -Infinity, data.sessions.mjd[i]));
     }
     const prior = all.filter((r) => r.mjd < from), recent = all.filter((r) => r.mjd >= from).sort((p, q) => q.mjd - p.mjd);
     const ref = new Map();  // type|metric -> {q, max, med, n}
     for (const t of new Set(all.map((r) => r.type))) {
-      for (const [k] of SES_COLS) {
+      for (const [k] of sesCols()) {
         const v = prior.filter((r) => r.type === t).map((r) => r.m[k]).filter(Number.isFinite);
         ref.set(t + "|" + k, { q: quant(v, 0.975), q90: quant(v, 0.9), max: Math.max(...v), med: median(v), n: v.length });
       }
     }
     const counts = new Map();
     const trs = recent.map((r) => {
-      const cells = SES_COLS.map(([k, , , show]) => {
+      const cells = sesCols().map(([k, , , show]) => {
         const v = r.m[k], g = ref.get(r.type + "|" + k);
         const text = r.t && r.t[k] !== undefined ? r.t[k] : Number.isFinite(v) && show ? show(v) : "–";
         if (!Number.isFinite(v)) {
-          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > (c04End.get(r.type) ?? -Infinity) ? "no C04 yet" : "–";
-          return { status: "none", text: t, why: [r.x[k] || (t === "no C04 yet" ? "C04 does not cover this session yet" : k === "used" ? "no IVS analysis report (yet)" : "no data")] };
+          const t = k === "acs" && r.x.acs ? "pending" : k === "c04" && r.mjd > (c04End.get(r.type) ?? -Infinity) ? `no ${refName} yet` : "–";
+          return { status: "none", text: t, why: [r.x[k] || (t === `no ${refName} yet` ? `${refName} does not cover this session yet` : k === "used" ? "no IVS analysis report (yet)" : "no data")] };
         }
         if (!g || g.n < MIN_TYPE) return { status: "none", text, why: [r.x[k], `only ${g ? g.n : 0} earlier ${r.type} sessions to compare with`] };
         // Network: weak (check) when smaller than 90 % of the earlier sessions of the type; it
@@ -864,7 +870,7 @@
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
       return tr;
     });
-    table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...SES_COLS.map(([, a, b]) => [a, b])], trs);
+    table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...sesCols().map(([, a, b]) => [a, b])], trs);
     renderTypes(prior, recent, counts, h);
   }
 
@@ -884,7 +890,7 @@
       const sesStatus = worst([countStatus(nBad, nData, 0.10), countStatus(nBad + nWarn, nData, 0.28) === "bad" ? "warn" : countStatus(nBad + nWarn, nData, 0.28)]);
       const cells = [{ status: sesStatus, text: `${rec.length} (${nBad} problem, ${nWarn} check)`,
         why: [`${rec.length} sessions in the recent window: ${nBad} problem, ${nWarn} check (Sessions card)`] }];
-      for (const [k, , title, show] of SES_COLS) {
+      for (const [k, , title, show] of sesCols()) {
         const v1 = rec.map((r) => r.m[k]).filter(Number.isFinite), v0 = pri.map((r) => r.m[k]).filter(Number.isFinite);
         const sh = (x) => (show ? show(x) : x.toFixed(1));
         if (k === "out") {
@@ -926,7 +932,7 @@
       return tr;
     });
     table("dash-types", [["Type"], ["Status"], ["Sessions", "Recent sessions: problem ✕ and check ! in the Sessions card"],
-      ...SES_COLS.map(([, a, b]) => [a, b + (a === "Station outliers" ? "" : " (median of the recent sessions)")])], rows);
+      ...sesCols().map(([, a, b]) => [a, b + (a === "Station outliers" ? "" : " (median of the recent sessions)")])], rows);
     tiles("dash-types-tiles", out, "types");
   }
 

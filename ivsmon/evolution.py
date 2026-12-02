@@ -153,17 +153,19 @@ def build(cfg: Config, eop_rows: list[Residual], trf: dict | None) -> dict:
         t = cfg.session_type(r.session)
         if t is None:
             continue
-        if r.ac == ivs and r.ref == "C04":
-            by[(ivs, "C04", r.param, t)].append(r)
+        if r.ac == ivs and r.ref in ("C04", "FINALS"):  # the dashboard offers both references
+            by[(ivs, r.ref, r.param, t)].append(r)
         elif r.ac != ivs and r.ref == "IVS" and t in SX:
             by[(r.ac, "IVS", r.param, "SX")].append(r)
 
-    types = [t for t in cfg.session_types if any(k[3] == t for k in by)]
+    types = [t for t in cfg.session_types if any(k[3] == t and k[1] != "FINALS" for k in by)]
     out = {"window_days": WINDOW, "step_days": STEP, "rep_km": REP_L,
            "ends": [round(float(x), 1) for x in ends], "types": types, "params": params,
            "ivs": {}, "acs": {}, "stations": {}}
+    out["ivs_finals"] = {}  # the same series against USNO finals2000A (the baselines do not depend on the reference)
     for t in types:
         out["ivs"][t] = {p: _eop_series(by.get((ivs, "C04", p, t), []), ends) for p in params}
+        out["ivs_finals"][t] = {p: _eop_series(by.get((ivs, "FINALS", p, t), []), ends) for p in params}
 
     acs = sorted({k[0] for k in by if k[1] == "IVS"})
     for ac in acs:

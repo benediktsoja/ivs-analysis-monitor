@@ -121,8 +121,11 @@
     // the quadratic mean of their two components)
     const qm = (a, b) => (a && b ? a.map((x, k) => (x !== null && b[k] !== null ? Math.sqrt((x * x + b[k] * b[k]) / 2) : null)) : null);
     const types = evo.types.filter((t) => f.types.includes(t));
+    // against the ribbon's EOP reference (C04 or finals; IVS / median count as C04); the baselines are the same
+    const fin = f.ref === "FINALS" && evo.ivs_finals;
+    $("evo-ivs-title").textContent = `IVS combined (vs ${fin ? "finals" : "C04"})`;
     table("evo-ivs", ["Type", ...COLS], types.map((t) => {
-      const s = evo.ivs[t] || {};
+      const s = fin ? { ...(evo.ivs[t] || {}), ...(evo.ivs_finals[t] || {}) } : evo.ivs[t] || {};
       return row(t, [[qm(s.xpol, s.ypol), "µas", `IVS ${t} pole`], [s.ut1, "µs", `IVS ${t} UT1`], [qm(s.dx, s.dy), "µas", `IVS ${t} nutation`],
         [s.blr, "mm", `IVS ${t} baselines at 6000 km`, "sinex"]]);
     }));

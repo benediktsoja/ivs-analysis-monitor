@@ -183,8 +183,8 @@ def cmd_build(cfg, args) -> int:
     solutions = _build_itrf(cfg, extracts, args.data, args.out)
 
     # Long-term evolution (dashboard): EOP over the whole series, VO and SINEX where available.
-    hist_rows = [r for r in eop.residuals(history, cfg, c04) if r.ref in ("C04", "IVS")]
-    hist_rows += [r for r in vgos_rows if r.ref in ("C04", "IVS")]
+    hist_rows = [r for r in eop.residuals(history, cfg, c04, refs) if r.ref in ("C04", "FINALS", "IVS")]
+    hist_rows += [r for r in vgos_rows if r.ref in ("C04", "FINALS", "IVS")]
     for sol in solutions or [{"evolution": "evolution.json", "data": None}]:
         evo = evolution.build(cfg, hist_rows, sol["data"])
         path = eop.write_json(evo, args.out, sol["evolution"])
