@@ -207,7 +207,7 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 .dlg-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .kpi.st-none { background: transparent; border-style: dashed; } .kpi.st-none .kpi-v { color: var(--ink-2); }
 
-.disclaimer { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.disclaimer, .ack { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
 .rb.off { opacity: .4; }
 .sticky-top.nosticky { position: static; box-shadow: none; }
 /* a page whose data (e.g. another ITRF solution) is still loading */
