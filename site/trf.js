@@ -75,6 +75,7 @@
         td.textContent = c;
         if (r.tips && r.tips[k]) td.title = r.tips[k];
         if (r.cls && r.cls[k]) td.className = r.cls[k];
+        if (k === 0 && r.ac) window.IvsStats.withRole(td, r.ac);  // operational ACs are underlined
         tr.append(td);
       });
       tb.append(tr);
@@ -177,7 +178,7 @@
       const keys = [window.IvsStats.acKey(a.name), rs.length, rs.reduce((p, r) => p + r.u.n, 0),
         ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms))), d3, k, fu, fu * k];
       return {
-        combined: a.key === trf.combined_ac, keys,
+        ac: a.key, combined: a.key === trf.combined_ac, keys,
         cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3, 7).map((x) => h.fmt(x, 1)),
           h.fmt(k, 2), h.fmt(fu, 1), h.fmt(fu * k, 1)],
         tips: [, , , , , , , `E ×${h.fmt(kc.e, 2)} · N ×${h.fmt(kc.n, 2)} · U ×${h.fmt(kc.u, 2)}`],
@@ -316,7 +317,7 @@
         keys.push(rep, p.length);
         cells.push(h.fmt(rep, 1), String(p.length));
       }
-      return { combined: a.key === trf.combined_ac, keys, cells, cls };
+      return { ac: a.key, combined: a.key === trf.combined_ac, keys, cells, cls };
     }));
 
     const count = (a) => systems.reduce((n, sys) => n + per.get(a.key)[sys.key].length, 0);
@@ -503,7 +504,7 @@
     fillTable("frame-summary", sel.map(({ x, k, name }) => {
       const med = median(k.map((j) => x.sc[j])), sd = rsd(k.map((j) => x.sc[j])), ssc = median(k.map((j) => x.ssc[j]));
       return {
-        combined: x.ac === trf.combined_ac, keys: [window.IvsStats.acKey(name), k.length, med, sd, ssc],
+        ac: x.ac, combined: x.ac === trf.combined_ac, keys: [window.IvsStats.acKey(name), k.length, med, sd, ssc],
         cells: [name, String(k.length), (med >= 0 ? "+" : "") + h.fmt(med, 2), h.fmt(sd, 2), h.fmt(ssc, 2)],
         tips: [, , `robust scatter ${h.fmt(sd, 2)} ${UNIT}`],
       };

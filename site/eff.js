@@ -40,6 +40,7 @@
         td.textContent = c;
         if (r.cls && r.cls[k]) td.className = r.cls[k];
         if (r.tips && r.tips[k]) td.title = r.tips[k];
+        if (k === 0 && r.ac) window.IvsStats.withRole(td, r.ac);  // operational ACs are underlined
         row.append(td);
       });
       return row;
@@ -162,7 +163,7 @@
       const used = median(w.map((i) => pct(ac(i).used, ac(i).scheduled || rep(i).scheduled)));
       const fit = median(w.map((i) => ac(i).fit_ps ?? NaN)) * PS_MM;
       const fr = median(w.map((i) => (ac(i).fit_ps && rep(i).fit_ps ? ac(i).fit_ps / rep(i).fit_ps : NaN)));
-      return { keys: [window.IvsStats.acKey(a.name), w.length, ratio, used, fit, fr],
+      return { ac: a.key, keys: [window.IvsStats.acKey(a.name), w.length, ratio, used, fit, fr],
         cells: [a.name, String(w.length), w.length ? `×${fmt(ratio, 3)}` : "–", `${fmt(used, 0)} %`, fmt(fit, 1), w.length ? `×${fmt(fr, 2)}` : "–"] };
     }).filter((r) => r.keys[1] > 0), { col: 0, asc: true });
     $("eff-note").textContent = `${sel.length} sessions scheduled in the period, ${pts.length} with an official IVS analysis report.`;

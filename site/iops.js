@@ -44,6 +44,7 @@
         td.textContent = c;
         if (r.cls && r.cls[k]) td.className = r.cls[k];
         if (r.tips && r.tips[k]) td.title = r.tips[k];
+        if (k === 0 && r.ac) window.IvsStats.withRole(td, r.ac);  // operational ACs are underlined
         row.append(td);
       });
       return row;
@@ -82,7 +83,7 @@
       const own = correlated.filter((i) => progs.includes(M.type[i])).length;
       const lastM = mine.length ? Math.max(...mine.map((i) => M.mjd[i])) : NaN;
       return {
-        keys: [window.IvsStats.acKey(a.name), mine.length, pct(mine.length, own), lastM, progs.length],
+        ac: a.key, keys: [window.IvsStats.acKey(a.name), mine.length, pct(mine.length, own), lastM, progs.length],
         cells: [a.name, String(mine.length), own ? h.fmt(pct(mine.length, own), 0) + " %" : "–",
           Number.isFinite(lastM) ? d(lastM) : "–", progs.join(", ") || "–"],
         cls: [, , , , "wrap"],

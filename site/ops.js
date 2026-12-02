@@ -43,7 +43,7 @@
     const items = rows.map((r) => {
       const c = r.cells, combined = c.filter((x) => x.st === 1), delivered = c.filter((x) => x.st > 0);
       return {
-        name: r.ac.name, sessions: delivered.length, combined: combined.length,
+        name: r.ac.name, key: r.ac.key, sessions: delivered.length, combined: combined.length,
         share: c.length ? (100 * delivered.length) / c.length : NaN,
         late: c.filter((x) => x.st === 2).length,
         notcomb: c.filter((x) => x.st === 3).length,
@@ -69,6 +69,7 @@
       cells.forEach((c, k) => {
         const td = document.createElement("td");
         td.textContent = c;
+        if (k === 0) window.IvsStats.withRole(td, it.key);  // operational ACs are underlined
         if (k === 5 && it.notcomb > 0) { td.classList.add("flag"); td.title = "Arrived before the combination but not used"; }
         tr.append(td);
       });
