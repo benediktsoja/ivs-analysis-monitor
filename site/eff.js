@@ -161,9 +161,9 @@
       const used = median(w.map((i) => pct(ac(i).used, ac(i).scheduled || rep(i).scheduled)));
       const fit = median(w.map((i) => ac(i).fit_ps ?? NaN));
       const fr = median(w.map((i) => (ac(i).fit_ps && rep(i).fit_ps ? ac(i).fit_ps / rep(i).fit_ps : NaN)));
-      return { keys: [a.name, w.length, ratio, used, fit, fr],
+      return { keys: [window.IvsStats.acKey(a.name), w.length, ratio, used, fit, fr],
         cells: [a.name, String(w.length), w.length ? `×${fmt(ratio, 3)}` : "–", `${fmt(used, 0)} %`, fmt(fit, 1), w.length ? `×${fmt(fr, 2)}` : "–"] };
-    }).filter((r) => r.keys[1] > 0), { col: 1, asc: false });
+    }).filter((r) => r.keys[1] > 0), { col: 0, asc: true });
     $("eff-note").textContent = `${sel.length} sessions scheduled in the period, ${pts.length} with an official IVS analysis report.`;
   }
 

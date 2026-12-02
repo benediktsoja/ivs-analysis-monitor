@@ -455,7 +455,7 @@
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
       return { tr, rank: RANK[overall], name: ac.name, comb };
     }).filter(Boolean);
-    rows.sort((p, q) => (p.comb - q.comb) || (q.rank - p.rank) || p.name.localeCompare(q.name));
+    rows.sort((p, q) => (p.comb - q.comb) || window.IvsStats.acCompare(p.name, q.name));
     const P = (k) => (data.params[k] ? data.params[k].label : k);
     // Without ops.json there are no delivery/combination cells: leave their columns out too.
     const opsHead = ops ? [
@@ -1345,7 +1345,7 @@
       tr.append(name, ov);
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
       return { tr, rank: RANK[overall], name: ac.name };
-    }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || p.name.localeCompare(q.name));
+    }).filter(Boolean).sort((p, q) => window.IvsStats.acCompare(p.name, q.name));
     table("idash-acs", [["AC"], ["Status"], ["Delivery", "Recent sessions of the AC's programmes that enough ACs delivered (40 % of the active ACs, at least two)"],
       ...(hasLat ? [["Latency", "Median hours from the session end to the AC's Intensive SINEX at OPAR (BKG, DGFI, GSFC, USNO)"]] : []),
       ...INT_REFS.map(([, label, name]) => [label, `AC − ${name}: recent vs earlier residuals`])], rows.map((r) => r.tr));

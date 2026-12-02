@@ -128,7 +128,7 @@
     }));
     // ACs
     const name = (k) => ((data.acs.find((a) => a.key === k) || {}).name || k.toUpperCase());
-    const acs = Object.keys(evo.acs).filter((k) => f.acs.includes(k)).sort((a, b) => name(a).localeCompare(name(b)));
+    const acs = Object.keys(evo.acs).filter((k) => f.acs.includes(k)).sort((a, b) => window.IvsStats.acCompare(name(a), name(b)));
     table("evo-acs", ["AC", ...COLS], acs.map((k) => {
       const s = evo.acs[k];
       return row(name(k), [[s.pole, "µas", `${name(k)} pole`], [s.ut1, "µs", `${name(k)} UT1`], [s.nut, "µas", `${name(k)} nutation`], [s.blr, "mm", `${name(k)} baselines at 6000 km`, "sinex"]], k);

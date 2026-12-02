@@ -3,7 +3,7 @@
   "use strict";
   const { median } = window.IvsStats;
   const $ = (id) => document.getElementById(id);
-  let sort = { k: "share", asc: false };
+  let sort = { k: "name", asc: true };
   let last = null;
 
   function quantile(xs, q) {
@@ -53,7 +53,7 @@
         sc: mean(combined.map((x) => num(x.sc))), scs: std(combined.map((x) => num(x.sc))),
       };
     });
-    items.sort((a, b) => window.IvsStats.compare(a[sort.k], b[sort.k], sort.asc));
+    items.sort((a, b) => sort.k === "name" ? (sort.asc ? 1 : -1) * window.IvsStats.acCompare(a.name, b.name) : window.IvsStats.compare(a[sort.k], b[sort.k], sort.asc));
     document.querySelectorAll("#ops-stats th").forEach((th) => {
       th.classList.toggle("sorted", th.dataset.k === sort.k);
       th.classList.toggle("asc", th.dataset.k === sort.k && sort.asc);

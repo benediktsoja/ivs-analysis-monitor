@@ -46,7 +46,8 @@
   const sortState = {};
   let rerender = null;
   function fillTable(id, rows) {
-    const st = sortState[id];
+    // default order: ACs alphabetical, IVS last (keys[0] is the AC sort key)
+    const st = sortState[id] || (rows.length && typeof rows[0].keys[0] === "string" ? { col: 0, asc: true } : undefined);
     if (st) {
       rows.sort((a, b) => window.IvsStats.compare(a.keys[st.col], b.keys[st.col], st.asc));
     }
@@ -173,7 +174,7 @@
       const fu = median(rs.map((r) => r.fu));
       // 3D: per station sqrt(E² + N² + U²) of its WRMS, then the median over the stations
       const d3 = median(rs.map((r) => Math.hypot(r.e.wrms, r.n.wrms, r.u.wrms)));
-      const keys = [a.name, rs.length, rs.reduce((p, r) => p + r.u.n, 0),
+      const keys = [window.IvsStats.acKey(a.name), rs.length, rs.reduce((p, r) => p + r.u.n, 0),
         ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms))), d3, k, fu, fu * k];
       return {
         combined: a.key === trf.combined_ac, keys,
@@ -307,7 +308,7 @@
     head.append(r1, r2);
     const cls = ["", ...systems.flatMap(() => ["gstart", ""])];
     fillTable("bl-summary", acs.map((a) => {
-      const keys = [a.name], cells = [a.name];
+      const keys = [window.IvsStats.acKey(a.name)], cells = [a.name];
       for (const sys of systems) {
         const p = per.get(a.key)[sys.key], rep = repAt(fits.get(a.key)[sys.key]);
         keys.push(rep, p.length);
@@ -490,7 +491,7 @@
     fillTable("frame-summary", sel.map(({ x, k, name }) => {
       const med = median(k.map((j) => x.sc[j])), sd = rsd(k.map((j) => x.sc[j])), ssc = median(k.map((j) => x.ssc[j]));
       return {
-        combined: x.ac === trf.combined_ac, keys: [name, k.length, med, sd, ssc],
+        combined: x.ac === trf.combined_ac, keys: [window.IvsStats.acKey(name), k.length, med, sd, ssc],
         cells: [name, String(k.length), (med >= 0 ? "+" : "") + h.fmt(med, 2), h.fmt(sd, 2), h.fmt(ssc, 2)],
         tips: [, , `robust scatter ${h.fmt(sd, 2)} ${UNIT}`],
       };

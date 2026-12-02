@@ -36,7 +36,7 @@
   const trfBy = {}, evoBy = {}, trfLoadingBy = {}, evoLoadingBy = {};
   let itrfs = { default: "u2024", solutions: [{ id: "u2024", label: "ITRF2020-u2024", trf: "trf.json", evolution: "evolution.json" }] };
   let evo = null, trf = null;
-  let data, ops = null, eopi = null, view = "dash", sort = { k: "wrms", asc: true };
+  let data, ops = null, eopi = null, view = "dash", sort = { k: "name", asc: true };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -73,7 +73,7 @@
   // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO finals2000A; the
   // Intensives view (no IVS combination) with C04, USNO finals2000A and the median of the other ACs.
   const REFS = {
-    eop: [["IVS", "IVS", "IVS combined solution"], ["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"]],
+    eop: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["IVS", "IVS", "IVS combined solution"]],
     int: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["MED", "AC median", "Median of the other ACs"]],
   };
   // what the dashboards can compare with (IVS combined / AC median are not available there)
@@ -138,10 +138,15 @@
 
     for (const src of [data, ops, eopi]) if (src) window.IvsStats.setRoles(src.acs);
     const allAcs = [...data.acs];
+    // ACs alphabetical, the IVS combined solution last (in the chips, tables and plots): the order of the series
+    // lists; ops.acs is indexed by the cells and stays as it is
+    const byName = (a, b) => window.IvsStats.acCompare(a.name, b.name);
+    data.acs.sort(byName); if (eopi) eopi.acs.sort(byName);
     for (const a of ops ? ops.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
     for (const a of eopi ? eopi.acs : []) if (!allAcs.some((x) => x.key === a.key)) allAcs.splice(-1, 0, a);
     // ops.json lists every configured AC; count only those with a 24h contribution.
     const opsActive = ops ? ops.acs.filter((a, k) => ops.cells.a.some((x, j) => x === k && ops.cells.st[j] > 0)) : [];
+    allAcs.sort(byName);
     const in24 = new Set([...data.acs, ...opsActive].map((a) => a.key));
     const inInt = new Set((eopi ? eopi.acs : []).map((a) => a.key));
     const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
@@ -300,7 +305,8 @@
         k: kOf(r), kac: ac.k, nk: ac.n, scaled: medsig * ac.k };
     });
     items.sort((a, b) => {
-      const x = a[sort.k], y = b[sort.k];
+      let x = a[sort.k], y = b[sort.k];
+      if (sort.k === "name") { x = window.IvsStats.acKey(x); y = window.IvsStats.acKey(y); }  // IVS last
       // missing values (NaN) always last
       if (typeof x !== "string" && (!Number.isFinite(x) || !Number.isFinite(y))) return Number.isFinite(x) ? -1 : Number.isFinite(y) ? 1 : 0;
       const c = typeof x === "string" ? x.localeCompare(y) : x - y;

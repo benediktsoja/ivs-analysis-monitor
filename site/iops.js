@@ -85,7 +85,7 @@
           progs.join(", ") || "–", Number.isFinite(lastM) ? d(lastM) : "–"],
         cls: [, , , "wrap"],
       };
-    }), { col: 1, asc: false });
+    }), { col: 0, asc: true });
 
     // Latency (OPAR listings): database and AC Intensive SINEX, hours after the session end
     const L = eopi.latency || { db: {}, sinex: {} };
