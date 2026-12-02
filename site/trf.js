@@ -217,7 +217,9 @@
       xaxis: { side: "top", type: "category" }, yaxis: { autorange: "reversed", type: "category" },
     }), h.config);
     if (!pickSta || !stats.has(pickSta.ac + "|" + pickSta.key)) {
-      const first = [...stats.keys()].find((k) => k.split("|")[1] === stList[0]);
+      // default: the station with the most solutions, in the IVS combined solution when it has it
+      const ofSta = [...stats.keys()].filter((k) => k.split("|")[1] === stList[0]);
+      const first = ofSta.find((k) => k.split("|")[0] === trf.combined_ac) || ofSta[0];
       pickSta = first ? { ac: first.split("|")[0], key: stList[0] } : null;
     }
     const choices = new Map(acs.map((a) => [a.key, []]));
@@ -322,8 +324,7 @@
     if (!panels.length) {
       Plotly.purge("c-bl-panels");
       $("c-bl-panels").textContent = "No baseline has 5 or more sessions in this selection.";
-      // the IVS combined plot does not depend on the AC selection; the detail has nothing to show
-      renderIvsBaselines(trf, f, h, byKey, systems, Math.max(...Object.values(trf.baselines)) * 1.03);
+      renderBigBaselines(trf, f, h, byKey, systems, Math.max(...Object.values(trf.baselines)) * 1.03, acs);
       pickBl = null;
       renderBlDetail(trf, f, h, byKey);
       return;
@@ -382,7 +383,7 @@
           (ft ? `${repAt(ft).toFixed(1)} mm at ${REP_L} km` : `${p.length} baselines`) + (off ? ` · ${off} ▲` : ""));
       }
       annotations.push({
-        text: `<b>${a.name}</b>`,
+        text: `<b>${a.name}</b>`, captureevents: true, hovertext: "click for a larger, zoomable view",
         xref: "x" + ax + " domain", yref: "y" + ax + " domain", x: 0, y: 1.02, xanchor: "left", yanchor: "bottom",
         showarrow: false, font: { size: 12, color: h.css("--ink") },
       });
@@ -403,7 +404,16 @@
       pickBl = { ac: cd[2], key: cd[3], user: true };
       renderBlDetail(trf, f, h, byKey);
     });
-    renderIvsBaselines(trf, f, h, byKey, systems, xmax);
+    // clicking an AC name in the panels opens it in the larger view
+    $("c-bl-panels").removeAllListeners?.("plotly_clickannotation");
+    $("c-bl-panels").on("plotly_clickannotation", (ev) => {
+      const a = panels.find((x) => `<b>${x.name}</b>` === ev.annotation.text);
+      if (!a) return;
+      bigAc = a.key;
+      renderBigBaselines(trf, f, h, byKey, systems, xmax, panels);
+      $("c-bl-big").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    renderBigBaselines(trf, f, h, byKey, systems, xmax, panels);
     const hasPts = (p) => byKey.has(p.ac + "|" + p.key) && window_(trf, byKey.get(p.ac + "|" + p.key), f, "v", "s").pts.length > 0;
     if (!pickBl || !hasPts(pickBl) || (!f.acs.includes(pickBl.ac) && pickBl.ac !== trf.combined_ac)) {
       // Default: the IVS combined solution's baseline with the most sessions (else the first AC).
@@ -415,14 +425,25 @@
   }
 
   // IVS combined solution only, per session type, independent of the AC selection.
-  function renderIvsBaselines(trf, f, h, byKey, systems, xmax) {
+  // Larger, zoomable view of one AC's repeatability vs baseline length (default: the IVS combined solution);
+  // the AC is chosen here or by clicking its name in the panels above.
+  let bigAc = null;
+  function renderBigBaselines(trf, f, h, byKey, systems, xmax, list) {
+    if (!list.length) { Plotly.purge("c-bl-big"); $("c-bl-big").textContent = "No AC selected."; return; }
+    if (!bigAc || !list.some((a) => a.key === bigAc)) bigAc = (list.find((a) => a.key === trf.combined_ac) || list[0]).key;
+    const sel = $("bl-big-ac");
+    sel.replaceChildren(...list.map((a) => Object.assign(document.createElement("option"), { value: a.key, textContent: a.name })));
+    sel.value = bigAc;
+    sel.onchange = () => { bigAc = sel.value; renderBigBaselines(trf, f, h, byKey, systems, xmax, list); };
+    const acName = (list.find((a) => a.key === bigAc) || {}).name || bigAc;
+    $("bl-big-title").textContent = `Larger view: ${acName}`;
     const traces = [];
     let ymax = 0;
     for (const sys of systems) {
       const fs = { ...f, types: f.types.filter(sys.has) };
       const p = [];
       for (const s of trf.bl) {
-        if (s.ac !== trf.combined_ac) continue;
+        if (s.ac !== bigAc) continue;
         const w = window_(trf, s, fs, "v", "s");
         if (w.st && w.st.n >= MIN_N) p.push({ bl: s.bl, L: trf.baselines[s.bl], w: w.rms0, n: w.st.n });
       }
@@ -431,8 +452,8 @@
       const fitTxt = ft ? ` · ${repAt(ft).toFixed(1)} mm at ${REP_L} km · ${p.length} baselines` : ` · ${p.length} baselines`;
       traces.push({ type: "scatter", mode: "markers", name: sys.name + fitTxt, legendgroup: sys.key,
         x: p.map((q) => q.L), y: p.map((q) => q.w), marker: { color: sys.color, size: 7 },
-        customdata: p.map((q) => [blName(trf, q.bl), q.n, trf.combined_ac, q.bl, q.w]),
-        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{y:.1f} mm</b> · N %{customdata[1]}<extra>IVS ${sys.name}</extra>` });
+        customdata: p.map((q) => [blName(trf, q.bl), q.n, bigAc, q.bl, q.w]),
+        hovertemplate: `%{customdata[0]}<br>%{x:.0f} km · <b>%{y:.1f} mm</b> · N %{customdata[1]}<extra>${acName} ${sys.name}</extra>` });
       if (ft) {
         const lmax = Math.max(...p.map((q) => q.L)) * 1.02;
         const xs = Array.from({ length: 60 }, (_, i) => (lmax * i) / 59);
@@ -442,24 +463,24 @@
       }
     }
     if (!traces.length) {
-      Plotly.purge("c-bl-ivs");
-      $("c-bl-ivs").textContent = "No IVS combined baselines with 5 or more sessions in this selection.";
+      Plotly.purge("c-bl-big");
+      $("c-bl-big").textContent = `No ${acName} baselines with 5 or more sessions in this selection.`;
       return;
     }
-    // points above the scale are shown on the top edge
+    // points above the scale are shown on the top edge (zoom out / pan to see them in place: the axis is free)
     for (const t of traces) {
       if (t.mode !== "markers" || !ymax) continue;
       t.marker.symbol = t.y.map((v) => (v > ymax ? "triangle-up" : "circle"));
       t.y = t.y.map((v) => Math.min(v, ymax * 0.985));
     }
-    Plotly.react("c-bl-ivs", traces, h.baseLayout({
+    Plotly.react("c-bl-big", traces, h.baseLayout({
       showlegend: true, legend: { ...h.legendTop, x: 0, xanchor: "left" },
       margin: { l: 56, r: 16, t: 44, b: 44 },
       xaxis: { title: { text: "baseline length [km]" }, range: [0, xmax], gridcolor: h.css("--grid") },
       yaxis: { title: { text: "Repeatability [mm]" }, range: [0, ymax || undefined], rangemode: "tozero", gridcolor: h.css("--grid") },
-    }), h.config);
-    $("c-bl-ivs").removeAllListeners?.("plotly_click");
-    $("c-bl-ivs").on("plotly_click", (ev) => {
+    }), { ...h.config, scrollZoom: true });
+    $("c-bl-big").removeAllListeners?.("plotly_click");
+    $("c-bl-big").on("plotly_click", (ev) => {
       const cd = ev.points[0].customdata;
       if (!cd) return;
       pickBl = { ac: cd[2], key: cd[3], user: true };
@@ -486,6 +507,10 @@
     const S = trf.sessions, types = new Set(f.types), rsd = (v) => { const m = median(v); return 1.4826 * median(v.map((x) => Math.abs(x - m))); };
     const sel = trf.frame.filter((x) => f.acs.includes(x.ac)).map((x) => {
       const k = x.i.map((i, j) => j).filter((j) => { const m = S.mjd[x.i[j]]; return m >= f.from && m < f.to && types.has(S.type[x.i[j]]) && Number.isFinite(x.sc[j]); });
+      if (f.robust && k.length >= 5) {  // reject outliers: beyond 5 robust σ of the AC's own scale series
+        const v = k.map((j) => x.sc[j]), m = median(v), r = rsd(v);
+        if (r > 0) return { x, k: k.filter((j) => Math.abs(x.sc[j] - m) <= 5 * r), name: (trf.acs.find((a) => a.key === x.ac) || {}).name || x.ac };
+      }
       return { x, k, name: (trf.acs.find((a) => a.key === x.ac) || {}).name || x.ac };
     }).filter((r) => r.k.length);
     fillTable("frame-summary", sel.map(({ x, k, name }) => {

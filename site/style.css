@@ -60,6 +60,8 @@ a { color: var(--series); }
 .sticky-top { background: var(--page); }
 .bar { padding: 8px 24px; max-width: 1400px; margin: 0 auto; border-bottom: 1px solid var(--border); }
 .bar .chips { margin: 8px 0 0; }
+/* the session chips continue in the row of the selectors and wrap inside their own box */
+.filters #f-types { flex: 1 1 320px; }
 @media (min-width: 900px) and (min-height: 640px) {
   .sticky-top { position: sticky; top: 0; z-index: 30; box-shadow: 0 1px 0 var(--border); }
 }

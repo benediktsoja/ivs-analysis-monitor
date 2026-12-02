@@ -66,10 +66,10 @@
           <option value="e">East</option>
         </select>
       </label>
-      <fieldset id="f-types"><legend>Sessions</legend></fieldset>
-      <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop scale ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
-      <label class="check rb" data-area="24h" data-view="sta bl" data-show="sta bl" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
+      <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
+      <label class="check rb" data-area="24h" data-view="sta bl scale" data-show="sta bl scale" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
+      <fieldset id="f-types"><legend>Sessions</legend></fieldset>
     </section>
     <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
     </div>
@@ -372,9 +372,10 @@
           datum, which can include the scale). Translation and rotation are not shown: for normal-equation solutions they are
           set by the no-net-translation/rotation datum used here, not by the AC. Solutions whose covariance has negative
           variances (an ill-conditioned solve) are not used. The combination protocols' scale (Operations page) is the ccivs
-          estimate w.r.t. the combined solution.</p>
-        <p class="note"><b>Non-tidal atmospheric loading:</b> ITRF does not include it, which can explain some extra
-          scatter in the scale and in the station positions.</p>
+          estimate w.r.t. the combined solution. With "reject outliers" on, sessions beyond 5 robust standard deviations of the
+          AC's own scale series are not used (table and plot).</p>
+        <p class="note">Non-tidal atmospheric loading: the operational analysis includes it, ITRF does not, which can explain
+          some extra scatter in the scale and in the station positions.</p>
       </section>
     </div>
 
@@ -407,10 +408,13 @@
         <div id="c-bl-detail"></div>
       </section>
       <section class="card">
-        <h2>IVS combined solution: R1, R4 and VO</h2>
-        <p class="note">Baseline length repeatability of the IVS combined solution only, R1, R4 and VO
-          sessions fitted separately; uses the period, session and outlier settings above. Click a point for the time series.</p>
-        <div id="c-bl-ivs" class="chart chart-tall"></div>
+        <div class="card-head">
+          <h2 id="bl-big-title">Larger view</h2>
+          <label class="note">AC <select id="bl-big-ac"></select></label>
+        </div>
+        <p class="note">Repeatability of one AC against baseline length, as in the panels above, larger. Choose the AC here or click its
+          name in the panels. Drag to zoom, scroll to zoom, double-click to reset; click a point for the time series.</p>
+        <div id="c-bl-big" class="chart chart-tall"></div>
       </section>
     </div>
     <div data-view="idash" hidden>
