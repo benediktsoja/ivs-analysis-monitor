@@ -832,7 +832,7 @@
       }
     }
     const counts = new Map();
-    const trs = recent.map((r) => {
+    const rowsAll = recent.map((r) => {
       const cells = sesCols().map(([k, , , show]) => {
         const v = r.m[k], g = ref.get(r.type + "|" + k);
         const text = r.t && r.t[k] !== undefined ? r.t[k] : Number.isFinite(v) && show ? show(v) : "–";
@@ -868,9 +868,19 @@
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 1)) });
       tr.append(td0, td1, td2, ov);
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
-      return tr;
+      return { tr, overall };
     });
-    table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...sesCols().map(([, a, b]) => [a, b])], trs);
+    // A long period would list hundreds of sessions, most of them fine or without results: show the latest ones and
+    // every session flagged problem / check (newest first, at most SES_MAX rows); the cards below count all of them.
+    const SES_LATEST = 12, SES_MAX = 60;
+    const keep = rowsAll.filter((x, k) => k < SES_LATEST || x.overall === "bad" || x.overall === "warn");
+    const shownRows = keep.length > SES_MAX ? keep.slice(0, SES_MAX) : keep;
+    table("dash-ses", [["Session"], ["Type"], ["Date"], ["Status"], ...sesCols().map(([, a, b]) => [a, b])], shownRows.map((x) => x.tr));
+    const sn = $("dash-ses-shown");
+    if (sn) sn.textContent = shownRows.length < rowsAll.length
+      ? `${shownRows.length} of ${rowsAll.length} sessions of the period are listed: the latest ${SES_LATEST} and those flagged problem or check` +
+        (keep.length > SES_MAX ? ` (the newest ${SES_MAX})` : "") + `; the Session types card below counts all of them.`
+      : "";
     renderTypes(prior, recent, counts, h);
   }
 
