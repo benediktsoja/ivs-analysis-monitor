@@ -80,5 +80,5 @@ Service for Geodesy and Astrometry (IVS) and others; they remain subject to the 
 - IERS and USNO: EOP 20 C04 and finals2000A.
 - IGN: ITRF2020 (u2024, u2025).
 
-This is a monitoring of operations, not for scientific purposes, and not an official service of the IVS or of
-any of these institutions. `tests/data/` holds small excerpts of such products for the tests only.
+This is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool. It is a monitoring of
+operations, not for scientific purposes, and not a service of any of these institutions. `tests/data/` holds small excerpts of such products for the tests only.
