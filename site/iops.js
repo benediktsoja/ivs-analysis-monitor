@@ -68,7 +68,8 @@
     const correlated = rows.filter((i) => live(M, i) && M.state[i] >= 2);
     const nAc = new Map(rows.map((i) => [i, acs.filter((a) => dlv.get(a.key).has(M.code[i])).length]));
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
-    $("iops-title").textContent = `Intensive solutions by AC · ${correlated.length} correlated sessions · ${f.types.join(", ") || "no programme selected"}`;
+    $("iops-title").textContent = `Intensive solutions by AC · ${correlated.length} correlated sessions`;
+    $("iops-types").textContent = `Programmes: ${f.types.join(", ") || "none selected"}`;
 
     // ACs (the number of sessions is the same for all: it is in the title)
     table("iops-acs", [["AC"], ["Delivered", "Correlated sessions with a solution of the AC"],
