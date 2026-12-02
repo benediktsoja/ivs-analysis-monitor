@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
 
   const PRIOR_DAYS = 730;
+  const MAX_STATUS_DAYS = 365;
   const MIN_RECENT = 3, MIN_PRIOR = 8;
   // Counts of flagged items (sessions not combined, sessions with an outlier, ...) are judged
   // against the earlier rate p: check when k or more out of n would happen in fewer than 2.5 %
@@ -152,15 +153,22 @@
     const numeric = /^\d+$/.test(f.range), calendar = !numeric;
     let now = Number.isFinite(end) ? Math.floor(end) + 1 : today;
     if (Number.isFinite(f.to)) now = Math.min(now, f.to);
-    const from = numeric ? now - Number(f.range) : Number.isFinite(f.from) ? f.from : 58849;  // 58849 = 2020-01-01
+    const periodFrom = numeric ? now - Number(f.range) : Number.isFinite(f.from) ? f.from : 58849;  // 58849 = 2020-01-01
+    // The statuses judge at most the last MAX_STATUS_DAYS against the two years before them; a longer period only
+    // widens the plots (a "Since 2020" window would have no earlier data at all to compare with).
+    const from = Math.max(periodFrom, now - MAX_STATUS_DAYS);
     const days = Math.max(1, Math.round(now - from)), active = new Set();
     const S = eopSessions;
     for (let i = 0; i < S.mjd.length; i++) {
       if (S.mjd[i] < from || !f.types.includes(S.type[i])) continue;
       for (const sys of h.obsSystems()) if (sys.has(S.type[i])) active.add(sys.key);
     }
-    return { today, now, end, days, from, calendar, priorFrom: from - PRIOR_DAYS, active };
+    return { today, now, end, days, from, calendar, periodFrom, clamped: from > periodFrom, priorFrom: from - PRIOR_DAYS,
+      lo: Math.min(from - PRIOR_DAYS, periodFrom), active };
   }
+  // how the window is named in the card headers
+  const winText = (w, d) => (w.clamped ? `the last ${w.days} days (the period is longer: the statuses judge the last year, the plots show the whole period since ${d(w.periodFrom)})`
+    : w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`);
   const latest = (S, f, ok = () => true) => {
     let m = -Infinity;
     for (let i = 0; i < S.mjd.length; i++) if (f.types.includes(S.type[i]) && ok(i)) m = Math.max(m, S.mjd[i]);
@@ -974,7 +982,7 @@
     const age = (x) => (Number.isFinite(x.end) ? `${d(x.end)} (${Math.round(x.today - x.end)} d ago)` : "–");
     // Results normally lag 2-4 weeks; much older means the update or the data flow stalled.
     const stale = Number.isFinite(eEnd) && w.today - eEnd > 45;
-    $("dash-window").textContent = `Recent: ${w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`} of results, compared with the two years before · ` +
+    $("dash-window").textContent = `Recent: ${winText(w, d)} of results, compared with the two years before · ` +
       `latest results: EOP ${age(w)}, protocols ${age(wO)}` + (trf ? `, SINEX ${age(wT)}` : "") +
       (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
     const first24 = data.sessions.mjd.reduce((m, x) => Math.min(m, x), Infinity), have = Math.max(0, Math.round(w.from - first24));
@@ -996,7 +1004,7 @@
   const YMAX = 7;
 
   function bandPlot(div, panels, w, h) {
-    const x0 = w.from;  // the plots show the selected period (the earlier scatter only scales them)
+    const x0 = w.periodFrom;  // the plots show the selected period (the earlier scatter only scales them)
     const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set(), ranges = [];
     const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
     const rgba = (hex, a) => { const m = hex.match(/^#?(..)(..)(..)$/); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
@@ -1092,7 +1100,7 @@
       const pts = [];
       if (sr) for (let k = 0; k < sr.i.length; k++) {
         const i = sr.i[k];
-        if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
+        if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.lo || S.mjd[i] >= w.now) continue;
         pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: sr.v[k], e: sr.e[k], f: sr.f[k] });
       }
       const unit = data.params[p].unit;
@@ -1185,7 +1193,7 @@
     const end = latest(S, f);
     const w = windows(f, h, end, S);
     const acs = eopi.acs.filter((a) => f.acs.includes(a.key));
-    $("idash-window").textContent = `Recent: ${w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
+    $("idash-window").textContent = `Recent: ${winText(w, d)} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
       `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
     const firstI = S.mjd.reduce((m, x) => Math.min(m, x), Infinity), haveI = Math.max(0, Math.round(w.from - firstI));
     if (haveI < PRIOR_DAYS) $("idash-window").textContent += ` · ! only ${haveI} days of earlier data (the series begins ${d(firstI)}): the statuses compare with the two years before and need them`;
@@ -1214,7 +1222,7 @@
       const refName = ref === "C04" ? "IERS 20u24 C04" : "USNO finals2000A";
       const pts = [];
       for (let i = 0; i < S.code.length; i++) {
-        if (!types.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
+        if (!types.has(S.type[i]) || S.mjd[i] < w.lo || S.mjd[i] >= w.now) continue;
         const v = src.get(i) || [];
         if (v.length >= 2) pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: median(v), e: 1 });
       }
