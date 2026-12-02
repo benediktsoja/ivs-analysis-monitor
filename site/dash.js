@@ -977,36 +977,29 @@
     const rgba = (hex, a) => { const m = hex.match(/^#?(..)(..)(..)$/); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
     panels.forEach((p, k) => {
       const ax = k === 0 ? "" : String(k + 1);
-      // normalise per system with the earlier (prior window) median and robust scatter
-      const scale = new Map(), selfScaled = [];
-      for (const sys of p.sysList || sysList) {
-        let pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= w.priorFrom && q.mjd < w.from).map((q) => q.v), basis = "earlier";
-        if (pri.length < MIN_PRIOR) {
-          // No earlier data (e.g. VGOS when the period reaches back beyond its start): the values of the period
-          // itself set the scale, so the sessions are still shown (the KPI tiles say "no data" for them).
-          pri = p.pts.filter((q) => sys.has(q.type) && q.mjd >= x0 && q.mjd <= w.now).map((q) => q.v);
-          basis = "this period";
-          if (pri.length < MIN_PRIOR) continue;
-          selfScaled.push(sys.name || sys.key);
-        }
-        const med = median(pri), rsd = 1.4826 * median(pri.map((x) => Math.abs(x - med)));
-        scale.set(sys.key, { med, rsd, n: pri.length, basis });
+      // One level and robust scatter per panel, from the data that are shown: the sessions of the selected types
+      // (only VGOS when only VGOS is selected, all of them pooled when several systems are shown), taken from the
+      // two years before the period; without earlier data from the period itself. Natural units: the y axis spans
+      // median ± YMAX σ, the shading is green within BAND[0] σ, yellow to BAND[1] σ, red beyond.
+      const scaleOf = (vals) => { const med = median(vals), rsd = 1.4826 * median(vals.map((x) => Math.abs(x - med))); return { med, rsd, n: vals.length }; };
+      let basis = "earlier", ref = scaleOf(p.pts.filter((q) => q.mjd >= w.priorFrom && q.mjd < w.from).map((q) => q.v));
+      if (!(ref.n >= MIN_PRIOR && ref.rsd > 0)) {
+        basis = "this period";
+        ref = scaleOf(p.pts.filter((q) => q.mjd >= x0 && q.mjd <= w.now).map((q) => q.v));
       }
-      const shown = [];
-      for (const q of p.pts) {
-        if (q.mjd < x0 || q.mjd > w.now) continue;
-        const sys = (p.sysList || sysList).find((s) => s.has(q.type));
-        const sc = sys && scale.get(sys.key);
-        if (!sc || !(sc.rsd > 0)) continue;
-        shown.push({ ...q, z: (q.v - sc.med) / sc.rsd, sc });
+      const usable = ref.n >= MIN_PRIOR && ref.rsd > 0;
+      // Axis: the green and yellow bands plus a little red, widened to the bulk of the data (2-98 %), so that single
+      // outliers neither flatten the rest nor leave the picture: they sit on the edge as triangles.
+      let lo = -1, hi = 1;
+      if (usable) {
+        lo = ref.med - 5.5 * ref.rsd; hi = ref.med + 5.5 * ref.rsd;
+        const vals = p.pts.filter((q) => q.mjd >= x0 && q.mjd <= w.now).map((q) => q.v);
+        if (vals.length >= 5) { lo = Math.min(lo, window.IvsStats.quantile(vals, 0.02)); hi = Math.max(hi, window.IvsStats.quantile(vals, 0.98)); }
+        const margin = 0.06 * (hi - lo); lo -= margin; hi += margin;
       }
-      // Natural units: the y axis spans median ± YMAX σ of every system; the shading is set by the robust scatter σ
-      // of the first system with a scale (legacy S/X), the other systems get their own ±3σ / ±5σ as thin lines.
-      const scales = [...scale.values()];
-      const lo = scales.length ? Math.min(...scales.map((s) => s.med - YMAX * s.rsd)) : -1;
-      const hi = scales.length ? Math.max(...scales.map((s) => s.med + YMAX * s.rsd)) : 1;
       ranges[k] = [lo, hi];
       const pad = 0.03 * (hi - lo), clampY = (v) => Math.max(lo + pad, Math.min(hi - pad, v));
+      const shown = usable ? p.pts.filter((q) => q.mjd >= x0 && q.mjd <= w.now).map((q) => ({ ...q, z: (q.v - ref.med) / ref.rsd, sc: { ...ref, basis } })) : [];
       traces.push(...h.bySystem(shown, (q) => q.type, (pts, sys) => ({
         type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
         x: pts.map((q) => h.mjdToDate(q.mjd)), y: pts.map((q) => clampY(q.v)),
@@ -1018,29 +1011,21 @@
       }), legend, p.groups));
       // background bands
       const yref = "y" + ax;
-      const primary = (p.sysList || sysList).find((s) => scale.has(s.key));
-      if (primary) {
-        const { med: m, rsd: r } = scale.get(primary.key);
+      if (usable) {
+        const m = ref.med, r = ref.rsd;
         for (const [y0, y1, c, a] of [[m - BAND[0] * r, m + BAND[0] * r, good, 0.10], [m + BAND[0] * r, m + BAND[1] * r, warn, 0.16],
           [m - BAND[1] * r, m - BAND[0] * r, warn, 0.16], [m + BAND[1] * r, hi, bad, 0.14], [lo, m - BAND[1] * r, bad, 0.14]]) {
           shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, yref, y0, y1, fillcolor: rgba(c, a), line: { width: 0 }, layer: "below" });
         }
-        for (const sys of (p.sysList || sysList)) {
-          const sc = scale.get(sys.key);
-          if (!sc || sys === primary) continue;
-          for (const [mult, dash] of [[BAND[0], "dot"], [BAND[1], "dash"]]) for (const sgn of [-1, 1]) {
-            shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, yref, y0: sc.med + sgn * mult * sc.rsd, y1: sc.med + sgn * mult * sc.rsd,
-              line: { color: sys.color, width: 1, dash }, layer: "below" });
-          }
-        }
       }
+      const selfScaled = basis === "this period" && usable ? ["all shown systems"] : [];
       shapes.push({ type: "line", xref: "x", x0: h.mjdToDate(w.from), x1: h.mjdToDate(w.from), yref: yref + " domain", y0: 0, y1: 1,
         line: { color: h.css("--axis"), width: 1.5, dash: "dot" } });
       const nRed = shown.filter((q) => Math.abs(q.z) > BAND[1] && q.mjd >= w.from).length;
       const nY = shown.filter((q) => Math.abs(q.z) > BAND[0] && Math.abs(q.z) <= BAND[1] && q.mjd >= w.from).length;
       annotations.push({
         text: `<b>${p.label}</b>` + (p.note ? `  ${p.note}` : "") + `  ·  recent: ${nRed} red, ${nY} yellow` +
-          (selfScaled.length ? `  ·  ${selfScaled.join(", ")}: no earlier data, scaled by this period` : ""),
+          (selfScaled.length ? "  ·  no earlier data, scaled by this period" : ""),
         xref: "paper", yref: yref + " domain", x: 0, y: 1, xanchor: "left", yanchor: "bottom", showarrow: false,
         font: { size: 12, color: h.css("--ink") },
       });
@@ -1143,10 +1128,10 @@
         sub: Number.isFinite(b.ratio) ? `×${b.ratio.toFixed(2)} the two years before` : "repeatability, fitted curve", why: b.why, link: b.link });
     }
     kpis("ivs-tiles", items);
-    $("ivs-plot-note").textContent = `IVS combined minus ${refName}, each point one session; the levels (σ) are the earlier robust scatter of the same ` +
-      `product and observing system (legacy S/X, VGOS) over the two years before the recent window; shading from the S/X scatter: green ` +
-      `within ${BAND[0]} σ of its usual level, yellow to ${BAND[1]} σ, red beyond (▲▼ off scale); thin dotted / dashed lines in the VGOS colour: its own ` +
-      `${BAND[0]} σ / ${BAND[1]} σ levels. Values in µas / µs. Dotted vertical line: start of the recent window. Hover a point for the values.` +
+    $("ivs-plot-note").textContent = `IVS combined minus ${refName} in µas / µs, each point one session. Shading from the robust scatter σ ` +
+      `(1.4826·MAD) of the sessions shown (the selected session types, pooled; only VGOS when only VGOS is selected) in the two years before the ` +
+      `period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). Dotted vertical line: ` +
+      `start of the recent window. Hover a point for the values.` +
       (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "");
     bandPlot("c-ivs-bands", panels, w, h, h.obsSystems());
   }
@@ -1257,9 +1242,9 @@
         link: `#eop?param=ut1&ref=${ref}&range=1095` });
       kpis("int-tiles", items);
       $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
-        `minus ${refName}, in µs; the levels (σ) are the earlier robust ` +
-        `scatter (legacy S/X and VGOS programmes separately) over the two years before the recent window; shading from the first programme group: green within ${BAND[0]} σ, yellow to ` +
-        `${BAND[1]} σ, red beyond; thin lines: the other group's own levels. Dotted vertical line: start of the recent window. Hover a point for the values.`;
+        `minus ${refName}, in µs. Shading from the robust scatter σ (1.4826·MAD) of the sessions shown (the selected programmes, pooled) in the ` +
+        `two years before the period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond. Dotted vertical line: ` +
+        `start of the recent window. Hover a point for the values.`;
       bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h, intSystems());
     }
 
