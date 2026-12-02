@@ -26,7 +26,7 @@
         <a class="tab" href="#eop">EOP</a>
         <a class="tab" href="#bl">Baselines</a>
         <a class="tab" href="#sta">Stations</a>
-        <a class="tab" href="#frame">Frame</a>
+        <a class="tab" href="#scale">Scale</a>
       </span>
       <span class="tab-group" role="group" aria-label="Intensives">
         <span class="tab-group-label">Intensives</span>
@@ -40,7 +40,7 @@
   </header>
     <div class="bar">
     <section class="filters" aria-label="Filters">
-      <label class="rb" data-area="24h int" data-view="dash eop bl sta frame ops idash int iops" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
+      <label class="rb" data-area="24h int" data-view="dash eop bl sta scale ops idash int iops" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
         <select id="f-range">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
@@ -56,8 +56,8 @@
       <span id="custom-range" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
-      <label class="rb" data-area="24h" data-view="dash sta frame bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
-      <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP reference <select id="f-ref"></select></label>
+      <label class="rb" data-area="24h" data-view="dash sta scale bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
+      <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP ref. <select id="f-ref"></select></label>
       <label class="rb" data-area="24h" data-view="eop">Parameter <select id="f-param"></select></label>
       <label class="rb" data-area="24h" data-view="sta">Component
         <select id="f-comp">
@@ -67,7 +67,7 @@
         </select>
       </label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
-      <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop frame ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
+      <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop scale ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
       <label class="check rb" data-area="24h" data-view="sta bl" data-show="sta bl" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
     </section>
@@ -116,7 +116,7 @@
         <div class="table-wrap">
           <table id="dash-acs" class="dash"><thead></thead><tbody></tbody></table>
         </div>
-        <p class="note"><span class="ac-role op"></span>operational and <span class="ac-role as"></span>associate IVS analysis
+        <p class="note"><span class="ac-op">Underlined</span>: operational, others associate IVS analysis
           centres (<a href="https://ivscc.gsfc.nasa.gov/about/org/components/ac-list.html" target="_blank" rel="noopener">IVS list</a>).</p>
         <p class="note" id="dash-acs-idle"></p>
         <p class="note">Each cell compares the recent window with the same series in the two years before it, so it
@@ -338,7 +338,7 @@
       </section>
       <section class="card">
         <h2 id="sta-matrix-title">WRMS per station and AC</h2>
-        <p class="note">Click a cell for the time series.</p>
+        <p class="note">The component (Up, North, East) is selected in the ribbon above. Click a cell for the time series.</p>
         <div id="c-sta-matrix"></div>
       </section>
       <section class="card">
@@ -348,35 +348,29 @@
       </section>
     </div>
 
-    <div data-view="frame" hidden>
+    <div data-view="scale" hidden>
       <section class="card">
-        <div class="card-head">
-          <h2>Frame parameters vs <span class="itrf-name">ITRF2020-u2024</span></h2>
-          <label class="note">Plot <select id="frame-param">
-            <option value="sc">scale</option><option value="tx">Tx</option><option value="ty">Ty</option><option value="tz">Tz</option>
-            <option value="rx">Rx</option><option value="ry">Ry</option><option value="rz">Rz</option></select></label>
-        </div>
+        <h2>Scale vs <span class="itrf-name">ITRF2020-u2024</span></h2>
         <div class="table-wrap">
           <table id="frame-summary">
             <thead><tr><th>AC</th><th title="Solutions with at least 5 datum stations">Solutions</th>
-              <th>Tx [mm]</th><th>Ty [mm]</th><th>Tz [mm]</th><th>Rx [mas]</th><th>Ry [mas]</th><th>Rz [mas]</th>
               <th>Scale [ppb]</th><th title="Robust standard deviation (1.4826·MAD) of the session scale">Scale scatter</th>
               <th title="Median formal error of the session scale">Scale formal err.</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
         <div id="c-frame" class="chart"></div>
-        <p class="note">Seven-parameter similarity transformation from <span class="itrf-name">ITRF2020-u2024</span> to each AC session solution
-          (IERS convention x<sub>sol</sub> = x<sub>ITRF</sub> + T + D·x<sub>ITRF</sub> + R·x<sub>ITRF</sub>), estimated over the
-          datum stations of the alignment (at least 5), weighted with the coordinate variances. Table: medians over the
-          selected sessions, hover for the robust scatter. The scale is a property of the solution: the normal equations are
-          solved here without a scale constraint (BKG's constrained solutions carry the AC's datum, which can include the scale). Translation and rotation are not: normal-equation solutions get
-          no-net-translation/rotation w.r.t. the AC's a priori positions here, so their T and R are our datum and are
-          not shown (–); they are given only for constrained solutions (BKG, a few USNO), where they show the AC's datum.
-          Solutions whose covariance has negative variances (an ill-conditioned solve) are not used. The combination protocols' scale
-          (Operations page) is the ccivs estimate w.r.t. the combined solution.</p>
+        <p class="note">Scale of each AC session solution w.r.t. <span class="itrf-name">ITRF2020-u2024</span>: the scale parameter of the
+          seven-parameter similarity transformation (IERS convention x<sub>sol</sub> = x<sub>ITRF</sub> + T + D·x<sub>ITRF</sub> +
+          R·x<sub>ITRF</sub>), estimated over the datum stations of the alignment (at least 5), weighted with the coordinate
+          variances. Table: medians over the selected sessions, hover for the robust scatter. The scale is a property of the
+          solution: the normal equations are solved here without a scale constraint (BKG's constrained solutions carry the AC's
+          datum, which can include the scale). Translation and rotation are not shown: for normal-equation solutions they are
+          set by the no-net-translation/rotation datum used here, not by the AC. Solutions whose covariance has negative
+          variances (an ill-conditioned solve) are not used. The combination protocols' scale (Operations page) is the ccivs
+          estimate w.r.t. the combined solution.</p>
         <p class="note"><b>Non-tidal atmospheric loading:</b> ITRF does not include it, which can explain some extra
-          scatter in the frame parameters and in the station positions.</p>
+          scatter in the scale and in the station positions.</p>
       </section>
     </div>
 

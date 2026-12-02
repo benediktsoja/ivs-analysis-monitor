@@ -478,57 +478,48 @@
       "bl-detail-title");
   }
 
-  // ---- frame parameters (7-parameter Helmert w.r.t. ITRF2020-u2024 per AC solution) ---------
-  const FRAME = { tx: ["Tx", "mm", 1], ty: ["Ty", "mm", 1], tz: ["Tz", "mm", 1], rx: ["Rx", "mas", 3], ry: ["Ry", "mas", 3],
-    rz: ["Rz", "mas", 3], sc: ["Scale", "ppb", 2] };
+  // ---- scale (7-parameter Helmert w.r.t. the selected ITRF per AC solution; only the scale is the AC's own) ----
+  const UNIT = "ppb";
   function renderFrame(trf, f, h) {
     if (!trf.frame) { $("c-frame").textContent = "No frame parameters in trf.json (rebuild)."; return; }
     const S = trf.sessions, types = new Set(f.types), rsd = (v) => { const m = median(v); return 1.4826 * median(v.map((x) => Math.abs(x - m))); };
     const sel = trf.frame.filter((x) => f.acs.includes(x.ac)).map((x) => {
-      const k = x.i.map((i, j) => j).filter((j) => { const m = S.mjd[x.i[j]]; return m >= f.from && m < f.to && types.has(S.type[x.i[j]]); });
+      const k = x.i.map((i, j) => j).filter((j) => { const m = S.mjd[x.i[j]]; return m >= f.from && m < f.to && types.has(S.type[x.i[j]]) && Number.isFinite(x.sc[j]); });
       return { x, k, name: (trf.acs.find((a) => a.key === x.ac) || {}).name || x.ac };
     }).filter((r) => r.k.length);
-    const keys = Object.keys(FRAME);
     fillTable("frame-summary", sel.map(({ x, k, name }) => {
-      const med = keys.map((p) => median(k.map((j) => x[p][j])));
-      const sd = keys.map((p) => rsd(k.map((j) => x[p][j])));
-      const ssc = median(k.map((j) => x.ssc[j]));
+      const med = median(k.map((j) => x.sc[j])), sd = rsd(k.map((j) => x.sc[j])), ssc = median(k.map((j) => x.ssc[j]));
       return {
-        combined: x.ac === trf.combined_ac, keys: [name, k.length, ...med, sd[6], ssc],
-        cells: [name, String(k.length), ...med.map((v, q) => (v >= 0 ? "+" : "") + h.fmt(v, FRAME[keys[q]][2])), h.fmt(sd[6], 2), h.fmt(ssc, 2)],
-        tips: [, , ...sd.map((v, q) => `robust scatter ${h.fmt(v, FRAME[keys[q]][2])} ${FRAME[keys[q]][1]}`)],
+        combined: x.ac === trf.combined_ac, keys: [name, k.length, med, sd, ssc],
+        cells: [name, String(k.length), (med >= 0 ? "+" : "") + h.fmt(med, 2), h.fmt(sd, 2), h.fmt(ssc, 2)],
+        tips: [, , `robust scatter ${h.fmt(sd, 2)} ${UNIT}`],
       };
     }));
-    const p = $("frame-param").value || "sc", [label, unit] = FRAME[p];
-    // T and R exist only for constrained solutions (see the note); NaN/null elsewhere
-    const kp = (x, k) => k.filter((j) => Number.isFinite(x[p][j]));
-    const all = sel.flatMap(({ x, k }) => kp(x, k).map((j) => x[p][j]));
+    const all = sel.flatMap(({ x, k }) => k.map((j) => x.sc[j]));
     if (!all.length) { Plotly.purge("c-frame"); $("c-frame").textContent = "No solutions in this selection."; return; }
     const m = median(all), half = Math.max(6 * rsd(all), 1e-3);
-    const traces = sel.map(({ x, k: k0, name }, q) => {
-      const k = kp(x, k0);
-      if (!k.length) return null;
+    const traces = sel.map(({ x, k, name }, q) => {
       const comb = x.ac === trf.combined_ac;
       return {
         type: "scatter", mode: "markers", name, x: k.map((j) => h.mjdToDate(S.mjd[x.i[j]])),
-        y: k.map((j) => Math.min(m + half, Math.max(m - half, x[p][j]))),
+        y: k.map((j) => Math.min(m + half, Math.max(m - half, x.sc[j]))),
         marker: { size: comb ? 7 : 5, color: comb ? h.css("--ink") : h.palette(q).color, opacity: comb ? 1 : 0.7,
-          symbol: k.map((j) => (x[p][j] > m + half ? "triangle-up" : x[p][j] < m - half ? "triangle-down" : comb ? "circle" : h.palette(q).symbol)) },
-        customdata: k.map((j) => [S.code[x.i[j]].toUpperCase(), x[p][j], x["s" + p][j], x.n[j]]),
-        hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>${label} %{customdata[1]:.3f} ± %{customdata[2]:.3f} ${unit}<br>%{customdata[3]} datum stations<extra></extra>`,
+          symbol: k.map((j) => (x.sc[j] > m + half ? "triangle-up" : x.sc[j] < m - half ? "triangle-down" : comb ? "circle" : h.palette(q).symbol)) },
+        customdata: k.map((j) => [S.code[x.i[j]].toUpperCase(), x.sc[j], x.ssc[j], x.n[j]]),
+        hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>Scale %{customdata[1]:.3f} ± %{customdata[2]:.3f} ${UNIT}<br>%{customdata[3]} datum stations<extra></extra>`,
       };
-    }).filter(Boolean);
+    });
     Plotly.react("c-frame", traces, h.baseLayout({
       showlegend: true, legend: h.legendTop, margin: { l: 56, r: 16, t: 30, b: 36 },
       xaxis: { type: "date", gridcolor: h.css("--grid") },
-      yaxis: { title: { text: `${label} [${unit}]` }, range: [m - 1.05 * half, m + 1.05 * half], gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") },
+      yaxis: { title: { text: `Scale [${UNIT}]` }, range: [m - 1.05 * half, m + 1.05 * half], gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") },
     }), h.config);
   }
 
   function render(view, trf, f, h) {
     rerender = () => render(view, trf, f, h);
     if (view === "sta") renderStations(trf, f, h);
-    else if (view === "frame") renderFrame(trf, f, h);
+    else if (view === "scale") renderFrame(trf, f, h);
     else renderBaselines(trf, f, h);
   }
 
@@ -537,11 +528,6 @@
     if (view === "sta") pickSta = { ac, key };
     else pickBl = { ac, key, user: true };
   }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    const el = document.getElementById("frame-param");
-    if (el) el.addEventListener("change", () => { if (rerender) rerender(); });
-  });
 
   window.IvsTrf = { render, pick };
 })();

@@ -134,17 +134,12 @@
   // name: ● operational, ○ associate. Not a statistic.
   const roles = {};
   function setRoles(acs) { for (const a of acs || []) if (a.role) roles[a.key] = a.role; }
-  function roleMark(key) {
-    const r = roles[key];
-    if (typeof document === "undefined" || !r) return null;
-    const s = document.createElement("span");
-    s.className = "ac-role " + (r === "operational" ? "op" : "as");
-    s.title = r === "operational" ? "operational IVS analysis centre" : "associate IVS analysis centre";
-    s.setAttribute("aria-label", s.title);
-    return s;
+  // Operational IVS analysis centres are underlined (class ac-op), associate ones are not.
+  function roleMark() { return null; }
+  function withRole(el, key) {
+    if (roles[key] === "operational") { el.classList.add("ac-op"); el.title = el.title || "operational IVS analysis centre"; }
+    return el;
   }
-  // put the mark in front of an element's text (table cell, chip label)
-  function withRole(el, key) { const m = roleMark(key); if (m) el.prepend(m); return el; }
 
   return { summarize, median, errorScale, compare, quantile, sortable, fitRep, repAt, REP_L, setRoles, roleMark, withRole };
 });

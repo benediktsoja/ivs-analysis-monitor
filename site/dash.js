@@ -147,17 +147,19 @@
   // results in each source (EOP, combination protocols, SINEX), not today.
   function windows(f, h, end, eopSessions) {
     const today = Math.floor(Date.now() / 86400e3 + 40587);
-    // The ribbon's period is the recent window: 30-180 days as such; a year, 3 years, "since ..." or a custom start
-    // reaches back from today (at most 3 years, at least 14 days).
-    const days = /^\d+$/.test(f.range) ? Number(f.range) : Number.isFinite(f.from) ? Math.min(1095, Math.max(14, Math.round(today - f.from))) : 1095;
-    const now = Number.isFinite(end) ? Math.floor(end) + 1 : today;
-    const from = now - days, active = new Set();
+    // The ribbon's period is the recent window: "last N days" as such, "since ..." / custom from that date
+    // (calendar), "Since 2020" from 2020-01-01; it ends with the latest result (or the custom end).
+    const numeric = /^\d+$/.test(f.range), calendar = !numeric;
+    let now = Number.isFinite(end) ? Math.floor(end) + 1 : today;
+    if (Number.isFinite(f.to)) now = Math.min(now, f.to);
+    const from = numeric ? now - Number(f.range) : Number.isFinite(f.from) ? f.from : 58849;  // 58849 = 2020-01-01
+    const days = Math.max(1, Math.round(now - from)), active = new Set();
     const S = eopSessions;
     for (let i = 0; i < S.mjd.length; i++) {
       if (S.mjd[i] < from || !f.types.includes(S.type[i])) continue;
       for (const sys of h.obsSystems()) if (sys.has(S.type[i])) active.add(sys.key);
     }
-    return { today, now, end, days, from, priorFrom: from - PRIOR_DAYS, active };
+    return { today, now, end, days, from, calendar, priorFrom: from - PRIOR_DAYS, active };
   }
   const latest = (S, f, ok = () => true) => {
     let m = -Infinity;
@@ -807,8 +809,8 @@
     ["out", "Station outliers", "Stations with an Up residual beyond 8 robust σ of their own series", null],
   ];
 
-  function renderSessions(data, ops, trf, f, h, end, days) {
-    const from = Math.floor(end) + 1 - days, priorFrom = from - PRIOR_DAYS;
+  function renderSessions(data, ops, trf, f, h, end, days, calFrom) {
+    const from = Number.isFinite(calFrom) ? calFrom : Math.floor(end) + 1 - days, priorFrom = from - PRIOR_DAYS;
     const all = sessionMetrics(data, ops, trf, f, from, priorFrom, h);
     const c04End = new Map();  // per session type (VO C04 residuals come from ccivs and end earlier)
     for (const x of data.series) if (x.ac === data.combined_ac && x.ref === "C04") for (const i of x.i) {
@@ -948,13 +950,13 @@
     const age = (x) => (Number.isFinite(x.end) ? `${d(x.end)} (${Math.round(x.today - x.end)} d ago)` : "–");
     // Results normally lag 2-4 weeks; much older means the update or the data flow stalled.
     const stale = Number.isFinite(eEnd) && w.today - eEnd > 45;
-    $("dash-window").textContent = `Recent: the last ${w.days} days of results, compared with the two years before · ` +
+    $("dash-window").textContent = `Recent: ${w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`} of results, compared with the two years before · ` +
       `latest results: EOP ${age(w)}, protocols ${age(wO)}` + (trf ? `, SINEX ${age(wT)}` : "") +
       (stale ? " · ! no new EOP results for over 45 days" : "") + ` · ${f.types.join(", ")}`;
     $("dash-window").classList.toggle("flag", stale);
     renderCombined(data, ops, trf, w, wO, wI, f, h);
     renderAcs(data, ops, trf, w, wO, wT, f, h, wI);
-    renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days);
+    renderSessions(data, ops, trf, f, h, Math.max(...[w.end, wO.end, wT.end].filter(Number.isFinite)), w.days, w.calendar ? w.from : NaN);
     if (trf) renderStations(trf, ops, wI, f, h);
     else { $("dash-sta").querySelector("tbody").replaceChildren(); $("dash-sta-idle").textContent = "Loading station data…"; }
   }
@@ -968,7 +970,7 @@
   const YMAX = 7;
 
   function bandPlot(div, panels, w, h, sysList, groupsOf) {
-    const x0 = Math.max(w.priorFrom, w.now - Math.max(2 * w.days, 60));  // the recent window and as much before it
+    const x0 = w.from;  // the plots show the selected period (the earlier scatter only scales them)
     const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set();
     const tint = (v, a) => `color-mix(in srgb, ${v} ${a}%, transparent)`;
     const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
@@ -1146,7 +1148,7 @@
     const end = latest(S, f);
     const w = windows(f, h, end, S);
     const acs = eopi.acs.filter((a) => f.acs.includes(a.key));
-    $("idash-window").textContent = `Recent: the last ${w.days} days of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
+    $("idash-window").textContent = `Recent: ${w.calendar ? `since ${d(w.from)} (${w.days} days)` : `the last ${w.days} days`} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
       `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
 
     // Per session: which ACs delivered, AC values vs C04 (for spread and median).

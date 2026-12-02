@@ -121,6 +121,8 @@ table.evo .d { font-size: 10px; color: var(--ink-2); }
 .ac-role.op { background: var(--ink-2); }
 .ac-role.as { border: 1.5px solid var(--ink-2); }
 .chip .ac-role { margin-left: 2px; }
+/* operational IVS analysis centres are underlined (chips, tables) */
+.ac-op { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .pick { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
 .pick select { max-width: 60vw; }
 th[aria-sort]:focus-visible, td.link:focus-visible, .kpi.link:focus-visible, .tile.link:focus-visible, button:focus-visible {

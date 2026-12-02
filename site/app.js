@@ -42,7 +42,7 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|frame|bl|int|idash|iops)\??(.*)$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|bl|int|idash|iops)\??(.*)$/);
     if (m) view = m[1];
     return Object.fromEntries(new URLSearchParams(m ? m[2] : "").entries());
   }
@@ -73,21 +73,26 @@
   // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO finals2000A; the
   // Intensives view (no IVS combination) with C04, USNO finals2000A and the median of the other ACs.
   const REFS = {
-    eop: [["IVS", "IVS combined"], ["C04", "IERS 20u24 C04"], ["FINALS", "USNO finals2000A"]],
-    int: [["C04", "IERS 20u24 C04"], ["FINALS", "USNO finals2000A"], ["MED", "Median of the other ACs"]],
+    eop: [["IVS", "IVS", "IVS combined solution"], ["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"]],
+    int: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["MED", "AC median", "Median of the other ACs"]],
   };
+  // what the dashboards can compare with (IVS combined / AC median are not available there)
+  const DASH_REFS = new Set(["C04", "FINALS"]);
   const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
   let wantRef = null;
   // One period selection for all pages. Until the user picks one, the dashboards use the 90-day window their
   // thresholds were calibrated for and the other pages the current year.
   let rangeSet = false;
-  function setRefOptions(v, want) {
+  function setRefOptions(v, want, dash) {
     const sel = $("f-ref"), list = REFS[v] || REFS.eop;
-    const cur = want || sel.value;
+    let cur = want || sel.value;
     if (sel.dataset.set !== v) {
-      sel.replaceChildren(...list.map(([k, label]) => Object.assign(document.createElement("option"), { value: k, textContent: label })));
+      sel.replaceChildren(...list.map(([k, label, title]) => Object.assign(document.createElement("option"), { value: k, textContent: label, title })));
       sel.dataset.set = v;
     }
+    // on a dashboard the options it cannot use are greyed out (and a selected one falls back to C04)
+    for (const o of sel.options) o.disabled = !!dash && !DASH_REFS.has(o.value);
+    if (dash && !DASH_REFS.has(cur)) cur = "C04";
     sel.value = list.some(([k]) => k === cur) ? cur : list[0][0];
   }
 
@@ -100,8 +105,7 @@
     inp.addEventListener("change", render);
     const txt = document.createTextNode(label);
     lab.append(inp, txt);
-    const mark = container.id === "f-acs" ? window.IvsStats.roleMark(value) : null;
-    if (mark) lab.insertBefore(mark, txt);
+    if (container.id === "f-acs") window.IvsStats.withRole(lab, value);  // operational ACs are underlined
     container.append(lab);
   }
 
@@ -123,7 +127,7 @@
     $("f-robust").checked = state.robust !== "0";
 
     // Session-type chips: 24h types on the 24h views and the dashboard, programmes on Intensives.
-    const V24 = "dash eop ops sta frame bl", VINT = "idash int iops";
+    const V24 = "dash eop ops sta scale bl", VINT = "idash int iops";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
     const types = state.types ? state.types.split(",") : [...allTypes, ...intTypes];
@@ -518,7 +522,7 @@
     // the page's controls (which are active / hidden) first: the filters read the visible chips
     showView();
     if (!rangeSet) $("f-range").value = view === "dash" || view === "idash" ? "90" : "y2026";
-    setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef); wantRef = null;
+    setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef, view === "dash" || view === "idash"); wantRef = null;
     const f = currentFilters();
     // The type chips of both groups are in the filter state; each view sees only its own.
     const intSet = new Set(eopi ? eopi.session_types : []);
@@ -545,7 +549,7 @@
       if (!trf) loadTrf(sol);
       return;
     }
-    if (view === "sta" || view === "frame" || view === "bl") {
+    if (view === "sta" || view === "scale" || view === "bl") {
       if (trf) { window.IvsTrf.render(view, trf, f, helpers); return; }
       if (trfError) showTrfError();
       // Station and baseline data are large; load them the first time one of these tabs opens.
@@ -568,7 +572,7 @@
       .catch((e) => {
         // the dashboard renders without it; Stations/Baselines say so in their first card
         trfLoadingBy[sol.id] = null; trfError = "Could not load data/" + sol.trf + " (" + e.message + ").";
-        if (view === "sta" || view === "frame" || view === "bl") showTrfError();
+        if (view === "sta" || view === "scale" || view === "bl") showTrfError();
       });
   }
   function showTrfError() {
