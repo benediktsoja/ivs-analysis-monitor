@@ -962,7 +962,7 @@
   }
 
   // ---- Combined product: band plot and KPI tiles -----------------------------------------------
-  // Residuals in units of the product's own earlier robust scatter, per observing system (VGOS
+  // Residuals in natural units; the shading uses the product's own earlier robust scatter, per observing system (VGOS
   // has a pole offset of ~0.2 mas against C04 and would otherwise always sit in the red).
   // green below 3 σ, yellow to 5 σ, red above (robust σ of the earlier residuals); backtest of the
   // IVS combined − C04 series 2024-26: |z| > 3 for 3 % and > 5 for 1 % of the x/y pole sessions.
@@ -971,7 +971,7 @@
 
   function bandPlot(div, panels, w, h, sysList, groupsOf) {
     const x0 = w.from;  // the plots show the selected period (the earlier scatter only scales them)
-    const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set();
+    const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set(), ranges = [];
     const tint = (v, a) => `color-mix(in srgb, ${v} ${a}%, transparent)`;
     const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
     const rgba = (hex, a) => { const m = hex.match(/^#?(..)(..)(..)$/); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };
@@ -1000,21 +1000,39 @@
         if (!sc || !(sc.rsd > 0)) continue;
         shown.push({ ...q, z: (q.v - sc.med) / sc.rsd, sc });
       }
-      const st = shown.map((q) => Math.abs(q.z));
+      // Natural units: the y axis spans median ± YMAX σ of every system; the shading is set by the robust scatter σ
+      // of the first system with a scale (legacy S/X), the other systems get their own ±3σ / ±5σ as thin lines.
+      const scales = [...scale.values()];
+      const lo = scales.length ? Math.min(...scales.map((s) => s.med - YMAX * s.rsd)) : -1;
+      const hi = scales.length ? Math.max(...scales.map((s) => s.med + YMAX * s.rsd)) : 1;
+      ranges[k] = [lo, hi];
+      const pad = 0.03 * (hi - lo), clampY = (v) => Math.max(lo + pad, Math.min(hi - pad, v));
       traces.push(...h.bySystem(shown, (q) => q.type, (pts, sys) => ({
         type: "scatter", mode: "markers", xaxis: "x", yaxis: "y" + ax,
-        x: pts.map((q) => h.mjdToDate(q.mjd)), y: pts.map((q) => Math.max(-YMAX * 0.97, Math.min(YMAX * 0.97, q.z))),
+        x: pts.map((q) => h.mjdToDate(q.mjd)), y: pts.map((q) => clampY(q.v)),
         marker: { color: sys.color, size: 7, line: { color: h.css("--surface"), width: 1 },
-          symbol: pts.map((q) => (q.z > YMAX ? "triangle-up" : q.z < -YMAX ? "triangle-down" : "circle")) },
+          symbol: pts.map((q) => (q.v > hi ? "triangle-up" : q.v < lo ? "triangle-down" : "circle")) },
         customdata: pts.map((q) => [q.code.toUpperCase(), q.type, q.v, q.z, q.sc.med, q.sc.rsd, q.sc.basis]),
         hovertemplate: `<b>%{customdata[1]} %{customdata[0]}</b> %{x|%Y-%m-%d}<br>${p.label}: %{customdata[2]:+.1f} ${p.unit}` +
           ` (%{customdata[3]:+.1f} σ)<br>%{customdata[6]}: median %{customdata[4]:+.1f}, σ %{customdata[5]:.1f} ${p.unit}<extra></extra>`,
       }), legend, p.groups));
       // background bands
       const yref = "y" + ax;
-      for (const [y0, y1, c, a] of [[-BAND[0], BAND[0], good, 0.10], [BAND[0], BAND[1], warn, 0.16], [-BAND[1], -BAND[0], warn, 0.16],
-        [BAND[1], YMAX, bad, 0.14], [-YMAX, -BAND[1], bad, 0.14]]) {
-        shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, yref, y0, y1, fillcolor: rgba(c, a), line: { width: 0 }, layer: "below" });
+      const primary = (p.sysList || sysList).find((s) => scale.has(s.key));
+      if (primary) {
+        const { med: m, rsd: r } = scale.get(primary.key);
+        for (const [y0, y1, c, a] of [[m - BAND[0] * r, m + BAND[0] * r, good, 0.10], [m + BAND[0] * r, m + BAND[1] * r, warn, 0.16],
+          [m - BAND[1] * r, m - BAND[0] * r, warn, 0.16], [m + BAND[1] * r, hi, bad, 0.14], [lo, m - BAND[1] * r, bad, 0.14]]) {
+          shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, yref, y0, y1, fillcolor: rgba(c, a), line: { width: 0 }, layer: "below" });
+        }
+        for (const sys of (p.sysList || sysList)) {
+          const sc = scale.get(sys.key);
+          if (!sc || sys === primary) continue;
+          for (const [mult, dash] of [[BAND[0], "dot"], [BAND[1], "dash"]]) for (const sgn of [-1, 1]) {
+            shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, yref, y0: sc.med + sgn * mult * sc.rsd, y1: sc.med + sgn * mult * sc.rsd,
+              line: { color: sys.color, width: 1, dash }, layer: "below" });
+          }
+        }
       }
       shapes.push({ type: "line", xref: "x", x0: h.mjdToDate(w.from), x1: h.mjdToDate(w.from), yref: yref + " domain", y0: 0, y1: 1,
         line: { color: h.css("--axis"), width: 1.5, dash: "dot" } });
@@ -1034,8 +1052,8 @@
       xaxis: { type: "date", range: [h.mjdToDate(x0), h.mjdToDate(w.now)], gridcolor: h.css("--grid") },
     });
     panels.forEach((_, k) => {
-      layout["yaxis" + (k === 0 ? "" : k + 1)] = { range: [-YMAX, YMAX], tickvals: [-5, -3, 0, 3, 5], gridcolor: "rgba(0,0,0,0)",
-        zerolinecolor: h.css("--axis"), title: k === Math.floor(n / 2) ? { text: "σ" } : undefined };
+      layout["yaxis" + (k === 0 ? "" : k + 1)] = { range: ranges[k], gridcolor: h.css("--grid"),
+        zerolinecolor: h.css("--axis"), title: k === Math.floor(n / 2) ? { text: panels[k].unit } : undefined };
     });
     Plotly.react(div, traces, layout, h.config);
   }
@@ -1125,9 +1143,10 @@
         sub: Number.isFinite(b.ratio) ? `×${b.ratio.toFixed(2)} the two years before` : "repeatability, fitted curve", why: b.why, link: b.link });
     }
     kpis("ivs-tiles", items);
-    $("ivs-plot-note").textContent = `IVS combined minus ${refName}, each point one session, in units of the earlier robust scatter of the same ` +
-      `product and observing system (legacy S/X, VGOS) over the two years before the recent window; green below ${BAND[0]} σ, ` +
-      `yellow to ${BAND[1]} σ, red beyond (▲▼ off scale). Dotted line: start of the recent window. Hover a point for the values. Last 12 months shown.` +
+    $("ivs-plot-note").textContent = `IVS combined minus ${refName}, each point one session; the levels (σ) are the earlier robust scatter of the same ` +
+      `product and observing system (legacy S/X, VGOS) over the two years before the recent window; shading from the S/X scatter: green ` +
+      `within ${BAND[0]} σ of its usual level, yellow to ${BAND[1]} σ, red beyond (▲▼ off scale); thin dotted / dashed lines in the VGOS colour: its own ` +
+      `${BAND[0]} σ / ${BAND[1]} σ levels. Values in µas / µs. Dotted vertical line: start of the recent window. Hover a point for the values.` +
       (ref === "C04" ? " C04 takes its celestial pole offsets largely from the IVS combination, so dX/dY vs C04 scatter by only a few µas and are not an independent check." : "");
     bandPlot("c-ivs-bands", panels, w, h, h.obsSystems());
   }
@@ -1236,9 +1255,9 @@
         link: `#eop?param=ut1&ref=${ref}&range=1095` });
       kpis("int-tiles", items);
       $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
-        `minus ${refName}, in units of the earlier robust ` +
-        `scatter (legacy S/X and VGOS programmes separately) over the two years before the recent window; green below ${BAND[0]} σ, yellow to ` +
-        `${BAND[1]} σ, red beyond. Dotted line: start of the recent window. Hover a point for the values. Last 12 months shown.`;
+        `minus ${refName}, in µs; the levels (σ) are the earlier robust ` +
+        `scatter (legacy S/X and VGOS programmes separately) over the two years before the recent window; shading from the first programme group: green within ${BAND[0]} σ, yellow to ` +
+        `${BAND[1]} σ, red beyond; thin lines: the other group's own levels. Dotted vertical line: start of the recent window. Hover a point for the values.`;
       bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h, intSystems());
     }
 
