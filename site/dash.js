@@ -1049,7 +1049,7 @@
       const d = document.createElement("div");
       d.className = "kpi st-" + a.status;
       d.title = [LABEL[a.status].toUpperCase(), ...(a.why || [])].join("\n");
-      d.innerHTML = `<span class="kpi-l"><span class="st-icon">${ICON[a.status]}</span> ${a.label}</span>` +
+      d.innerHTML = `<span class="kpi-l">${a.noIcon ? "" : `<span class="st-icon">${ICON[a.status]}</span> `}${a.label}</span>` +
         `<span class="kpi-v">${a.value}</span><span class="kpi-s">${a.sub || ""}</span>` +
         (a.sub2 ? `<span class="kpi-s kpi-why">${a.sub2}</span>` : "");
       if (a.link) { d.classList.add("link"); d.tabIndex = 0; d.addEventListener("click", () => { location.hash = a.link; }); }
@@ -1236,10 +1236,15 @@
         value: Number.isFinite(c1) ? `${Math.round(100 * c1)} %` : "–", sub: `${k1} of ${n1} correlated sessions with ≥ 2 AC solutions (before ${Number.isFinite(c0) ? Math.round(100 * c0) : "–"} %)`,
         why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?range=365" });
       // For reference only (no status): UT1 of the IVS combined solution from the 24h sessions.
-      items.push({ label: "For reference: IVS combined UT1 (24h)", status: "none",
-        value: rec24.length ? `${fmt(rsd(rec24), 1)} µs` : "–", sub: `R1/R4/VO vs ${ref === "C04" ? "C04" : "finals"}, robust scatter · ${a24.text}`,
-        why: ["UT1 of the IVS combined solution of the 24h sessions over the recent window, for comparison; not judged here", ...a24.why],
-        link: `#eop?param=ut1&ref=${ref}&range=1095` });
+      // Same selection and statistic as the IVS row of the EOP page (selected 24h types, the ribbon's period, WRMS),
+      // so that the link leads to this number.
+      const t24 = new Set([...document.querySelectorAll("#f-types input:checked")].map((i) => i.value).filter((v) => data24 && data24.session_types.includes(v)));
+      const p24 = pts24.filter((q) => t24.has(q.type) && q.mjd >= f.from && q.mjd < f.to && q.e > 0);
+      const st24 = summarize(p24.map((q) => q.v), p24.map((q) => q.e));
+      items.push({ label: "For reference: IVS combined UT1 (24h)", status: "none", noIcon: true,
+        value: st24 ? `${fmt(st24.wrms, 1)} µs` : "–", sub: `WRMS vs ${ref === "C04" ? "C04" : "finals"} of ${[...t24].join("/") || "no 24h type"}, ${p24.length} sessions of the period`,
+        why: ["UT1 of the IVS combined solution of the 24h sessions over the selected period, for comparison; not judged here", ...a24.why],
+        link: `#eop?param=ut1&ref=${ref}&range=${f.range}` + (f.range === "custom" ? `&from=${$("f-from").value}&to=${$("f-to").value}` : "") });
       kpis("int-tiles", items);
       $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
         `minus ${refName}, in µs. Shading from the robust scatter σ (1.4826·MAD) of the sessions shown (the selected programmes, pooled) in the ` +
