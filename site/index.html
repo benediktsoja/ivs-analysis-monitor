@@ -213,6 +213,7 @@
         <h2 id="t-title">Statistics</h2>
         <a id="ccivs-link" target="_blank" rel="noopener">Compare on ccivs.bkg.bund.de ↗</a>
       </div>
+      <p class="note" id="t-types"></p>
       <div class="table-wrap">
         <table id="stats">
           <thead><tr>
@@ -246,8 +247,8 @@
     </section>
 
     <div class="grid2">
-      <section class="card"><h2>Offset ± σ by AC</h2><div id="c-offset" class="chart"></div></section>
-      <section class="card"><h2>WRMS by AC</h2><div id="c-wrms" class="chart"></div></section>
+      <section class="card"><h2 id="offset-title">Offset ± σ by AC</h2><div id="c-offset" class="chart"></div></section>
+      <section class="card"><h2 id="wrms-title">WRMS by AC</h2><div id="c-wrms" class="chart"></div></section>
     </div>
 
     <section class="card">
@@ -510,14 +511,14 @@
     Source: <a href="https://github.com/benediktsoja/ivs-analysis-monitor">ivs-analysis-monitor</a>
     (<a href="https://github.com/benediktsoja/ivs-analysis-monitor/blob/main/LICENSE">Apache-2.0</a>) ·
     © 2026 Benedikt Soja
-    <p class="ack"><b>Acknowledgements:</b> This site has made use of products provided by the International VLBI Service for
+    <p class="ack"><b>Acknowledgements:</b> This site makes use of products provided by the International VLBI Service for
       Geodesy and Astrometry (IVS). We thank everyone who contributes to these data sets: the IVS network stations,
-      correlators, operation centres and data centres (OPAR, BKG, CDDIS), the IVS Coordinating Center, the IVS
-      Combination Centre (BKG / DGFI-TUM), and in particular each analysis centre: CGS Matera (ASI), Geoscience Australia (AUS),
-      BKG, DGFI-TUM, GFZ Potsdam, NASA GSFC, Geospatial Information Authority of Japan (GSI), Institute of Applied Astronomy
-      (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de Paris (OPA), Onsala Space Observatory (OSO),
-      Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and TU Wien (VIE). We also thank the IERS, the IERS Rapid
-      Service/Prediction Centre (USNO) and IGN for the EOP series and ITRF.</p>
+      correlators, operation centres, data centres (OPAR, BKG, CDDIS) and the IVS Coordinating Center, and in particular
+      each analysis centre and the IVS Combination Centre (BKG / DGFI-TUM). The analysis centres are CGS Matera (ASI),
+      Geoscience Australia (AUS), BKG, DGFI-TUM, GFZ Potsdam, NASA GSFC, Geospatial Information Authority of Japan (GSI),
+      Institute of Applied Astronomy (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de Paris (OPA),
+      Onsala Space Observatory (OSO), Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and TU Wien (VIE). We also
+      thank the IERS and the IERS Rapid Service/Prediction Centre (USNO) for the EOP series, and IGN for the ITRF.</p>
     <p class="disclaimer">This is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool. It is for monitoring
       operations, not for scientific purposes, and not a service of any of these institutions. It can contain errors.</p></footer>
   <script src="ops.js"></script>

@@ -38,15 +38,15 @@ Service for Geodesy and Astrometry (IVS) and others; they remain subject to the 
 - IERS and USNO: EOP 20 C04 and finals2000A.
 - IGN: ITRF2020 (u2024, u2025).
 
-Acknowledgements: this site has made use of products provided by the International VLBI Service for Geodesy
+Acknowledgements: this site makes use of products provided by the International VLBI Service for Geodesy
 and Astrometry (IVS). We thank everyone who contributes to these data sets: the IVS network stations,
-correlators, operation centres and data centres (OPAR, BKG, CDDIS), the IVS Coordinating Center, the IVS
-Combination Centre (BKG / DGFI-TUM), and in particular each analysis centre: CGS Matera (ASI), Geoscience
-Australia (AUS), BKG, DGFI-TUM, GFZ Potsdam, NASA GSFC, Geospatial Information Authority of Japan (GSI),
-Institute of Applied Astronomy (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de
-Paris (OPA), Onsala Space Observatory (OSO), Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and
-TU Wien (VIE). We also thank the IERS, the IERS Rapid Service/Prediction Centre (USNO) and IGN for the EOP
-series and ITRF.
+correlators, operation centres, data centres (OPAR, BKG, CDDIS) and the IVS Coordinating Center, and in particular
+each analysis centre and the IVS Combination Centre (BKG / DGFI-TUM). The analysis centres are CGS Matera (ASI),
+Geoscience Australia (AUS), BKG, DGFI-TUM, GFZ Potsdam, NASA GSFC, Geospatial Information Authority of Japan (GSI),
+Institute of Applied Astronomy (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de Paris
+(OPA), Onsala Space Observatory (OSO), Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and TU Wien
+(VIE). We also thank the IERS and the IERS Rapid Service/Prediction Centre (USNO) for the EOP series, and IGN for
+the ITRF.
 
 This is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool. It is for monitoring
 operations, not for scientific purposes, and not a service of any of these institutions. `tests/data/` holds small excerpts of such products for the tests only.

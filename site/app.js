@@ -393,8 +393,12 @@
     const d = (m) => (Number.isFinite(m) ? mjdToDate(m).toISOString().slice(0, 10) : "");
     const shown = rows.flatMap((r) => r.pts.map((q) => q.mjd));
     const span = shown.length ? `${d(Math.min(...shown))} – ${d(Math.max(...shown))}` : "no sessions";
-    $("t-title").textContent =
-      `${view === "int" ? "Intensives " : ""}${p.label}: AC − ${REF_TITLE[f.ref] || f.ref} [${unit}] · ${span} · ${f.types.filter((t) => data.session_types.includes(t)).join(", ")}`;
+    const refText = `AC − ${REF_TITLE[f.ref] || f.ref} [${unit}]`;
+    $("t-title").textContent = `${view === "int" ? "Intensives " : ""}${p.label}: ${refText} · ${span}`;
+    // the session types / programmes are a text under the title (there can be many programmes)
+    $("t-types").textContent = `${view === "int" ? "Programmes" : "Sessions"}: ${f.types.filter((t) => data.session_types.includes(t)).join(", ") || "none selected"}`;
+    $("offset-title").textContent = `Offset ± σ by AC · ${refText}`;
+    $("wrms-title").textContent = `WRMS by AC · ${refText}`;
     // ccivs has separate pages for the rapid (R1/R4) and VGOS series and for the C04 comparison.
     const series = f.types.length === 1 && f.types[0] === "VO" ? "vgos" : "rapid";
     $("ccivs-link").hidden = view === "int" || !(f.ref === "IVS" || f.ref === "C04");
