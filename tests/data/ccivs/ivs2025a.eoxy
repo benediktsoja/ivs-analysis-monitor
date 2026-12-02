@@ -10,7 +10,7 @@ DATA_START          2002-01-04T06:43:37
 DATA_END            2026-09-11T07:25:09
 DESCRIPTION         VLBI (R1/R4) EOP series (session-wise combined; input: IVS AC normal equations)
 ANALYSIS_CENTER     IVS
-CONTACT             BKG/DGFI-TUM IVS Combination Centre (ccivs@bkg.bund.de)
+CONTACT             BKG/DGFI-TUM IVS Combination Centre
 SOFTWARE            DOGS-CS 5.1 (DGFI-TUM)
 TECHNIQUE           V24
 NUTATION_TYPE       CIO-BASED
