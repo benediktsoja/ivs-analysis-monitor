@@ -147,7 +147,7 @@
         cls: [, , , e.missed ? "flag" : "", e.notcorr ? "flag" : "", e.notused ? "flag" : "", , , u < 30 && e.n >= 3 ? "flag" : ""],
         tips: [, , , , , , , , `${e.used} of ${e.sch} scheduled observations used` + (lost ? ` · ${lost} sessions without usable data` : "")],
       };
-    }), { col: 8, asc: true });
+    }), { col: 0, asc: true });
 
     // ---- ACs: their own reports against the official IVS report of the same session
     const acs = (ops.acs || []).filter((a) => f.acs.includes(a.key) && a.key !== ivs);
