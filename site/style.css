@@ -63,6 +63,9 @@ a { color: var(--series); }
 /* the session chips are flex items of the filter row themselves: they continue after the selectors and wrap
    onto the next line over the full width */
 .filters #f-types.flow { display: contents; }
+/* compact programme chips: about 20 of them fit into two lines of the ribbon */
+.filters #f-types.flow .chip { padding: 2px 6px; font-size: 12px; gap: 3px; margin: -3px -9px -3px 0; }
+.filters #f-types.flow .chip.small { padding: 2px 6px; }
 .filters #f-types.flow legend { display: inline-flex; align-items: center; padding: 0; float: none; }
 @media (min-width: 900px) and (min-height: 640px) {
   .sticky-top { position: sticky; top: 0; z-index: 30; box-shadow: 0 1px 0 var(--border); }
