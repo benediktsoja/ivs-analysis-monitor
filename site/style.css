@@ -110,6 +110,7 @@ table.compact th { white-space: normal; vertical-align: bottom; }
 td.wrap, th.wrap { white-space: normal; text-align: left; }
 td.wrap { min-width: 10em; }
 #iops-acs td.wrap { width: 100%; }
+#iops-acs th:not(.wrap) { white-space: nowrap; }
 th { color: var(--ink-2); font-weight: 600; }
 th[aria-sort] { cursor: pointer; }
 /* Performance evolution: three panels of sparkline tables */
