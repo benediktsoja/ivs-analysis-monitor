@@ -180,6 +180,7 @@ be traceable to real events.
 | AC combined (in time, not combined) | 4 % | 8 % | binomial (was 21 % / 18 %); problems: ACs repeatedly left out |
 | Station data yield | 3 % | 6 % | problems: stations down (median yield 0) |
 | Intensive sessions: AC spread, median vs C04 | 1–4 % | 0.3–1 % | per all sessions |
+| Intensive formal error, latest 5 sessions of a station / programme vs the programme's usual level | 3.2 % / 4.6 % | 1.2 % / 0.7 % | thresholds ×2 / ×3; reacts within days (the event of 26 Nov 2026, Wettzell 20 m: ×2.4 on the second bad session, ×3.4 on the third) |
 | Intensive latency (SINEX at OPAR) | 22 % | 4 % | the checks are the GSFC/USNO slowdown (~20 h → ~50 h) in 2024-25 |
 | Intensive stations: removed | 0 % | 7 % | stations off for weeks |
 | Baseline repeatability at 6000 km, AC (recent / earlier) | 2.4 % | 0.1–1 % | fitted curve per AC; thresholds ×1.5 / ×1.8 |

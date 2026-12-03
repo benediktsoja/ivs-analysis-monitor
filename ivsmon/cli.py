@@ -137,12 +137,16 @@ def cmd_build(cfg, args) -> int:
         logging.warning("build: no C04 file, C04 comparison skipped")
 
     from .parsers import finals as finals_mod
-    refs = {}
+    refs, finals_pred = {}, None
     for _, fname in _targets(cfg, "finals"):
         path = args.data / "finals" / fname
         if path.exists():
             try:
                 refs["FINALS"] = finals_mod.read(path)
+                try:  # with predictions: only for the AC-against-AC comparison of the newest Intensives
+                    finals_pred = finals_mod.read(path, predictions=True)
+                except (OSError, ValueError, IndexError):
+                    finals_pred = None
                 break
             except (OSError, ValueError, IndexError) as e:
                 logging.warning("build: %s: %s", path, e)
@@ -162,7 +166,7 @@ def cmd_build(cfg, args) -> int:
     from . import intensives
     master = intensives.load_master(cfg, args.data / "ivscc_intensives")
     irecs = intensives.load(cfg, args.data / "eopi", start)
-    irows = intensives.residuals(irecs, cfg, c04, refs)
+    irows = intensives.residuals(irecs, cfg, c04, refs, pred=finals_pred)
     ipay = intensives.payload(irows, cfg, intensives.master_payload(cfg, master, start))
     from . import latency
     im = ipay.get("master") or {"code": [], "mjd": [], "hours": []}

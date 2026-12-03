@@ -72,7 +72,15 @@ def load(cfg: Config, folder: Path, min_mjd: float) -> list[eop.EopRecord]:
     return records
 
 
-def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: dict[str, C04]) -> list[eop.Residual]:
+def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: dict[str, C04],
+              pred: C04 | None = None) -> list[eop.Residual]:
+    """AC − C04 / finals (absolute), and the relative comparisons of the ACs within a session:
+    "MED" (AC minus the median of the other ACs) and, for sessions that neither C04 nor the rapid
+    finals series cover yet, "REL" (AC minus the median of all ACs, what the AC spread is
+    computed from). `pred` (finals with predictions) serves those newest sessions as the
+    reference that removes the epoch differences between the ACs: its error is common to all ACs
+    of a session and cancels, so the relative comparisons exist for the newest sessions as well
+    (the absolute ones do not)."""
     out = eop.residuals(records, cfg, c04, refs, type_of=cfg.intensive_type)
     out = [r for r in out if r.param == "ut1" and r.ref != "IVS"]
     # UT1-UTC changes by ~1 ms/day, so the ACs (whose epochs differ by minutes, and by days for a
@@ -80,7 +88,8 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
     # One reference per session (C04 if it covers every AC epoch of the session, else the one
     # covering the most): mixing C04 and finals2000A in one session would add their difference
     # (~20 µs) to the AC differences.
-    series = [x for x in (c04, refs.get("FINALS")) if x is not None]
+    series = [x for x in (c04, refs.get("FINALS"), pred) if x is not None]
+    pred_k = len(series) - 1 if pred is not None else None
     ut1 = np.array([r.values["ut1"] for r in records])
     epochs = np.array([r.mjd for r in records])
     per_ref = [ut1 - ref.interpolate(epochs, "ut1") for ref in series] or [ut1.copy()]  # no reference: raw
@@ -92,9 +101,19 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
     for recs in by_session.values():
         idx = [pos[id(r)] for r in recs]
         cover = [int(np.isfinite(d[idx]).sum()) for d in per_ref]
-        best = per_ref[int(np.argmax(cover))]  # first maximum: C04 when it covers as many
+        which = int(np.argmax(cover))  # first maximum: C04 when it covers as many
+        best = per_ref[which]
         for r, k in zip(recs, idx):
             delta[id(r)] = float(best[k])
+        if pred_k is not None and which == pred_k:  # only the prediction-including series covers it
+            fin = [delta[id(r)] for r in recs if np.isfinite(delta[id(r)])]
+            if len(fin) >= 2:
+                c = float(np.median(fin))
+                for r in recs:
+                    if np.isfinite(delta[id(r)]):
+                        f = r.sigmas["ut1"]
+                        out.append(eop.Residual(r.ac, "REL", "ut1", r.session, r.mjd,
+                                                (delta[id(r)] - c) * eop.TO_DISPLAY, f * eop.TO_DISPLAY, f * eop.TO_DISPLAY))
     for recs in by_session.values():
         for r in recs:
             if not np.isfinite(delta[id(r)]):

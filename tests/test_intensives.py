@@ -121,3 +121,101 @@ def test_median_reference_different_epochs():
     med = {r.ac: r.v for r in intensives.residuals(recs, cfg, c04, {}) if r.ref == "MED"}
     assert med["usno"] == pytest.approx(20.0, abs=0.5)   # an hour apart would be ~40 µs with raw values
     assert med["gsfc"] == pytest.approx(0.0, abs=0.5)    # a mislabelled epoch (5 days) is harmless
+
+
+def test_finals_with_predictions_keeps_ut1_p_rows():
+    f = finals.read(DATA / "finals_sample.txt", predictions=True)
+    assert f.mjd.max() >= 61330                     # the P rows are kept (relative comparisons only)
+    assert finals.read(DATA / "finals_sample.txt").mjd.max() < 61300
+
+
+def test_newest_sessions_compared_among_acs_without_reference():
+    """Sessions beyond C04 and the rapid finals: AC-against-AC (MED) and REL values exist, from
+    the series with predictions; a constant prediction error cancels."""
+    cfg = config.load()
+    mjd = np.arange(61300, 61400, 1.0)
+    rate = -1.6e-3                                   # s/day, like the real UT1 drift
+
+    from ivsmon.parsers.c04 import C04
+    cfg = config.load()
+    # ccivs stores C04 minus AC: +100 µas means AC − C04 = −100 µas
+    (tmp_path / "plotly_BKG.c04.xpol").write_text("MJD;date;year;residual;sigma;session\n61000.5;x;x;100.0;30.0;vo6001\n")
+    days = np.arange(60990.0, 61011.0)
+    flat = lambda v: {"xpol": np.full(days.shape, v)}
+    c04 = C04(mjd=days, values=flat(0.1), errors=flat(10e-6))
+    fin = C04(mjd=days, values=flat(0.1 + 40e-6), errors=flat(20e-6))   # finals 40 µas above C04
+    rows = {r.ref: r for r in vgos.residuals(tmp_path, cfg, c04, {"FINALS": fin})}
+    assert rows["C04"].v == pytest.approx(-100.0)
+    assert rows["FINALS"].v == pytest.approx(-140.0)
+    assert rows["FINALS"].e == pytest.approx(np.hypot(np.sqrt(30.0**2 - 10.0**2), 20.0))
+
+
+def test_vgos_formal_errors_from_three_sigmas(tmp_path):
+    """σ_IVS and σ_AC follow exactly from the AC − IVS, AC − C04 and IVS − C04 sigmas."""
+    from ivsmon import vgos
+    cfg = config.load()
+    s_ac, s_ivs, s_c04 = 30.0, 10.0, 45.0
+    line = lambda sig: f"MJD;date;year;residual;sigma;session\n61000.5;x;x;0.0;{sig};vo6001\n"
+    (tmp_path / "plotly_BKG.xpol").write_text(line(np.hypot(s_ac, s_ivs)))
+    (tmp_path / "plotly_BKG.c04.xpol").write_text(line(np.hypot(s_ac, s_c04)))
+    (tmp_path / "plotly_COMBI.c04.xpol").write_text(line(np.hypot(s_ivs, s_c04)))
+    f = {(r.ac, r.ref): r.f for r in vgos.residuals(tmp_path, cfg, None)}
+    assert f[("bkg", "IVS")] == pytest.approx(s_ac, rel=1e-6)
+    assert f[("ivs", "C04")] == pytest.approx(s_ivs, rel=1e-5)
+
+
+def test_median_reference_different_epochs():
+    """ACs at different epochs: compared as AC − C04 at their own epoch (UT1 drifts ~1 ms/day)."""
+    from ivsmon.parsers.c04 import C04
+    cfg = config.load()
+    days = np.arange(61310.0, 61330.0)
+    drift = -1e-3  # s/day
+    from ivsmon.parsers.zonal import ut1_zonal
+    truth = lambda m: 0.05 + drift * (m - 61310) + ut1_zonal(m)[0]   # UT1 with zonal tides, as C04
+    c04 = C04(mjd=days, values={"ut1": np.array([truth(m) for m in days])}, errors={"ut1": np.full(days.shape, 1e-5)})
+    recs = [eop.EopRecord(ac, "i26279", m, {"ut1": truth(m) + off}, {"ut1": 1e-5})
+            for ac, m, off in [("usno", 61319.75, 20e-6), ("vie", 61319.80, 0.0), ("bkg", 61319.70, 0.0), ("gsfc", 61314.75, 0.0)]]
+    med = {r.ac: r.v for r in intensives.residuals(recs, cfg, c04, {}) if r.ref == "MED"}
+    assert med["usno"] == pytest.approx(20.0, abs=0.5)   # an hour apart would be ~40 µs with raw values
+    assert med["gsfc"] == pytest.approx(0.0, abs=0.5)    # a mislabelled epoch (5 days) is harmless
+
+
+def test_finals_with_predictions_keeps_ut1_p_rows():
+    f = finals.read(DATA / "finals_sample.txt", predictions=True)
+    assert f.mjd.max() >= 61330                     # the P rows are kept (relative comparisons only)
+    assert finals.read(DATA / "finals_sample.txt").mjd.max() < 61300
+
+
+def test_newest_sessions_compared_among_acs_without_reference():
+    """Sessions beyond C04 and the rapid finals: AC-against-AC (MED) and REL values exist, from
+    the series with predictions; a constant prediction error cancels."""
+    cfg = config.load()
+    mjd = np.arange(61300, 61400, 1.0)
+    rate = -1.6e-3                                   # s/day, like the real UT1 drift
+
+    def series(offset, end):
+        k = mjd <= end
+        return finals.C04(mjd=mjd[k], values={"ut1": 0.0 + rate * (mjd[k] - 61300) + offset, **{p: np.zeros(k.sum()) for p in ("xpol", "ypol", "dx", "dy")}},
+                          errors={p: np.full(k.sum(), 1e-6) for p in ("ut1", "xpol", "ypol", "dx", "dy")}) if hasattr(finals, "C04") else None
+
+    from ivsmon.parsers.c04 import C04
+    mk = lambda off, end: C04(mjd=mjd[mjd <= end], values={p: (rate * (mjd[mjd <= end] - 61300) + off if p == "ut1" else np.zeros((mjd <= end).sum())) for p in ("xpol", "ypol", "ut1", "dx", "dy")},
+                              errors={p: np.full((mjd <= end).sum(), 1e-6) for p in ("xpol", "ypol", "ut1", "dx", "dy")})
+    rapid = mk(0.0, 61330)                           # rapid ends 61330
+    pred = mk(2e-4, 61399)                           # predictions carry a constant 200 µs error
+    t = 61350.75                                     # session after the rapid series
+    true = rate * (t - 61300)
+    rec = lambda ac, dv, dt=0.0: eop.EopRecord(ac, "i26350", t + dt, {"ut1": true + rate * dt + dv}, {"ut1": 2e-5})
+    recs = [rec("usno", 3e-5), rec("vie", 0.0, 0.002), rec("bkg", 1e-5), rec("gsfc", -4e-5, -0.001)]
+    rows = intensives.residuals(recs, cfg, rapid, {"FINALS": rapid}, pred=pred)
+    assert not [r for r in rows if r.ref in ("C04", "FINALS")]       # no absolute comparison
+    med = {r.ac: r.v for r in rows if r.ref == "MED"}
+    rel = {r.ac: r.v for r in rows if r.ref == "REL"}
+    assert set(med) == set(rel) == {"usno", "vie", "bkg", "gsfc"}
+    assert med["usno"] == pytest.approx(30 - np.median([0, 10, -40]), abs=0.01)   # µs; the 200 µs prediction error cancels
+    assert rel["usno"] - rel["vie"] == pytest.approx(30.0, abs=0.01)
+    # a covered session gets no REL rows
+    t2 = 61310.5
+    rec2 = lambda ac, dv: eop.EopRecord(ac, "i26340", t2, {"ut1": rate * (t2 - 61300) + dv}, {"ut1": 2e-5})
+    rows2 = intensives.residuals([rec2("usno", 1e-5), rec2("vie", 0.0), rec2("bkg", -1e-5)], cfg, rapid, {"FINALS": rapid}, pred=pred)
+    assert not [r for r in rows2 if r.ref == "REL"] and [r for r in rows2 if r.ref == "MED"]

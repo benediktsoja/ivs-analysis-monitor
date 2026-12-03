@@ -1192,6 +1192,12 @@
   ];
   const INT_REFS = [["C04", "UT1 vs C04", "IERS 20u24 C04"], ["FINALS", "UT1 vs finals2000A", "USNO finals2000A"], ["MED", "UT1 vs other ACs", "median of the other ACs"]];
 
+  // Formal errors of the Intensive UT1 (median over the ACs per session): the latest FE_K sessions
+  // of a station or programme against the usual level of their programmes (the two years before the
+  // recent window); ! / ✕ from these ratios. Backtest 2024-26 on normal data (windows ending before
+  // 26 Nov 2026): 3.2 % check / 1.2 % problem per station, 4.6 % / 0.7 % per programme.
+  const FE = [2.0, 3.0], FE_K = 5, FE_MIN = 3;
+
   // Robust spread of the AC values of one session (two ACs: |a − b| / √2).
   const acSpread = (v) => {
     if (v.length < 2) return NaN;
@@ -1217,21 +1223,33 @@
 
     // Per session: which ACs delivered, AC values vs C04 (for spread and median).
     const byAc = new Map(acs.map((a) => [a.key, new Set()]));
-    const vals = new Map(), valsF = new Map();  // session index -> [AC − C04], [AC − finals2000A]
+    // session index -> [AC − C04], [AC − finals2000A], and for the newest sessions, which no reference
+    // covers yet, [AC − median of the ACs] (same spread: it does not depend on the reference)
+    const vals = new Map(), valsF = new Map(), valsR = new Map();
+    const fAc = new Map();  // session index -> Map(AC -> its UT1 formal error)
     for (const s of eopi.series) {
       if (!byAc.has(s.ac)) continue;
       for (let k = 0; k < s.i.length; k++) {
         byAc.get(s.ac).add(s.i[k]);
-        const into = s.ref === "C04" ? vals : s.ref === "FINALS" ? valsF : null;
+        const into = s.ref === "C04" ? vals : s.ref === "FINALS" ? valsF : s.ref === "REL" ? valsR : null;
         if (into && s.v[k] !== null) { if (!into.has(s.i[k])) into.set(s.i[k], []); into.get(s.i[k]).push(s.v[k]); }
+        if (s.f && s.f[k] !== null && s.f[k] > 0) {
+          if (!fAc.has(s.i[k])) fAc.set(s.i[k], new Map());
+          if (!fAc.get(s.i[k]).has(s.ac)) fAc.get(s.i[k]).set(s.ac, s.f[k]);
+        }
       }
     }
     const spreadOf = (si) => {
-      const c = vals.get(si) || [];
-      return c.length >= 2 ? acSpread(c) : acSpread(valsF.get(si) || []);
+      for (const m of [vals, valsF, valsR]) { const c = m.get(si) || []; if (c.length >= 2) return acSpread(c); }
+      return NaN;
     };
     const nDel = new Map();
     for (const set of byAc.values()) for (const i of set) nDel.set(i, (nDel.get(i) || 0) + 1);
+    // Sessions newer than the rapid references (C04, finals): only compared among the ACs.
+    let refEnd = -Infinity;
+    for (const si of new Set([...vals.keys(), ...valsF.keys()])) refEnd = Math.max(refEnd, S.mjd[si]);
+    const newer = [...valsR.keys()].filter((si) => S.mjd[si] > refEnd && types.has(S.type[si])).length;
+    if (newer) $("idash-window").textContent += ` · ${newer} sessions after ${d(refEnd)} (end of the rapid C04 / finals series) are compared among the ACs only`;
 
     // ---- Combined product: median of the AC solutions per session (no IVS Intensive combination)
     {
@@ -1403,6 +1421,25 @@
 
     // ---- Programmes (master schedule)
     const code2s = new Map(S.code.map((c, i) => [c, i]));
+    // ---- Formal errors: the AC-independent signal of a degraded station or session. It needs no
+    // reference (so it covers the newest sessions) and is judged on the latest FE_K sessions against
+    // the programme's usual level: a bad week would vanish in a median over the whole window.
+    const sigOf = (si) => { const m = fAc.get(si); return m && m.size >= 2 ? median([...m.values()]) : NaN; };
+    const sigM = (i) => { const si = code2s.get(M.code[i]); return si === undefined ? NaN : sigOf(si); };
+    const progSig = new Map();
+    for (const t of new Set(M.type)) {
+      const v = [];
+      for (let i = 0; i < M.code.length; i++) if (M.type[i] === t && M.mjd[i] >= w.priorFrom && M.mjd[i] < w.from) { const x = sigM(i); if (Number.isFinite(x)) v.push(x); }
+      if (v.length >= MIN_PRIOR) progSig.set(t, median(v));
+    }
+    const feCell = (list, label) => {
+      const rows = list.filter((i) => live(i) && progSig.has(M.type[i]) && Number.isFinite(sigM(i))).sort((a, b) => M.mjd[a] - M.mjd[b]).slice(-FE_K);
+      if (rows.length < FE_MIN) return { status: "none", text: "–", why: [`fewer than ${FE_MIN} recent sessions with AC solutions to compare with the programme's usual level`] };
+      const q = rows.map((i) => sigM(i) / progSig.get(M.type[i])), qm = median(q);
+      return { status: qm >= FE[1] ? "bad" : qm >= FE[0] ? "warn" : "good", text: `×${qm.toFixed(2)}`,
+        why: [`${label}: formal error of the latest ${rows.length} sessions ×${qm.toFixed(2)} the usual level of their programmes (! from ×${FE[0]}, ✕ from ×${FE[1]})`,
+          ...rows.map((i, j) => `${M.code[i].toUpperCase()} ${d(M.mjd[i])}: ${sigM(i).toFixed(1)} µs (×${q[j].toFixed(2)} of ${progSig.get(M.type[i]).toFixed(1)} µs)`).reverse()] };
+    };
     const pcounts = {};
     const progRows = f.types.map((t) => {
       const idx = [];
@@ -1431,6 +1468,7 @@
       const s1 = spr(rec), s0 = spr(pri), q = s1 / s0;
       cells.push(Number.isFinite(q) ? { status: pri.length < MIN_PRIOR ? "none" : q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good", text: `×${q.toFixed(2)}`,
         why: [`median AC spread per session ${fmt(s1, 1)} µs vs ${fmt(s0, 1)} µs before`] } : { status: "none", text: "–", why: ["fewer than two AC solutions per session"] });
+      cells.push(feCell(rec, t));
       const overall = worst(cells.map((c) => c.status));
       pcounts[overall] = (pcounts[overall] || 0) + 1;
       const tr = document.createElement("tr");
@@ -1442,7 +1480,8 @@
       return tr;
     }).filter(Boolean);
     table("idash-prog", [["Programme"], ["Status"], ["Sessions", "Held in the recent window (cancelled or failed in brackets)"],
-      ["Correlated"], ["With solution"], ["ACs per session"], ["AC spread", "Median robust spread of the AC UT1 values per session, relative to before"]], progRows);
+      ["Correlated"], ["With solution"], ["ACs per session"], ["AC spread", "Median robust spread of the AC UT1 values per session, relative to before"],
+      ["Formal error", `Median UT1 formal error of the latest ${FE_K} sessions relative to the usual level of the programme`]], progRows);
     tiles("idash-prog-tiles", pcounts, "programmes");
 
     // ---- Stations (master schedule + AC values of their sessions)
@@ -1481,6 +1520,7 @@
             why: [`removed from ${e.rmRec} of ${e.rmRec + e.rec.length} scheduled sessions (${Math.round(100 * r0)} % before)`] },
           ratioCell(e, offOf, "|median of the ACs − C04|"),
           ratioCell(e, sprOf, "AC spread"),
+          feCell(e.rec, nm(c)),
         ];
         const overall = worst(cells.map((x) => x.status));
         scounts[overall] = (scounts[overall] || 0) + 1;
@@ -1496,7 +1536,8 @@
       table("idash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Held in the recent window"], ["Programmes"],
         ["Removed", "Removed from scheduled sessions in the recent window"],
         ["UT1 vs C04", "Median |median of the ACs − C04| of the station's sessions, recent vs before"],
-        ["AC spread", "Median spread of the AC values of the station's sessions, recent vs before"]], srows.map((r) => r.tr));
+        ["AC spread", "Median spread of the AC values of the station's sessions, recent vs before"],
+        ["Formal error", `Median UT1 formal error of the station's latest ${FE_K} sessions relative to the usual level of their programmes`]], srows.map((r) => r.tr));
       tiles("idash-sta-tiles", scounts, "stations");
       idle.sort((p, q) => q[1] - p[1]);
       $("idash-sta-idle").textContent = idle.length ? "Not in the recent window (last session): " + idle.map(([c, m]) => `${nm(c)} (${Math.round(w.today - m)} d)`).join(", ") + "." : "";
@@ -1511,9 +1552,10 @@
       if (!types.has(M.type[i]) || M.mjd[i] < w.priorFrom || M.mjd[i] > today) continue;
       const si = code2s.get(M.code[i]);
       const v = si !== undefined ? refVals.get(si) || [] : [];
-      const m = { spread: si !== undefined ? spreadOf(si) : NaN, off: v.length >= 2 ? Math.abs(median(v)) : NaN };
+      const m = { spread: si !== undefined ? spreadOf(si) : NaN, off: v.length >= 2 ? Math.abs(median(v)) : NaN, sig: si !== undefined ? sigOf(si) : NaN };
       if (M.mjd[i] < w.from) {
-        if (!pri.has(M.type[i])) pri.set(M.type[i], { spread: [], off: [] });
+        if (!pri.has(M.type[i])) pri.set(M.type[i], { spread: [], off: [], sig: [] });
+        if (Number.isFinite(m.sig)) pri.get(M.type[i]).sig.push(m.sig);
         if (Number.isFinite(m.spread)) pri.get(M.type[i]).spread.push(m.spread);
         if (Number.isFinite(m.off)) pri.get(M.type[i]).off.push(m.off);
       } else cand.push({ i, si, v, m });
@@ -1535,9 +1577,11 @@
       const off = { status: pgrade(m.off, p && p.off), text: Number.isFinite(m.off) ? `${median(v) >= 0 ? "+" : "−"}${m.off.toFixed(1)} µs` : "–",
         why: [Number.isFinite(m.off) ? `median of the ACs minus ${refLbl}; ${M.type[i]} before: median |·| ${fmt(median(p ? p.off : []), 1)}, 97.5 % ${fmt(quant(p ? p.off : [], 0.975), 1)} µs` : "no C04 yet or fewer than two AC solutions"] };
       if (!Number.isFinite(m.off) && n >= 2) off.text = `no ${refLbl} yet`;
-      const cells = [proc, nCell, sp, off];
+      const sg = { status: pgrade(m.sig, p && p.sig), text: Number.isFinite(m.sig) ? `${m.sig.toFixed(1)} µs` : "–",
+        why: [Number.isFinite(m.sig) ? `median UT1 formal error of the ACs; ${M.type[i]} before: median ${fmt(median(p ? p.sig : []), 1)}, 97.5 % ${fmt(quant(p ? p.sig : [], 0.975), 1)} µs` : "fewer than two AC solutions"] };
+      const cells = [proc, nCell, sp, sg, off];
       const overall = worst(cells.map((c) => c.status));
-      return { i, cells, overall, has: n > 0 || Number.isFinite(m.spread) || Number.isFinite(m.off) };
+      return { i, cells, overall, has: n > 0 || Number.isFinite(m.spread) || Number.isFinite(m.off) || Number.isFinite(m.sig) };
     }).sort((p, q) => M.mjd[q.i] - M.mjd[p.i]);
     const flagged = sessRows.filter((r) => RANK[r.overall] >= RANK.warn);
     // The latest sessions that already have AC solutions (the newest ones are mostly still empty) and every flagged one.
@@ -1546,7 +1590,7 @@
     const keep = sessRows.filter((r) => RANK[r.overall] >= RANK.warn || (r.has && nWith++ < SES_LATEST));
     const show = keep.length > SES_MAX ? keep.slice(0, SES_MAX) : keep;
     table("idash-ses", [["Session"], ["Programme"], ["Date"], ["Stations"], ["Status"], ["Processing", "Furthest step in the master schedule"],
-      ["ACs", "AC solutions"], ["AC spread", "Spread of the AC UT1 values"], [`Median vs ${refLbl}`, `Median of the AC values minus ${refKey === "C04" ? "C04" : "USNO finals2000A"}`]],
+      ["ACs", "AC solutions"], ["AC spread", "Spread of the AC UT1 values"], ["Formal error", "Median UT1 formal error of the ACs"], [`Median vs ${refLbl}`, `Median of the AC values minus ${refKey === "C04" ? "C04" : "USNO finals2000A"}`]],
     show.map((r) => {
       const i = r.i, tr = document.createElement("tr");
       const t = (x) => { const td = document.createElement("td"); td.textContent = x; return td; };
@@ -1559,7 +1603,7 @@
     }));
     $("idash-ses-note").textContent = `${show.length} of ${sessRows.length} sessions in the window are listed: the latest ${SES_LATEST} with AC solutions and the ${flagged.length} flagged` +
       (keep.length > SES_MAX ? ` (the newest ${SES_MAX})` : "") + `; ${sessRows.filter((r) => !r.has).length} have no AC solution yet. ` +
-      `AC spread and median vs ${refLbl} are compared with the same programme in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
+      `AC spread, formal error and median vs ${refLbl} are compared with the same programme in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
       `processing ! when not correlated three weeks after the session; ACs ! when no AC solution 30 days after a correlated session; stations in brackets were removed from the schedule.`;
   }
 

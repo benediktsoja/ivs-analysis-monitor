@@ -2,7 +2,9 @@
 
 Fixed-width format (readme.finals2000A): MJD, then for polar motion, UT1-UTC and the
 celestial pole offsets dX/dY a flag (I = IERS rapid solution, P = prediction) followed by
-value and error. Only rapid (I) values are kept, never predictions. Returns a ``C04`` object
+value and error. Only rapid (I) values are kept by default; with ``predictions=True`` the UT1
+predictions (P) are kept as well, for relative comparisons only (a prediction error is common to
+everything compared at the same epoch and cancels in differences). Returns a ``C04`` object
 (same units: arcsec and seconds) so it can be used as a reference exactly like C04.
 """
 
@@ -22,7 +24,7 @@ def _num(s: str) -> float:
     return float(s) if s else np.nan
 
 
-def read(path: Path | str) -> C04:
+def read(path: Path | str, predictions: bool = False) -> C04:
     mjd, vals, errs = [], {k: [] for k in ("xpol", "ypol", "ut1", "dx", "dy")}, {k: [] for k in ("xpol", "ypol", "ut1", "dx", "dy")}
     for line in Path(path).read_text().splitlines():
         if len(line) < 79:
@@ -32,7 +34,7 @@ def read(path: Path | str) -> C04:
         except ValueError:
             continue
         pm, ut, nut = line[16], line[57], line[95] if len(line) > 95 else " "
-        if ut != "I":  # no rapid UT1 yet: predictions from here on
+        if ut != "I" and not (predictions and ut == "P"):  # no rapid UT1 yet: predictions from here on
             continue
         mjd.append(m)
         rapid_pm = pm == "I"
