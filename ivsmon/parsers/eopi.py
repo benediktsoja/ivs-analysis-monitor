@@ -39,6 +39,7 @@ def read(path: Path | str, ac: str, min_mjd: float = 0.0) -> list[EopRecord]:
     path = Path(path)
     opener = gzip.open if path.suffix == ".gz" else open
     best: dict[str, EopRecord] = {}
+    nob: dict[str, int] = {}
     with opener(path, "rt", errors="replace") as fh:
         for line in fh:
             if not line.strip() or line[0] in "#%+-":
@@ -57,14 +58,22 @@ def read(path: Path | str, ac: str, min_mjd: float = 0.0) -> list[EopRecord]:
             if not sig > 0:
                 sig = np.nan
             # The session code follows nObs; OPA files have one correlation column fewer.
-            code = next((t.lower() for t in p[12:20] if t[:1].isalpha() and t.upper() not in ("NA", "NAN")), None)
-            if code is None:
+            k = next((i for i in range(12, min(20, len(p))) if p[i][:1].isalpha() and p[i].upper() not in ("NA", "NAN")), None)
+            if k is None:
                 continue
+            code = p[k].lower()
+            try:
+                nobs = int(p[k - 1])
+            except ValueError:
+                nobs = 0
             rec = EopRecord(ac=ac, session=code, mjd=mjd, values={"ut1": ut1}, sigmas={"ut1": sig})
-            # A few files list a session twice (two solutions): keep the more precise one.
+            # Some files list a session more than once: VGOS Intensives with the solution of all
+            # baselines plus one per baseline (GSI), or two solutions. Keep the one with the most
+            # observations (the whole session), then the more precise one.
             old = best.get(code)
-            if old is None or (np.isfinite(sig) and not old.sigmas["ut1"] <= sig):
+            if old is None or nobs > nob[code] or (nobs == nob[code] and np.isfinite(sig) and not old.sigmas["ut1"] <= sig):
                 best[code] = rec
+                nob[code] = nobs
     return list(best.values())
 
 

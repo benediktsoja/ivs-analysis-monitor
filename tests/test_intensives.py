@@ -219,3 +219,21 @@ def test_newest_sessions_compared_among_acs_without_reference():
     rec2 = lambda ac, dv: eop.EopRecord(ac, "i26340", t2, {"ut1": rate * (t2 - 61300) + dv}, {"ut1": 2e-5})
     rows2 = intensives.residuals([rec2("usno", 1e-5), rec2("vie", 0.0), rec2("bkg", -1e-5)], cfg, rapid, {"FINALS": rapid}, pred=pred)
     assert not [r for r in rows2 if r.ref == "REL"] and [r for r in rows2 if r.ref == "MED"]
+
+
+def test_eopi_vgos_session_listed_per_baseline():
+    # GSI VGOS-INT files: the solution of all baselines (186 obs) and one per baseline (93 obs each)
+    # with the same session code; the whole-session solution must win, not the most precise line
+    got = {r.session: r for r in eopi.read(DATA / "eopi" / "gsi2026a.eopi", "gsi")}
+    assert got["c26347"].sigmas["ut1"] == pytest.approx(1.2e-5)
+    assert got["c26346"].sigmas["ut1"] == pytest.approx(4.3e-6)
+    assert len(got) == 3
+
+
+def test_latest_version_by_year_not_name(monkeypatch):
+    # gsi2026a replaces gsiint2d although "gsiint2d" sorts after "gsi2026a"
+    links = [(f"u/{n}", n) for n in ["gsiint2d.eopi.gz", "gsi2026a.eopi.gz", "bkg2025b.eopi.gz"]]
+    monkeypatch.setattr("ivsmon.fetch._links", lambda client, page, pattern: links)
+    got = [n for _, n in targets({"index": "x", "pattern": ".", "latest_per": "^([a-z]{3})"})]
+    assert got == ["bkg2025b.eopi.gz", "gsi2026a.eopi.gz"]
+    assert [f.name for f in intensives.newest_files(DATA / "eopi")][-1].startswith("usn")

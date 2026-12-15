@@ -11,6 +11,7 @@ import numpy as np
 
 from . import eop
 from .config import Config
+from .fetch import version_key
 from .parsers import eopi
 from .parsers.c04 import C04
 
@@ -23,7 +24,7 @@ def newest_files(folder: Path) -> list[Path]:
     newest: dict[str, Path] = {}
     for f in sorted(folder.glob("*.eopi*")):
         key = eopi.ac_from_filename(f.name)
-        if key not in newest or f.name > newest[key].name:
+        if key not in newest or version_key(f.name) > version_key(newest[key].name):
             newest[key] = f
     return sorted(newest.values())
 

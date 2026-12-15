@@ -1,0 +1,19 @@
+%=IVS-EOP 3.1 GSI 2026-12-15T07:53:41 GSI 2003-04-12T08:00:30 2026-12-13T11:59:57 UTC R
++HEADER
+-HEADER 
++DATA
+# All fields are in free format separated by blanks.                   
+# If a parameter was not estimated a filler NA is placed.  
+#    1            2         3          4         5       6       7         8         9          10        11        12        13        14        15        16       17      18      19       20        21        22        23        24        25        26        27        28        29        30             31   
+#   epoch       xPol      yPol       dUT1      dPsi    dEps    sig_xP    sig_yP    sig_UT    sig_dPsi  sig_dEps    wRMS    cor_xPyP  cor_xPUT  cor_yPUT  cor_dPdE   Nobs   SessID   Span    xPolR     yPolR      LOD      dPsiR     dEpsR    sig_xPR   sig_yPR   sig_LOD   sig_dPsi  sig_dEpsR  Network  
+#   [MJD]       [as]      [as]       [s]       [mas]   [mas]   [as]      [as]      [s]       [mas]     [mas]       [ps]    [-]       [-]       [-]       [-]        [-]    [-]      [h]     [as/d]    [as/d]     [s]      [mas/d]   [mas/d]  [as/d]    [as/d]    [s]       [mas/d]   [mas/d]    [-]
+52741.333681     NA        NA      -.3502086    NA      NA       NA        NA     0.0000041     NA        NA        4.34      NA        NA        NA        NA       15    k03102   0.86      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Ts-Wz          
+61386.499919     NA        NA      -.1015434    NA      NA       NA        NA     0.0000043     NA        NA       39.03      NA        NA        NA        NA      183    c26346   0.98      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Is-Oe-Ow       
+61386.499919     NA        NA      -.1015435    NA      NA       NA        NA     0.0000062     NA        NA       39.69      NA        NA        NA        NA       93    c26346   0.98      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Is-Oe          
+61386.499919     NA        NA      -.1015428    NA      NA       NA        NA     0.0000048     NA        NA       30.69      NA        NA        NA        NA       90    c26346   0.98      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Is-Ow          
+61387.499965     NA        NA      -.1022610    NA      NA       NA        NA     0.0000120     NA        NA      105.41      NA        NA        NA        NA      186    c26347   0.98      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Is-Oe-Ow       
+61387.499965     NA        NA      -.1022599    NA      NA       NA        NA     0.0000117     NA        NA       72.05      NA        NA        NA        NA       93    c26347   0.98      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Is-Oe          
+61387.499965     NA        NA      -.1022615    NA      NA       NA        NA     0.0000197     NA        NA      121.42      NA        NA        NA        NA       93    c26347   0.98      NA        NA        NA        NA        NA        NA        NA        NA        NA        NA      Is-Ow          
+-DATA 
+%IVS-EOP 3.1 END
+

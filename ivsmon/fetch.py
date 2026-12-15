@@ -103,7 +103,7 @@ def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
             for url, fname in links:
                 m = rx.search(fname)
                 key = m.group(1) if m else fname
-                if key not in newest or fname > newest[key][1]:
+                if key not in newest or version_key(fname) > version_key(newest[key][1]):
                     newest[key] = (url, fname)
             links = sorted(newest.values(), key=lambda t: t[1])
         out += links
@@ -111,6 +111,13 @@ def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
 
 
 RECHECK_DAYS = 30  # final files are still re-checked once in this many days (late revisions)
+
+
+def version_key(name: str) -> tuple:
+    """Sort key of versioned series names: the year in the name first (gsi2026a is newer than the
+    old gsiint2d, which a plain name comparison would rank the other way round), then the name."""
+    m = re.search(r"(?<!\d)(\d{4})(?!\d)", name)
+    return (int(m.group(1)) if m else 0, name)
 
 
 def _http_date(value: str) -> datetime | None:
