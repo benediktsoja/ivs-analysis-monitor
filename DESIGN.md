@@ -162,7 +162,7 @@ implemented.
 - C04 takes its nutation largely from the IVS combination, so dX/dY of the check combination against C04 are not comparable
   with those of the IVS row (WRMS 20-30 µas against 6-9 µas for the same period).
 - Example, R1/R4 2026 against C04 (WRMS, µas / µs): x pole 102/128 (check, R1/R4) against 119/138 (IVS), UT1 10.2/10.3 against 11.7/9.9;
-  y pole worse (136/161 against 111/181).
+  y pole mixed (R1 136 against 111, R4 161 against 181). The offsets of the check combination are larger (R1 y pole +84 µas against +43).
 
 ## EOP interpolation
 
