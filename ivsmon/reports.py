@@ -66,6 +66,9 @@ def fetch(cfg: Config, data: Path, budget_minutes: float = 20, delay: float = 0.
             except Exception as exc:  # one unreachable directory must not stop the run
                 log.warning("aux reports: %s: %s", url, exc)
                 continue
+            if resp.status_code not in (200, 404):  # 403, 429, 5xx: an answer about the server, not the session
+                log.warning("aux reports: %s: HTTP %s", url, resp.status_code)
+                continue
             names = [h for h in HREF.findall(resp.text) if _REPORT.match(h)] if resp.status_code == 200 else []
             folder = dest / r["code"]
             for name in names:
@@ -78,7 +81,9 @@ def fetch(cfg: Config, data: Path, budget_minutes: float = 20, delay: float = 0.
                     continue
                 if f.status_code == 200 and f.content.strip():
                     folder.mkdir(exist_ok=True)
-                    (folder / name).write_bytes(f.content)
+                    tmp = folder / (name + ".part")
+                    tmp.write_bytes(f.content)
+                    tmp.replace(folder / name)  # atomic: a killed run leaves no truncated report
                     new += 1
             has_ivs = any(_REPORT.match(n).group(2).upper() == "IVS" for n in names)
             # final once the IVS report is there and revisions are unlikely; sessions that never

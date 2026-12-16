@@ -156,8 +156,14 @@ def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float 
                 st = sinex.read(tmp)
                 if not math.isfinite(st.epoch_mjd):
                     raise ValueError("no session epoch (SOLUTION/EPOCHS missing)")
-            except Exception as exc:  # a file we cannot read will not read better next time
+            except Exception as exc:  # truncated upload / error page: retried in 3 runs, then given up
                 log.warning("trf: %s: %s", c["file"], exc)
+                bad = done.get(".bad", {})
+                key = _extract_name(c) + "|" + c["version"]
+                bad[key] = bad.get(key, 0) + 1
+                done[".bad"] = bad
+                if bad[key] < 3:
+                    continue
                 done[_extract_name(c)] = c["version"]
                 n += 1
                 continue

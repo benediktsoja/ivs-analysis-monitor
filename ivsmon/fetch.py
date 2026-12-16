@@ -97,6 +97,8 @@ def targets(src: dict, client: _Client | None = None) -> list[tuple[str, str]]:
             out.append((url, name + ".html" if url.endswith("/") else name))
     if "index" in src:
         links = _links(client, src["index"], src["pattern"])
+        if not links:  # a changed page layout or an error page with status 200: not "no files"
+            raise RuntimeError(f"no link of {src['index']} matches the pattern")
         if "latest_per" in src:
             # Versioned series (usn2025a, usn2025b, ...): only the newest file per key.
             rx, newest = re.compile(src["latest_per"]), {}
@@ -117,7 +119,10 @@ def version_key(name: str) -> tuple:
     """Sort key of versioned series names: the year in the name first (gsi2026a is newer than the
     old gsiint2d, which a plain name comparison would rank the other way round), then the name."""
     m = re.search(r"(?<!\d)(\d{4})(?!\d)", name)
-    return (int(m.group(1)) if m else 0, name)
+    if m:
+        return (int(m.group(1)), name)
+    m = re.match(r"[a-z]+(\d{2})(?!\d)", name.lower())  # two-digit year after the AC prefix (asi25r1X)
+    return (2000 + int(m.group(1)) if m else 0, name)
 
 
 def _http_date(value: str) -> datetime | None:
@@ -220,9 +225,10 @@ def mirror(name: str, src: dict, dest: Path) -> list[Path]:
     client = _Client(float(src.get("delay", 0.0)))
     min_date = str(src.get("min_date", "")).replace("-", "")
 
-    changed, missing, errors = [], 0, []
+    changed, missing, errors, down, n_targets = [], 0, [], 0, 0
     try:
         for url, fname in targets(src, client):
+            n_targets += 1
             if not _safe_name(fname):
                 continue
             m = re.search(r"(20\d{6})", fname)
@@ -236,16 +242,23 @@ def mirror(name: str, src: dict, dest: Path) -> list[Path]:
                 headers["If-Modified-Since"] = manifest[fname]
             try:  # one bad file must not stop the source
                 resp = client.get(url, headers=headers)
+                down = 0
             except requests.RequestException as exc:
                 errors.append(f"{fname}: {exc}")
+                down += 1
+                if down >= 3:  # the host is down: the remaining files would take ~10 min each to fail
+                    errors.append("source aborted after 3 consecutive connection failures")
+                    break
                 continue
             if resp.status_code == 304:
                 continue
             if resp.status_code == 404:
                 missing += 1
                 continue
-            if resp.status_code != 200 or _looks_wrong(fname, resp.content):
-                errors.append(f"{fname}: HTTP {resp.status_code}" + (" (empty or an HTML page)" if resp.status_code == 200 else ""))
+            shrunk = (fname.lower().endswith((".html", ".htm")) and local.exists()
+                      and len(resp.content) < 0.5 * local.stat().st_size)  # error / maintenance page
+            if resp.status_code != 200 or _looks_wrong(fname, resp.content) or shrunk:
+                errors.append(f"{fname}: HTTP {resp.status_code}" + (" (empty, an HTML page or much smaller than before)" if resp.status_code == 200 else ""))
                 continue
             tmp = local.with_name(local.name + ".part")
             tmp.write_bytes(resp.content)
@@ -259,6 +272,6 @@ def mirror(name: str, src: dict, dest: Path) -> list[Path]:
         log.info("%s: %d listed files not found (404)", name, missing)
     if errors:
         log.warning("%s: %d files not fetched: %s", name, len(errors), "; ".join(errors[:5]))
-        if not changed and len(errors) >= 3:
+        if not changed and (len(errors) >= 3 or len(errors) >= n_targets):  # one-file sources too
             raise RuntimeError(f"{len(errors)} files failed")
     return changed

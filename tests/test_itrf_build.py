@@ -280,6 +280,10 @@ def test_extract_retries_network_errors_but_not_unreadable_or_missing_files(monk
         "1": requests.ConnectionError("reset"),   # transient: tried again next run
         "2": (503,),                              # server error: tried again next run
         "3": (404,),                              # gone for good
-        "4": (200, b"not a sinex file"),          # unreadable: will not read better next time
+        "4": (200, b"not a sinex file"),          # unreadable (truncated upload, error page): 3 runs, then given up
     })
-    assert sorted(done) == ["20260913-r41273_vie.json.gz", "20260914-r41274_vie.json.gz"]
+    assert sorted(k for k in done if not k.startswith(".")) == ["20260913-r41273_vie.json.gz"]
+    for _ in range(2):
+        done = _run_extract(monkeypatch, tmp_path, {"1": requests.ConnectionError("reset"), "2": (503,),
+                                                    "3": (404,), "4": (200, b"not a sinex file")})
+    assert sorted(k for k in done if not k.startswith(".")) == ["20260913-r41273_vie.json.gz", "20260914-r41274_vie.json.gz"]

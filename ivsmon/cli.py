@@ -102,6 +102,7 @@ def _c04_files(cfg, data: Path) -> list[Path]:
 def cmd_build(cfg, args) -> int:
     from . import ops, vgos
     from .parsers import c04 as c04_mod
+    from .fetch import version_key
     from .parsers import eoxy
 
     # newest series per AC: a renamed series (asi25r1X -> asi26r1X) leaves the old file in the
@@ -109,7 +110,7 @@ def cmd_build(cfg, args) -> int:
     newest: dict[str, Path] = {}
     for f in sorted((args.data / "ccivs_rapid").glob("*.eoxy")):
         key = cfg.ac_key(eoxy.ac_from_filename(f.name)) or eoxy.ac_from_filename(f.name)
-        if key not in newest or f.name > newest[key].name:
+        if key not in newest or version_key(f.name) > version_key(newest[key].name):  # asi25r1X < asi2026a
             newest[key] = f
     files = sorted(newest.values())
     if not files:

@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 190
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: data/raw
-          key: raw-${{ github.run_id }}
+          key: raw-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: raw-
       - name: Fetch new products
         id: fetch
@@ -42,13 +42,13 @@ jobs:
         continue-on-error: true
         # a first fetch into an empty cache takes longer than one job: stop in time, save what
         # was fetched (downloads are atomic) and continue on the next run
-        timeout-minutes: 100
+        timeout-minutes: 140   # > reports (30) + trf (70) budgets plus the source fetch and the listings
       - name: Save raw-data mirror
         if: always() && steps.fetch.outcome != 'skipped'
         uses: actions/cache/save@v4
         with:
           path: data/raw
-          key: raw-${{ github.run_id }}
+          key: raw-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Build site data
         run: python -m ivsmon build
       - name: Version the static assets
