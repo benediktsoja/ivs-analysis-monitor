@@ -247,8 +247,8 @@ be traceable to real events.
 | Intensive formal error, latest 5 sessions of a station / programme vs the programme's usual level | 3.2 % / 4.6 % | 1.2 % / 0.7 % | thresholds ×2 / ×3; reacts within days (the event of 26 Nov 2026, Wettzell 20 m: ×2.4 on the second bad session, ×3.4 on the third) |
 | Intensive latency (SINEX at OPAR) | 22 % | 4 % | the checks are the GSFC/USNO slowdown (~20 h → ~50 h) in 2024-25 |
 | Intensive stations: removed | 0 % | 7 % | stations off for weeks |
-| Baseline repeatability at 6000 km, AC (recent / earlier) | 3.3 % | 0.9 % | fitted curve per AC over S/X and VGOS together (Dec 2026, was per system with ×1.5 / ×1.8); thresholds ×1.15 / ×1.25 |
-| Baseline repeatability at 6000 km, station (IVS) | 2.5 % | 1.3 % | S/X and VGOS together (rates unchanged against per system); thresholds ×1.8 / ×2.6 |
+| Baseline repeatability at 6000 km, AC (recent / earlier) | 2.0 % | 0.9 % | fitted curve per AC; the cell shows the S/X+VGOS value, the ratio and status are the worse system's (a pooled ratio follows changes of the S/X/VGOS mix; ×1.15 / ×1.25 would give 3.3 % / 0.9 % but flagged IGE Dec 2026 for that reason); thresholds ×1.5 / ×1.8 |
+| Baseline repeatability at 6000 km, station (IVS) | 2.5 % | 1.3 % | worse system, as for ACs; thresholds ×1.8 / ×2.6 |
 | Bands (IVS combined − C04) | 3 % | 1 % | x/y pole at 3 σ / 5 σ (was 2.5 σ: 6–7 %); dX/dY heavier tails (C04 nutation follows the IVS combination) |
 
 Counts of flagged items (not combined, sessions with an outlier, lost sessions, problem sessions

@@ -334,10 +334,9 @@
   // at REP_L km, recent window vs the two years before, per observing system (the worse counts).
   // Per baseline the weighted RMS of the residuals about its trend (about zero: the recent window
   // has only a few sessions per baseline, an RMS about their own mean would be biased low).
-  // One fit over all selected session types (S/X and VGOS pooled). Thresholds (recent / earlier) from the
-  // backtest 2024-26: AC (hundreds of baselines, so the ratio is stable) 3.3 % check / 0.9 % problem; station
-  // (IVS, its baselines) 2.5 % / 1.3 %.
-  const REP_T = { ac: [1.15, 1.25], sta: [1.8, 2.6] };
+  // Ratio of the worse observing system. Thresholds (recent / earlier) from the backtest 2024-26: AC 2.0 % check /
+  // 0.9 % problem, station (IVS, its baselines) 2.5 % / 1.3 %.
+  const REP_T = { ac: [1.5, 1.8], sta: [1.8, 2.6] };
   const { fitRep, repAt, REP_L } = window.IvsStats;
   function wrms0(v, e) {
     let sw = 0, sr = 0;
@@ -358,22 +357,28 @@
   }
   function blRep(trf, series, w, types, h, T, link) {
     if (!series.length) return { status: "none", text: "no SINEX", why: ["no baseline series"], link };
-    // One value for the column: all selected session types (S/X and VGOS) in one fit, recent vs the two years
-    // before; the observing systems apart are listed in the tooltip.
+    // One value for the column: the repeatability of all selected session types (S/X and VGOS) in one fit. The
+    // ratio and the status are those of the worse observing system (recent vs the two years before): a pooled
+    // ratio also moves when the mix of S/X and VGOS baselines changes, without any system getting worse.
     const all = { has: () => true };
     const r1 = repOf(trf, series, w.from, w.now, types, all, MIN_RECENT), r0 = repOf(trf, series, w.priorFrom, w.from, types, all, 5);
     if (!Number.isFinite(r1.rep) && !Number.isFinite(r0.rep)) return { status: "none", text: "–", why: ["fewer than 5 baselines with enough sessions"], link };
-    const ratio = r0.rep > 0 ? r1.rep / r0.rep : NaN;
     const parts = [];
+    let top = null;
     for (const sys of h.obsSystems()) {
       const p1 = repOf(trf, series, w.from, w.now, types, sys, MIN_RECENT), p0 = repOf(trf, series, w.priorFrom, w.from, types, sys, 5);
-      if (Number.isFinite(p1.rep) || Number.isFinite(p0.rep)) parts.push(`${sys.name}: ${fmt(p1.rep, 1)} mm (${p1.n} baselines) vs ${fmt(p0.rep, 1)} mm (${p0.n})`);
+      const q = p0.rep > 0 ? p1.rep / p0.rep : NaN;
+      if (Number.isFinite(q) && !(top && top.q >= q)) top = { sys, q };
+      if (Number.isFinite(p1.rep) || Number.isFinite(p0.rep))
+        parts.push(`${sys.name}: ${fmt(p1.rep, 1)} mm (${p1.n} baselines) vs ${fmt(p0.rep, 1)} mm (${p0.n})` + (Number.isFinite(q) ? `, ×${q.toFixed(2)}` : ""));
     }
+    const ratio = top ? top.q : NaN;
     return {
       status: Number.isFinite(ratio) ? grade(ratio, T) : "none", ratio,
       text: Number.isFinite(r1.rep) ? `${r1.rep.toFixed(1)} mm` + (Number.isFinite(ratio) ? ` ×${ratio.toFixed(2)}` : "") : "no recent",
-      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), all selected session types: ${fmt(r1.rep, 1)} mm (${r1.n} baselines) recent vs ${fmt(r0.rep, 1)} mm (${r0.n}) in the two years before` +
-        (Number.isFinite(ratio) ? `, ×${ratio.toFixed(2)}` : "") + `; ! from ×${T[0]}, ✕ from ×${T[1]}`, ...(parts.length > 1 ? parts : [])],
+      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), all selected session types: ${fmt(r1.rep, 1)} mm (${r1.n} baselines) recent, ${fmt(r0.rep, 1)} mm (${r0.n}) in the two years before`,
+        top ? `ratio recent / earlier of the worse system (${top.sys.name}): ×${ratio.toFixed(2)}; ! from ×${T[0]}, ✕ from ×${T[1]}` : "no system with both recent and earlier baselines",
+        ...parts],
       link,
     };
   }
