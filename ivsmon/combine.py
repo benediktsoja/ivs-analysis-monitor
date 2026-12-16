@@ -37,7 +37,8 @@ MIN_ACS = 4          # solutions per session and parameter
 CLIP = 4.0           # standard deviations
 K_MIN, K_MAX = 0.5, 10.0   # limits of the error scale k
 MIN_FIT = 12         # solutions needed for the two-parameter (k, s) fit; fewer: k only
-ITER = 4
+ITER = 3
+MAX_FIT = 1500       # solutions per error-model fit (a fixed random subset beyond)
 POLE = ("xpol", "ypol")  # parameters C04 can judge at the level of the AC errors
 
 
@@ -57,9 +58,12 @@ def fit_error_model(d, f, c) -> tuple[float, float]:
         return 1.0, 0.0
     keep = np.abs(d) <= 4 * max(_rstd(d), 1e-12)
     d, f, c = d[keep], f[keep], c[keep]
-    ks = np.geomspace(K_MIN, K_MAX, 80)
+    if d.size > MAX_FIT:  # a fixed subset: the likelihood grid needs memory and time in proportion
+        sel = np.random.default_rng(0).choice(d.size, MAX_FIT, replace=False)
+        d, f, c = d[sel], f[sel], c[sel]
+    ks = np.geomspace(K_MIN, K_MAX, 50)
     mf = float(np.median(f))
-    ss = np.concatenate([[0.0], np.geomspace(0.02 * mf, 4 * max(float(np.std(d)), mf), 60)]) if d.size >= MIN_FIT else np.zeros(1)
+    ss = np.concatenate([[0.0], np.geomspace(0.02 * mf, 4 * max(float(np.std(d)), mf), 40)]) if d.size >= MIN_FIT else np.zeros(1)
     var = (ks[:, None, None] * f[None, None, :]) ** 2 + ss[None, :, None] ** 2 + c[None, None, :]
     nll = (np.log(var) + d[None, None, :] ** 2 / var).sum(axis=2)
     a, b = np.unravel_index(np.argmin(nll), nll.shape)
