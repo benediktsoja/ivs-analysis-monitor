@@ -256,3 +256,14 @@ of a type) use `countStatus`: check when k of n would occur in fewer than 2.5 % 
 earlier rate (binomial tail), problem below 0.5 %. The backtest scripts are not part of the
 repository; rerun them after changing a rule (load the site with truncated data, count the
 `st-*` classes per table column).
+
+## Alerts tab and the headless backtest
+
+`tools/backtest.js` loads the real site headless (Playwright) with the clock set and `data/*.json` cut at a date (with the
+lags of the calibration above) and reads every dashboard status cell, so the browser code stays the only place where the
+rules live (see `tools/README.md`). The daily workflow runs it on the current data and `ivsmon/alerts.py` appends the
+rows with a problem cell (`st-bad`; analysis centres, stations, session types, Intensive programmes; not single sessions)
+to `alerts-history.json`. The Alerts tab (`site/alerts.js`) lists a row as an alert once it has had a problem in every
+snapshot for 7 days, younger ones as pending, plus recently resolved alerts and a 26-week timeline. The tab is the only
+delivery channel. The history of the first two years is a weekly backtest (about 7 minutes), started once with the
+workflow input `backfill_alerts`.

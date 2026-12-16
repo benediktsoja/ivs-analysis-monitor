@@ -1,0 +1,6 @@
+{
+  "name": "ivsmon-tools",
+  "private": true,
+  "description": "Headless dashboard snapshot / backtest (see README.md)",
+  "dependencies": { "playwright": ">=1.49.0" }
+}

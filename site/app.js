@@ -42,7 +42,7 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops)(?:\?(.*))?$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops|alerts)(?:\?(.*))?$/);
     if (m) view = m[1] === "frame" ? "scale" : m[1];  // "frame" was the old name of the Scale tab
     return Object.fromEntries(new URLSearchParams(m ? m[2] || "" : "").entries());
   }
@@ -583,6 +583,7 @@
     document.querySelectorAll(".render-error").forEach((p) => p.remove());
     // the page's controls (which are active / hidden) first: the filters read the visible chips
     showView();
+    if (view === "alerts") { window.IvsAlerts.render(); return; }  // not a data view: no period / reference / filters
     syncRange();
     setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef, view === "dash" || view === "idash"); wantRef = null;
     const f = currentFilters();
