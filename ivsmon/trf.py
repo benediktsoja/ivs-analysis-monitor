@@ -127,13 +127,25 @@ def _extract_name(c: dict) -> str:
     return f"{c['date']}-{c['session']}_{c['ac']}.json.gz"
 
 
-def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float = 0.2) -> int:
-    """Download and reduce new candidates until the time budget is used. Returns count done."""
+def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float = 0.2, src_skip=()) -> int:
+    """Download and reduce new candidates until the time budget is used. Returns count done.
+
+    Besides the stations, the radio source positions of every file are extracted (``ivsmon.sources``). Files whose
+    stations were extracted before that existed (or with an older source format) are downloaded again, after the new
+    files, and only their sources are read: ``done[".src"][name]`` holds the file version + source format version.
+    ``src_skip``: ACs without source parameters (the combination), not downloaded for sources."""
+    from . import sources as srcmod
+
     folder.mkdir(parents=True, exist_ok=True)
     done_path = folder / ".done.json"
     done = json.loads(done_path.read_text()) if done_path.exists() else {}
+    src_done = done.setdefault(".src", {})
+    src_old = lambda c: c["ac"] not in src_skip and src_done.get(_extract_name(c)) != srcmod.flag(c["version"])
     todo = [c for c in candidates if done.get(_extract_name(c)) != c["version"]]
     todo.sort(key=lambda c: c["date"], reverse=True)  # newest first: most useful when budget-limited
+    new = {_extract_name(c) for c in todo}
+    # then the files only the sources of which are missing (backfill), newest first
+    todo += sorted((c for c in candidates if _extract_name(c) not in new and src_old(c)), key=lambda c: c["date"], reverse=True)
     t0, n = time.monotonic(), 0
     s = requests.Session()
     tmp = folder / ".tmp.snx"
@@ -153,6 +165,21 @@ def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float 
                 log.warning("trf: %s: %s", c["file"], exc)
                 if code in (404, 410):
                     done[_extract_name(c)] = c["version"]
+                    src_done[_extract_name(c)] = srcmod.flag(c["version"])
+                continue
+            if done.get(_extract_name(c)) == c["version"]:  # stations done: only the sources are missing
+                try:
+                    srcmod.extract_file(tmp, c, folder)
+                    src_done[_extract_name(c)] = srcmod.flag(c["version"])
+                except Exception as exc:
+                    log.warning("trf: sources of %s: %s", c["file"], exc)
+                    bad = done.get(".bad", {})
+                    key = "src|" + _extract_name(c) + "|" + c["version"]
+                    bad[key] = bad.get(key, 0) + 1
+                    done[".bad"] = bad
+                    if bad[key] >= 3:
+                        src_done[_extract_name(c)] = srcmod.flag(c["version"])
+                n += 1
                 continue
             try:
                 st = sinex.read(tmp)
@@ -167,6 +194,7 @@ def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float 
                 if bad[key] < 3:
                     continue
                 done[_extract_name(c)] = c["version"]
+                src_done[_extract_name(c)] = srcmod.flag(c["version"])
                 n += 1
                 continue
             data = {
@@ -179,6 +207,12 @@ def extract(candidates: list[dict], folder: Path, budget_s: float, delay: float 
             with gzip.open(folder / _extract_name(c), "wt") as fh:
                 json.dump(data, fh)
             done[_extract_name(c)] = c["version"]
+            if c["ac"] not in src_skip:  # never lets a source problem touch the station extract
+                try:
+                    srcmod.extract_file(tmp, c, folder)
+                    src_done[_extract_name(c)] = srcmod.flag(c["version"])
+                except Exception as exc:
+                    log.warning("trf: sources of %s: %s (read again by a later run)", c["file"], exc)
             n += 1
     finally:
         tmp.unlink(missing_ok=True)

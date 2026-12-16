@@ -27,6 +27,7 @@
         <a class="tab" href="#bl">Baselines</a>
         <a class="tab" href="#sta">Stations</a>
         <a class="tab" href="#scale">Scale</a>
+        <a class="tab" href="#src">Sources</a>
       </span>
       <span class="tab-group" role="group" aria-label="Intensives">
         <span class="tab-group-label">Intensives</span>
@@ -40,7 +41,7 @@
   </header>
     <div class="bar">
     <section class="filters" aria-label="Filters">
-      <label class="rb" data-area="24h int" data-view="dash eop bl sta scale ops idash int iops" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
+      <label class="rb" data-area="24h int" data-view="dash eop bl sta scale src ops idash int iops" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
         <select id="f-range">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
@@ -67,7 +68,7 @@
         </select>
       </label>
       <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
-      <label class="check rb" data-area="24h" data-view="sta bl scale" data-show="sta bl scale" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
+      <label class="check rb" data-area="24h" data-view="sta bl scale src" data-show="sta bl scale src" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
     </section>
@@ -361,6 +362,37 @@
       </section>
     </div>
 
+    <div data-view="src" hidden>
+      <section class="card">
+        <h2>Radio source position scatter by AC [mas]</h2>
+        <p class="note" id="src-status" hidden></p>
+        <p class="note">Click a column header to sort.</p>
+        <div class="table-wrap">
+          <table id="src-summary"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="note">Source positions estimated in the AC session solutions (SINEX <code>SOLUTION/ESTIMATE</code>, RS_RA / RS_DE; 14 ACs;
+          the IVS combination and normal-equation-only files have none), as offsets from one common reference position per source
+          (median of the ACs' a priori positions) in mas on the sky: dRA·cos δ and dDec. They are estimated freely in every session
+          (formal errors 0.2 to a few mas); IAA fixes about half of its sources (not shown), GSFC, IGE and NMA have a loose prior of
+          about 5 mas that dominates their formal errors. <b>ACo</b> here is a consensus of the ACs per source and session: values beyond 4 robust σ
+          from the median of the ACs are left out, then the weighted median with weights 1/(σ² + 0.3²) mas² (at least 3 ACs); its error
+          is the formal error of the weighted mean, without the common error of the ACs. Scatter: rms of AC − ACo about its median
+          (the consensus contains the AC itself, so the AC scatter is somewhat underestimated); with outlier rejection on, differences beyond
+          5 robust σ are not used. Sources with at least 5 solutions of the AC in the selection.</p>
+      </section>
+      <section class="card">
+        <h2>Sources by scatter between the ACs</h2>
+        <div class="table-wrap" style="max-height: 460px; overflow-y: auto"><table id="src-table" class="compact"><thead></thead><tbody></tbody></table></div>
+        <p class="note">One row per source; scatter is √(RA² + Dec²) of the rms of AC − ACo [mas]. Click a row to plot the source.</p>
+      </section>
+      <section class="card">
+        <h2 id="src-detail-title">Source time series</h2>
+        <div class="pick"><label>Source <select id="src-pick-key"></select></label>
+          <label>Plot <select id="src-pick-mode"><option value="val">Offset from the reference position</option><option value="diff">AC − ACo</option></select></label></div>
+        <div id="c-src-detail"></div>
+      </section>
+    </div>
+
     <div data-view="scale" hidden>
       <section class="card">
         <h2>Scale vs <span class="itrf-name">ITRF2020-u2024</span></h2>
@@ -561,6 +593,7 @@
   <script src="dash.js"></script>
   <script src="iops.js"></script>
   <script src="trf.js"></script>
+  <script src="sources.js"></script>
   <script src="evo.js"></script>
   <script src="app.js"></script>
 </body>
