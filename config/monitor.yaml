@@ -201,3 +201,4 @@ reports:
 trf:
   budget_minutes: 70
   min_sessions: 5
+  source_min_sessions: 10   # Sources tab: source x AC series with fewer sessions are not published

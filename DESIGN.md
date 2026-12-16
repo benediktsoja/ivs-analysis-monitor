@@ -278,3 +278,18 @@ to `alerts-history.json`. The Alerts tab (`site/alerts.js`) lists a row as an al
 snapshot for 7 days, younger ones as pending, plus recently resolved alerts and a 26-week timeline. The tab is the only
 delivery channel. The history of the first two years is a weekly backtest (about 7 minutes), started once with the
 workflow input `backfill_alerts`.
+
+## Sources (radio source positions)
+
+`ivsmon/parsers/sources.py`, `ivsmon/sources.py`, `site/sources.js`. The AC session SINEX files (all ACs except the IVS combination and
+normal-equation-only files) carry per-session source parameters `RS_RA` / `RS_DE` in `SOLUTION/ESTIMATE` (`ESTIMATES` at AUS, UAV, VIE) and
+`SOLUTION/APRIORI`. Checked on real files of 15 ACs: unit `rad`, RA an angle, absolute values (estimate and a priori both given), the code is a
+per-file index into `SOURCE/ID` (second column = IERS name = the key between ACs). Estimated freely each session: formal errors 0.2 to a few mas,
+offsets of the size of the formal errors (median |d|/σ 1 to 2.4); exceptions: IAA fixes about half of its sources (σ = 0, skipped), GSFC, IGE, NMA
+have a loose prior of about 5 mas (σ ≈ 5.4 / 4.5 mas for every source) that dominates their formal errors. The ACs' a priori catalogues differ by up to
+0.2 mas, so offsets are taken from a common reference per source (median a priori of all files), not from each file's own a priori.
+Extraction is part of `trf.extract` (same download, extract in `sinex_extracts/src/`); `done[".src"][name]` holds file version + `SRC_VERSION`,
+so files extracted for stations only are downloaded again after the new files (newest first, sources only) within the same budget; a source
+problem never blocks the station extract. Output `sources.json` (offsets in 0.01 mas as integers, sources not ITRF dependent). Consensus ("ACo" of
+the sources, not the EOP/SINEX ACo): per source and session, values beyond 4 robust σ of the AC median are dropped, weighted median with weights
+1/(σ² + 0.3²) mas² (at least 3 ACs). The tab compares every AC with it (rms of AC − ACo, outliers beyond 5 robust σ).

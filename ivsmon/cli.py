@@ -89,7 +89,7 @@ def _fetch_trf(cfg, args) -> None:
     candidates = trf.discover(cfg, _protocol_files(cfg, args.data / "ccivs_protocols"),
                               lambda s: cfg.session_type(s) is not None, start, dbmap=dbmap)
     budget = 60 * float(cfg.trf.get("budget_minutes", 70)) if args.trf_budget is None else args.trf_budget
-    n = trf.extract(candidates, args.data / "sinex_extracts", budget)
+    n = trf.extract(candidates, args.data / "sinex_extracts", budget, src_skip={cfg.combined_ac})
     logging.info("trf: %d SINEX files extracted", n)
 
 
@@ -200,6 +200,12 @@ def cmd_build(cfg, args) -> int:
 
     extracts = trf.load_extracts(args.data / "sinex_extracts")
     solutions = _build_itrf(cfg, extracts, args.data, args.out)
+    try:  # radio source positions (Sources tab); sources are not ITRF dependent
+        from . import sources
+        folder = args.data / "sinex_extracts"
+        sources.build(cfg, folder, args.out, sources.station_acs(folder))
+    except Exception as exc:
+        logging.error("build: sources: %s", exc)
 
     # Long-term evolution (dashboard): EOP over the whole series, VO and SINEX where available.
     hist_rows = [r for r in eop.residuals(history, cfg, c04, refs) if r.ref in ("C04", "FINALS", "IVS")]

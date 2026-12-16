@@ -42,7 +42,7 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops|report|alerts)(?:\?(.*))?$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops|src|report|alerts)(?:\?(.*))?$/);
     if (m) view = m[1] === "frame" ? "scale" : m[1];  // "frame" was the old name of the Scale tab
     const st = Object.fromEntries(new URLSearchParams(m ? m[2] || "" : "").entries());
     if (st.ac && window.IvsReport) window.IvsReport.setAc(st.ac);  // Report tab: the AC is part of the link
@@ -171,7 +171,7 @@
     $("f-robust").checked = state.robust !== "0";
 
     // Session-type chips: 24h types on the 24h views and the dashboard, programmes on Intensives.
-    const V24 = "dash eop ops sta scale bl report", VINT = "idash int iops";
+    const V24 = "dash eop ops sta scale bl src report", VINT = "idash int iops";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
     // A list names the types of the group(s) it mentions (24h types, or Intensive programmes); the other group
@@ -197,9 +197,9 @@
     const acs = state.acs ? state.acs.split(",") : allAcs.map((a) => a.key);
     for (const a of allAcs) {
       let views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? VINT : ""].join(" ").trim();
-      if (a.key === data.combined_ac) views = views.replace(/\bops\b/, "").replace(/\s+/g, " ").trim();  // no operations cells for the combination
+      if (a.key === data.combined_ac) views = views.replace(/\b(ops|src)\b/g, "").replace(/\s+/g, " ").trim();  // no operations cells for the combination
       // ACo exists on the EOP pages and dashboards of the 24h sessions and the Intensives (no operations pages)
-      chip($("f-acs"), a.key, a.name, acs.includes(a.key), a.key === data.check_ac ? "chip-chk" : "", a.key === data.check_ac ? ["dash eop sta bl scale", inInt.has(a.key) ? "idash int" : ""].join(" ").trim() : views);
+      chip($("f-acs"), a.key, a.name, acs.includes(a.key), a.key === data.check_ac ? "chip-chk" : "", a.key === data.check_ac ? ["dash eop sta bl scale src", inInt.has(a.key) ? "idash int" : ""].join(" ").trim() : views);
     }
     // "all / none" toggles the chips visible in the current view only.
     const allNone = (container) => {
@@ -622,6 +622,7 @@
       if (!trf) loadTrf(sol);
       return;
     }
+    if (view === "src") { window.IvsSrc.render(f, helpers, render); return; }
     if (view === "sta" || view === "scale" || view === "bl") {
       const box = document.querySelector(`div[data-view="${view}"]`);
       box.classList.toggle("loading", !trf && !trfErrorBy[sol.id]);
