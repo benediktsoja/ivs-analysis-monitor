@@ -83,7 +83,11 @@
     const reason = g.last === status && status !== "good" ? `latest session off by ${x2(zl)} its usual scatter`
       : g.shift === status && status !== "good" ? `offset shifted by ${x2(mz)} its usual scatter`
       : few ? `latest session off by ${x2(zl)} its usual scatter` : `recent scatter ${spread.toFixed(2)}× its usual`;
-    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), wrms: r ? r.wrms : NaN, text, why, reason };
+    // numbers behind the verdict (the Report tab words them): z of every recent session in earlier WRMS
+    const det = { spread, shift: mz, zl, g, few, n: recent.length, nPrior: p.n, lastCode: last.code, lastMjd: last.mjd,
+      priorWrms: p.wrms, priorOffset: p.offset, recentWrms: r ? r.wrms : NaN, recentOffset: r ? r.offset : NaN,
+      zs: recent.map((x, k) => ({ code: x.code, mjd: x.mjd, type: x.type, z: z[k], v: x.v })) };
+    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), wrms: r ? r.wrms : NaN, text, why, reason, det };
   }
 
   // Assess legacy S/X and VGOS separately (their noise levels differ a lot); the worse one counts.
@@ -118,7 +122,7 @@
     const short = (sys) => (sys.key === "vgos" ? "VGOS" : "S/X");
     return {
       status: top.a.status, ratio: top.a.ratio, lastZ: top.a.lastZ, wrms: top.a.wrms,
-      text: top.a.text,
+      text: top.a.text, parts, top: top.a,
       reason: top.a.reason ? `${parts.length > 1 ? short(top.sys) + ": " : ""}${top.a.reason}` : top.a.text,
       why: parts.flatMap((x) => [`${x.sys.name}:`, ...x.a.why.map((l) => "  " + l)]),
     };
@@ -435,32 +439,46 @@
     return (trf._cov = out);
   }
 
-  function renderAcs(data, ops, trf, w, wO, wT, f, h, wI = wT) {
+  // The status cells of one AC (delivery, combined, latency, variance factor, the EOP columns, Stations Up and
+  // Baselines), shared by the dashboard table and the Report tab; `detail` keeps the pieces for the latter.
+  function acCells(data, ops, trf, w, wO, wT, f, h, wI, ac) {
     const types = new Set(f.types);
+    const comb = ac.key === data.combined_ac, chk = ac.key === data.check_ac;
+    // Delivery and combination columns do not apply to the combined solution itself, nor to ACo (EOP level only).
+    const opc = ops && !comb && !chk ? opsCells(ops, ac, wO, f) : [];
+    const eop = eopCells(data, ac, w, f, h);
+    const cells = [...opc, ...eop];
+    const detail = { comb, chk, opc, eop, sta: [], wS: null };
+    if (trf) {
+      // the combined row on the window of the IVS combined SINEX, as its KPI tiles
+      const wS = comb ? wI : wT, cov = trfCoverage(trf, h);
+      detail.wS = wS;
+      const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
+        name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wS, types), wS, "mm", 1, h) }));
+      detail.sta = sta;
+      const blSeries = trf.bl.filter((s) => s.ac === ac.key);
+      detail.blSeries = blSeries;
+      // AC-level: has the AC's SINEX series stopped while others went on?
+      const lastAc = Math.max(-Infinity, ...trf.pos.filter((s) => s.ac === ac.key).map((s) => trf.sessions.mjd[s.i[s.i.length - 1]] ?? -Infinity));
+      const lastAll = Math.max(-Infinity, ...cov.values());
+      if (!comb && Number.isFinite(lastAc) && lastAc < wS.from && lastAll > lastAc + 3) {
+        const day = h.mjdToDate(lastAc).toISOString().slice(0, 10);
+        const st = lastAc >= wS.from - 120 ? "warn" : "none";
+        const c = { status: st, text: st === "warn" ? `none since ${day.slice(8)}.${day.slice(5, 7)}.` : `stopped ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
+        cells.push(c, { ...c });
+        detail.stopped = day;
+      } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?"));
+    } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
+    return { cells, detail };
+  }
+
+  function renderAcs(data, ops, trf, w, wO, wT, f, h, wI = wT) {
     const acs = data.acs.filter((a) => f.acs.includes(a.key));
     for (const a of ops ? ops.acs : []) if (f.acs.includes(a.key) && !acs.some((x) => x.key === a.key)) acs.push(a);
     const counts = {}, idle = [];
     const rows = acs.map((ac) => {
       const comb = ac.key === data.combined_ac, chk = ac.key === data.check_ac;
-      // Delivery and combination columns do not apply to the combined solution itself, nor to ACo (EOP level only).
-      const opc = ops && !comb && !chk ? opsCells(ops, ac, wO, f) : [];
-      const cells = [...opc, ...eopCells(data, ac, w, f, h)];
-      if (trf) {
-        // the combined row on the window of the IVS combined SINEX, as its KPI tiles
-        const wS = comb ? wI : wT, cov = trfCoverage(trf, h);
-        const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
-          name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wS, types), wS, "mm", 1, h) }));
-        const blSeries = trf.bl.filter((s) => s.ac === ac.key);
-        // AC-level: has the AC's SINEX series stopped while others went on?
-        const lastAc = Math.max(-Infinity, ...trf.pos.filter((s) => s.ac === ac.key).map((s) => trf.sessions.mjd[s.i[s.i.length - 1]] ?? -Infinity));
-        const lastAll = Math.max(-Infinity, ...cov.values());
-        if (!comb && Number.isFinite(lastAc) && lastAc < wS.from && lastAll > lastAc + 3) {
-          const day = h.mjdToDate(lastAc).toISOString().slice(0, 10);
-          const st = lastAc >= wS.from - 120 ? "warn" : "none";
-          const c = { status: st, text: st === "warn" ? `none since ${day.slice(8)}.${day.slice(5, 7)}.` : `stopped ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
-          cells.push(c, { ...c });
-        } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?"));
-      } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
+      const { cells } = acCells(data, ops, trf, w, wO, wT, f, h, wI, ac);
       const overall = worst(cells.map((c) => c.status));
       if (overall === "none" && trf) { idle.push(ac.name); return null; }
       if (!chk) counts[overall] = (counts[overall] || 0) + 1;  // ACo is a check, not an AC to count
@@ -990,8 +1008,8 @@
     tiles("dash-types-tiles", out, "types");
   }
 
-  function render(data, ops, trf, f, h) {
-    const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
+  // The windows of the three sources (EOP, combination protocols, SINEX) and of the IVS combined SINEX.
+  function allWindows(data, ops, trf, f, h) {
     const eEnd = latest(data.sessions, f);
     const w = windows(f, h, eEnd, data.sessions);
     const delivered = new Set();
@@ -1007,6 +1025,12 @@
       const e = latest(trf.sessions, f, (i) => ivsS.has(i));
       if (Number.isFinite(e)) wI = windows(f, h, e, data.sessions);
     }
+    return { w, wO, wT, wI, eEnd };
+  }
+
+  function render(data, ops, trf, f, h) {
+    const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
+    const { w, wO, wT, wI, eEnd } = allWindows(data, ops, trf, f, h);
     const age = (x) => (Number.isFinite(x.end) ? `${d(x.end)} (${Math.round(x.today - x.end)} d ago)` : "–");
     // Results normally lag 2-4 weeks; much older means the update or the data flow stalled.
     const stale = Number.isFinite(eEnd) && w.today - eEnd > 45;
@@ -1692,5 +1716,26 @@
       `processing ! when not correlated three weeks after the session; ACs ! when no AC solution 30 days after a correlated session; stations in brackets were removed from the schedule.`;
   }
 
-  window.IvsDash = { render, renderInt, _assess: assess };
+  // ---- inputs of the Report tab (site/report.js): the same windows and status cells as the dashboard ---------------
+  function reportInputs(data, ops, trf, f, h, ac) {
+    const W = allWindows(data, ops, trf, f, h);
+    const { cells, detail } = acCells(data, ops, trf, W.w, W.wO, W.wT, f, h, W.wI, ac);
+    const types = new Set(f.types);
+    // baseline repeatability recent vs earlier per observing system (the numbers behind the Baselines cell)
+    const bl = [];
+    if (trf && detail.blSeries && detail.blSeries.length && detail.wS) {
+      const wS = detail.wS;
+      for (const sys of h.obsSystems()) {
+        const p1 = repOf(trf, detail.blSeries, wS.from, wS.now, types, sys, MIN_RECENT), p0 = repOf(trf, detail.blSeries, wS.priorFrom, wS.from, types, sys, 5);
+        if (Number.isFinite(p1.rep) || Number.isFinite(p0.rep)) bl.push({ sys, recent: p1.rep, nRecent: p1.n, prior: p0.rep, nPrior: p0.n, ratio: p0.rep > 0 ? p1.rep / p0.rep : NaN });
+      }
+    }
+    const nOps = detail.opc.length, nEop = detail.eop.length;
+    return { ...W, cells, ...detail, bl, REP_L, thresholds: { SPREAD, SHIFT, LAST, REP: REP_T.ac },
+      delivery: detail.opc[0], combined: detail.opc[1], latency: detail.opc[2], varf: detail.opc[3],
+      staCell: cells[nOps + nEop], blCell: cells[nOps + nEop + 1], overall: worst(cells.map((c) => c.status)),
+      EOP_COLS, labels: { LABEL, ICON }, cellEl: cell };
+  }
+
+  window.IvsDash = { render, renderInt, reportInputs, _assess: assess };
 })();

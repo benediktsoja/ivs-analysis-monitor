@@ -42,12 +42,15 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops)(?:\?(.*))?$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops|report)(?:\?(.*))?$/);
     if (m) view = m[1] === "frame" ? "scale" : m[1];  // "frame" was the old name of the Scale tab
-    return Object.fromEntries(new URLSearchParams(m ? m[2] || "" : "").entries());
+    const st = Object.fromEntries(new URLSearchParams(m ? m[2] || "" : "").entries());
+    if (st.ac && window.IvsReport) window.IvsReport.setAc(st.ac);  // Report tab: the AC is part of the link
+    return st;
   }
   function writeHash(state) {
     try {  // embedded viewers may refuse history changes; the page works without them
+      if (view === "report" && window.IvsReport) state = { ...state, ac: window.IvsReport.ac() };
       history.replaceState(null, "", `#${view}?` + new URLSearchParams(state).toString());
     } catch (e) { /* ignore */ }
   }
@@ -73,6 +76,8 @@
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    $("f-acs").hidden = view === "report";  // the Report tab has its own AC selector
+    document.body.classList.toggle("is-report", view === "report");
     fitSticky();
   }
   // The pinned header only stays pinned while it leaves room for the page (the Intensives ribbon with many
@@ -166,7 +171,7 @@
     $("f-robust").checked = state.robust !== "0";
 
     // Session-type chips: 24h types on the 24h views and the dashboard, programmes on Intensives.
-    const V24 = "dash eop ops sta scale bl", VINT = "idash int iops";
+    const V24 = "dash eop ops sta scale bl report", VINT = "idash int iops";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
     // A list names the types of the group(s) it mentions (24h types, or Intensive programmes); the other group
@@ -593,7 +598,7 @@
     trf = trfBy[sol.id] || null; evo = evoBy[sol.id] || null;
     document.querySelectorAll(".itrf-name").forEach((el) => (el.textContent = sol.label));
     $("custom-range").hidden = f.range !== "custom";
-    const helpers = { css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems, palette };
+    const helpers = { rerender: render, css, baseLayout, config, mjdToDate, fmt, bySystem, legendTop, systems, systemsFor, obsSystems, palette };
     if (view === "ops") {
       if (ops) { window.IvsOps.render(ops, f, helpers); window.IvsEff.render(ops, f, helpers); }
       return;
@@ -602,6 +607,11 @@
       if (!eopi) { loadError(`div[data-view="${view}"]`); return; }
       if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers, data, ops);
       else window.IvsIops.render(eopi, f, helpers, ops);
+      return;
+    }
+    if (view === "report") {
+      window.IvsReport.render(data, ops, trf, f, helpers);
+      if (!trf) loadTrf(sol);
       return;
     }
     if (view === "dash") {

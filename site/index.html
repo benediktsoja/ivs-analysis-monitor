@@ -6,6 +6,7 @@
   <title>IVS Analysis Monitor</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="report.css">
   <script>try { const t = localStorage.getItem("ivsmon-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* no storage */ }</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.0/plotly.min.js"></script>
   <script src="stats.js"></script>
@@ -34,13 +35,16 @@
         <a class="tab" href="#iops">Operations</a>
         <a class="tab" href="#int">UT1</a>
       </span>
+      <span class="tab-group" role="group" aria-label="Report">
+        <a class="tab" href="#report">Report</a>
+      </span>
     </nav>
     <button type="button" id="theme" class="theme-btn" title="Colour theme" aria-label="Colour theme">◐</button>
     </div>
   </header>
     <div class="bar">
     <section class="filters" aria-label="Filters">
-      <label class="rb" data-area="24h int" data-view="dash eop bl sta scale ops idash int iops" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
+      <label class="rb" data-area="24h int" data-view="dash eop bl sta scale ops idash int iops report" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
         <select id="f-range">
           <option value="30">Last 30 days</option>
           <option value="60">Last 60 days</option>
@@ -56,7 +60,7 @@
       <span id="custom-range" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
-      <label class="rb" data-area="24h" data-view="dash sta scale bl" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
+      <label class="rb" data-area="24h" data-view="dash sta scale bl report" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
       <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP ref. <select id="f-ref"></select></label>
       <label class="rb" data-area="24h" data-view="eop">Parameter <select id="f-param"></select></label>
       <label class="rb" data-area="24h" data-view="sta">Component
@@ -93,6 +97,7 @@
   </div>
 
   <main>
+    <div data-view="report" id="report-root" hidden></div>
     <div data-view="dash" hidden>
       <section class="card">
         <div class="card-head">
@@ -563,6 +568,7 @@
   <script src="iops.js"></script>
   <script src="trf.js"></script>
   <script src="evo.js"></script>
+  <script src="report.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
