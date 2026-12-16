@@ -190,6 +190,10 @@ Common error: the ACs analyse the same observations, so the combination has an e
 linear trend to the formal errors, per session type, factor γ ≥ 1) and multiplies all ACo formal errors (positions, baselines, Helmert
 parameters) by it. Simulation (real VIE covariance, six ACs with k = 1.2-2.4, a common error of one formal sigma): AC baseline
 residual/σ 1.9, ACo 1.0 after γ; ACo baseline rms 16.7 mm against the ACs' 34 mm; scale error consistent with its scatter.
+Station screening: the ACs share their observations, so bad data of one station in one session give *consistent* AC solutions that the
+AC-to-AC outlier tests cannot see (e.g. Sejong without logs). After the combination every station's offsets from the ITRF are compared with its own
+series (median ± 5 robust σ per component, and beyond 3 formal σ; at least 20 sessions); a flagged station is left out of that session's
+combination (`combine_sinex.STATION_CLIP`). The IVS combination and the ACs keep those values, so the difference is visible.
 Limits: the scale is the Helmert scale of the combined positions over the datum stations (not exactly the weighted mean of the AC scales when
 the station sets differ); γ is a single factor per type, not per baseline; not a combination of normal equations (option C: raw NEQs,
 common a priori, variance-component estimation; not implemented). Cost: about a minute per ITRF solution in the build.

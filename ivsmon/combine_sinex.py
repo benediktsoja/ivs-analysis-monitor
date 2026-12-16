@@ -38,6 +38,8 @@ log = logging.getLogger(__name__)
 MIN_ACS = 4
 CLIP = 4.0
 OUTER = 2          # weight / error-model iterations
+STATION_CLIP = 5.0   # station left out of a session beyond this many robust σ of its own offsets
+STATION_MIN = 20     # sessions needed for that screening
 FIT_VECTORS = 60   # leave-one-out vectors per (AC, type) for the likelihood fit
 K_GRID = np.geomspace(0.5, 8.0, 12)
 PHI_GRID = np.geomspace(0.25, 4.0, 11)
@@ -258,8 +260,8 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
         log.info("combine: station-level error model, iteration %d: %d AC groups", it + 1, len(loo))
 
     # --- final combination -----------------------------------------------------------------------------------
-    out = []
-    for code, dd in data.items():
+    def combine_session(dd):
+        """AC-level outliers, then the GLS combination: (stations, x̂ [mm], covariance [mm²]) or None."""
         sols, n = dd["sols"], dd["n"]
         for s in sols:
             s.on = True
@@ -283,14 +285,55 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
         have = np.diag(N) > 0
         st = [c for k, c in enumerate(dd["stations"]) if have[3 * k:3 * k + 3].all()]
         if len(st) < 3:
-            continue
+            return None
         el = np.concatenate([3 * dd["stations"].index(c) + np.arange(3) for c in st])
         try:
             cov_e = np.linalg.inv(N[np.ix_(el, el)])
         except np.linalg.LinAlgError:
+            return None
+        return st, cov_e @ b[el], cov_e
+
+    done = {code: combine_session(dd) for code, dd in data.items()}
+
+    # --- station screening against the station's own series ---------------------------------------------------
+    # The ACs share their observations, so a session in which one station's data are bad gives consistent
+    # solutions: the comparison between ACs cannot see it. Such a station is detected from its position
+    # relative to the ITRF in all sessions (median ± STATION_CLIP robust σ per component) and left out.
+    series: dict[str, list] = {}
+    for code, res in done.items():
+        if res:
+            for a, c in enumerate(res[0]):
+                series.setdefault(c, []).append((code, res[1][3 * a:3 * a + 3], np.sqrt(np.diag(res[2])[3 * a:3 * a + 3])))
+    flagged: dict[str, set] = {}
+    for c, lst in series.items():
+        if len(lst) < STATION_MIN:
             continue
-        xh = cov_e @ b[el]
-        Rb = np.zeros((len(el), len(el)))
+        v = np.array([x for _, x, _ in lst])
+        sg = np.array([e for _, _, e in lst])
+        med = np.median(v, axis=0)
+        rsd = np.maximum(1.4826 * np.median(np.abs(v - med), axis=0), 1.0)
+        bad = (np.abs(v - med) > STATION_CLIP * rsd) & (np.abs(v - med) > 3.0 * sg)
+        for (code, _, _), flag in zip(lst, bad.any(axis=1)):
+            if flag:
+                flagged.setdefault(code, set()).add(c)
+    n_flag = 0
+    for code, stas in flagged.items():
+        dd = data[code]
+        for s in dd["sols"]:
+            drop = np.array([dd["stations"][e // 3] in stas for e in s.idx])
+            if drop.any() and (~drop).sum() >= 3:
+                s.idx, s.x, s.comp = s.idx[~drop], s.x[~drop], s.comp[~drop]
+                s.C = s.C[np.ix_(~drop, ~drop)]
+        done[code] = combine_session(dd)
+        n_flag += len(stas)
+    log.info("combine: ACo screening left out %d station-sessions", n_flag)
+
+    out = []
+    for code, dd in data.items():
+        if not done.get(code):
+            continue
+        st, xh, cov_e = done[code]
+        Rb = np.zeros((3 * len(st), 3 * len(st)))
         xyz = []
         for a, c in enumerate(st):
             R = dd["Rm"][c]

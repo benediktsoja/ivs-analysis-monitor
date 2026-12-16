@@ -119,6 +119,30 @@ def test_aco_station_combination_and_scale(ref):
     assert any(f["ac"] == cfg.check_ac for f in full["frame"])
 
 
+def test_aco_leaves_out_a_station_that_all_acs_agree_on(ref):
+    """Common-mode bad data (all ACs see the same shift) is invisible to the AC comparison: the station screening finds it."""
+    from ivsmon import combine, config
+    cfg = config.load()
+    s = sinex.read(DATA / "20260910-r41276_vie2025b.snx.gz")
+    rng = np.random.default_rng(7)
+    acs = ["asi", "bkg", "dgfi", "gfz", "gsfc", "usno"]
+    exts = []
+    for n in range(24):
+        code = f"r4{1300 + n}"
+        shift = np.zeros((len(s.codes), 3))
+        if n == 5:
+            shift[0] = [0.0, 0.0, 0.25]          # station 0: +250 mm (ECEF z) in this session, in every AC
+        common = rng.normal(0, 0.002, (len(s.codes), 3))
+        for ac in acs:
+            e = _fake_ac(s, ref, ac, rng)
+            e["session"] = code
+            e["xyz"] = e["xyz"] + shift + common
+            exts.append(e)
+    chk = {d["session"]: d for d in combine.combine_extracts(cfg, exts, ref)}
+    bad, good = chk["r41305"], chk["r41306"]
+    assert s.codes[0] not in bad["codes"] and s.codes[0] in good["codes"]
+
+
 def test_aco_baseline_errors_are_calibrated(ref):
     """Simulated ACs with correlated formal errors, scaled up, and an error common to all of them: the ACo baseline
     residuals about their trend agree with its formal errors (the common-error factor), the ACs' do not."""
