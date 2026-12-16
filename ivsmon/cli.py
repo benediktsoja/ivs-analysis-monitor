@@ -158,9 +158,9 @@ def cmd_build(cfg, args) -> int:
     # ACo check combination of the AC series (pseudo-AC next to the IVS combination); not in the
     # long-term evolution, the operations tables or the SINEX analysis
     from . import combine
-    check = combine.combine(records, [r for r in rows if r.ref == "C04"], cfg)
-    rows += [r for r in eop.residuals(records + check, cfg, c04, refs) if r.ac == cfg.check_ac]
-    logging.info("build: check combination of %d sessions", len(check))
+    check = combine.combine(rows, cfg)
+    rows += check
+    logging.info("build: ACo combination: %d residuals", len(check))
     data = eop.payload(rows, cfg)
     fetched = args.data / "fetched.json"
     if fetched.exists():
@@ -272,7 +272,7 @@ def cmd_demo(cfg, args) -> int:
     records, c04 = generate(cfg)
     from . import combine
     rows = eop.residuals(records, cfg, c04)
-    rows += [r for r in eop.residuals(records + combine.combine(records, rows, cfg), cfg, c04) if r.ac == cfg.check_ac]
+    rows += combine.combine(rows, cfg)
     path = eop.write_json(eop.payload(rows, cfg), args.out, "eop.json", demo=True)
     logging.info("wrote %s (%d records, synthetic)", path, len(records))
     return 0

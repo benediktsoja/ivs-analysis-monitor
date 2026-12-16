@@ -184,8 +184,8 @@
 
   function eopCells(data, ac, w, f, h) {
     const S = data.sessions, types = new Set(f.types);
-    // ACs are compared with the IVS combination; the combination itself with C04.
-    const ref = ac.key === data.combined_ac ? "C04" : "IVS";
+    // ACs are compared with the IVS combination; the combination itself and ACo with C04.
+    const ref = ac.key === data.combined_ac || ac.key === data.check_ac ? "C04" : "IVS";
     return EOP_COLS.filter((p) => data.params[p]).map((p) => {
       const s = data.series.find((x) => x.ac === ac.key && x.ref === ref && x.param === p);
       const pts = [];
@@ -428,11 +428,13 @@
     for (const a of ops ? ops.acs : []) if (f.acs.includes(a.key) && !acs.some((x) => x.key === a.key)) acs.push(a);
     const counts = {}, idle = [];
     const rows = acs.map((ac) => {
-      const comb = ac.key === data.combined_ac;
-      // Delivery and combination columns do not apply to the combined solution itself.
-      const opc = ops && !comb ? opsCells(ops, ac, wO, f) : [];
+      const comb = ac.key === data.combined_ac, chk = ac.key === data.check_ac;
+      // Delivery and combination columns do not apply to the combined solution itself, nor to ACo (EOP level only).
+      const opc = ops && !comb && !chk ? opsCells(ops, ac, wO, f) : [];
       const cells = [...opc, ...eopCells(data, ac, w, f, h)];
-      if (trf) {
+      if (chk) {
+        // no SINEX solution: the station columns do not apply
+      } else if (trf) {
         // the combined row on the window of the IVS combined SINEX, as its KPI tiles
         const wS = comb ? wI : wT, cov = trfCoverage(trf, h);
         const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
@@ -449,19 +451,19 @@
         } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?range=1095"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
       const overall = worst(cells.map((c) => c.status));
-      if (overall === "none" && trf) { idle.push(ac.name); return null; }
-      counts[overall] = (counts[overall] || 0) + 1;
+      if (overall === "none" && (trf || chk)) { idle.push(ac.name); return null; }
+      if (!chk) counts[overall] = (counts[overall] || 0) + 1;  // ACo is a check, not an AC to count
       const tr = document.createElement("tr");
-      if (comb) tr.className = "combined";
+      if (comb || chk) tr.className = "combined";
       const name = document.createElement("td");
       name.textContent = ac.name;
       window.IvsStats.withRole(name, ac.key);
       const ov = document.createElement("td");
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
       tr.append(name, ov);
-      if (ops && comb) {
+      if (ops && (comb || chk)) {
         const td = document.createElement("td");
-        td.colSpan = 4; td.className = "st-na"; td.textContent = "combined solution";
+        td.colSpan = 4; td.className = "st-na"; td.textContent = chk ? "EOP combination (ACo)" : "combined solution";
         tr.append(td);
       }
       // An AC that delivers nothing / stopped usually does so in several columns: adjacent cells with the same
@@ -476,7 +478,12 @@
         tr.append(td);
         k += n;
       }
-      return { tr, rank: RANK[overall], name: ac.name, comb };
+      if (chk && trf) {
+        const td = document.createElement("td");
+        td.colSpan = 2; td.className = "st-na"; td.textContent = "no SINEX";
+        tr.append(td);
+      }
+      return { tr, rank: RANK[overall], name: ac.name, comb: comb || chk };
     }).filter(Boolean);
     rows.sort((p, q) => (p.comb - q.comb) || window.IvsStats.acCompare(p.name, q.name));
     const P = (k) => (data.params[k] ? data.params[k].label : k);
@@ -710,7 +717,7 @@
       // Spread of the AC solutions about their median (1.4826 MAD across ACs of AC − IVS).
       const acv = new Map();
       for (const s of data.series) {
-        if (s.ref !== "IVS" || s.param !== p || s.ac === ivs || !f.acs.includes(s.ac)) continue;
+        if (s.ref !== "IVS" || s.param !== p || s.ac === ivs || s.ac === data.check_ac || !f.acs.includes(s.ac)) continue;
         for (let k = 0; k < s.i.length; k++) {
           const i = s.i[k];
           if (!inRange(S.mjd[i], S.type[i]) || s.v[k] === null) continue;

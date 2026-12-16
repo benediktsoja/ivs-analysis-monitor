@@ -236,10 +236,13 @@
         same for every AC), so k is an upper bound. Use C04 as reference: against the IVS combination, which contains the
         AC, k comes out too small.
         ccivs publishes R1/R4 (rapid) and VO (VGOS) in separate tables: select only R1+R4 or only VO to compare.
-        ACo check: a second EOP combination built here from the AC series (R1/R4 only): per session and parameter the weighted mean
-        of the ACs with weights 1/(k·σ)², k the AC's error scale (AC − C04), ACs beyond 4 robust σ of the session median left out,
-        error scaled by the Birge ratio (its error scale k shows how optimistic that error still is: the ACs analyse the same observations). It is a validation of the official IVS combination, not an IVS product. Against C04 its
-        dX/dY residuals are not comparable with the IVS row: C04 is largely based on the IVS combination for its nutation.
+        ACo: a second EOP combination built here from the AC series (R1, R4 and VO, all parameters), shown on this page and in the 24h dashboard
+        (against C04 like the IVS row). The ACs' formal errors are not used as given: per AC, parameter and session type each solution gets the
+        variance k²f² + s² (formal error f, error scale k and noise floor s estimated from the agreement of each AC with the weighted mean of the
+        others), solutions beyond 4σ are left out, and the weighted mean is inflated by the part of the error all ACs share (same observations,
+        same models), estimated against C04. UT1 and dX/dY cannot be judged by C04 at that level (its own errors explain the scatter; for dX/dY it
+        is largely the IVS combination), so for them the factor of the pole is used. ACo is a validation of the official IVS combination,
+        not an IVS product; against C04 its dX/dY residuals are not comparable with the IVS row.
         For VO the reference is the IVS VGOS combination. USNO finals2000A: IERS Rapid Service / Prediction Centre, rapid values (no predictions).
         VO results come from ccivs as differences only; VO − finals2000A is rebuilt as (AC − C04) + (C04 − finals2000A)
         with the C04 used here, exact if ccivs uses the same C04 (it does for R1/R4). AC − C04: R1/R4 computed here against IERS 20u24 C04;

@@ -70,8 +70,8 @@
     if (!fx || !fy) return fx ? -1 : fy ? 1 : 0;
     return asc ? x - y : y - x;
   }
-  // AC order everywhere: alphabetical, then the ACo check combination, the IVS combined solution last. acKey is a sort key for tables.
-  const acKey = (name) => (name === "IVS" ? "zzzz IVS" : name === "ACo check" ? "zzzy ACo check" : String(name));
+  // AC order everywhere: alphabetical, then ACo (EOP combination), the IVS combined solution last. acKey is a sort key for tables.
+  const acKey = (name) => (name === "IVS" ? "zzzz IVS" : name === "ACo" ? "zzzy ACo" : String(name));
   const acCompare = (a, b) => acKey(a).localeCompare(acKey(b));
   // Linear-interpolation quantile of the finite values (as numpy's default).
   function quantile(xs, q) {

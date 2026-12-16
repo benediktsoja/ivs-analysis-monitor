@@ -14,7 +14,7 @@ from .parsers.c04 import C04
 
 # Factor from the record unit (arcsec / s) to the display unit (µas / µs).
 TO_DISPLAY = 1e6
-CHECK_NAME = "ACo check"  # display name of the check combination (combine.py)
+CHECK_NAME = "ACo"  # display name of the check combination (combine.py)
 
 
 @dataclass(frozen=True)

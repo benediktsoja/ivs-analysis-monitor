@@ -1,43 +1,67 @@
-"""ACo check combination (ivsmon/combine.py): weighting, outlier rejection, minimum number of ACs."""
+"""ACo (ivsmon/combine.py): stochastic model, outlier rejection, minimum number of ACs, VGOS, payload."""
 
 import numpy as np
 import pytest
 
 from ivsmon import combine, config, eop
-from ivsmon.eop import EopRecord
+from ivsmon.eop import Residual
+
+ACS = ["asi", "bkg", "dgfi", "gfz", "gsfc", "usno"]
 
 
-def rec(ac, session, x, s, p="xpol"):
-    return EopRecord(ac, session, 60000.5, {p: x}, {p: s})
+def rows_for(sessions, values, f, ref_sig=5.0, param="xpol"):
+    """AC − C04 rows (and the IVS combination) for sessions {code: {ac: value}}."""
+    out = []
+    for code, vals in sessions.items():
+        for ac, v in vals.items():
+            out.append(Residual(ac, "C04", param, code, 60000.5, v, float(np.hypot(f[ac], ref_sig)), f[ac]))
+        out.append(Residual("ivs", "C04", param, code, 60000.5, float(np.median(list(vals.values()))), 5.0, 2.0))
+    return out
 
 
-def test_check_combination_weighted_mean_and_outlier():
+def test_weighted_mean_and_outlier():
     cfg = config.load()
-    acs = ["asi", "bkg", "dgfi", "gfz", "gsfc", "usno"]
-    recs = [rec(a, "r10001", x, s) for a, x, s in zip(acs, [1e-4, 1.2e-4, 0.8e-4, 1.0e-4, 1.1e-4, 9e-4], [1e-5, 1e-5, 1e-5, 1e-5, 2e-5, 1e-5])]
-    recs.append(rec("ivs", "r10001", 5e-4, 1e-6))  # the official combination is never an input
-    out = combine.combine(recs, [], cfg)
-    assert len(out) == 1 and out[0].ac == cfg.check_ac and out[0].session == "r10001"
-    # USNO (9e-4) is rejected; the others weighted 1/σ²: GSFC has a quarter of the weight
-    w = np.array([1, 1, 1, 1, 0.25])
-    x = np.array([1e-4, 1.2e-4, 0.8e-4, 1.0e-4, 1.1e-4])
-    assert out[0].values["xpol"] == pytest.approx((w * x).sum() / w.sum())
-    assert out[0].sigmas["xpol"] >= 1e-5 / np.sqrt(w.sum())  # never below the formal error of the mean
+    f = dict.fromkeys(ACS, 10.0)
+    rows = rows_for({"r10001": dict(zip(ACS, [10, 12, 8, 10, 11, 90]))}, None, f)
+    out = [r for r in combine.combine(rows, cfg) if r.ref == "C04"]
+    assert len(out) == 1 and out[0].ac == cfg.check_ac
+    assert out[0].v == pytest.approx(10.2, abs=0.5)   # the 90 is rejected, the rest averaged
+    assert out[0].f >= 10.0 / np.sqrt(5) * 0.5        # not below a fraction of the formal error of the mean
+    assert any(r.ref == "IVS" for r in combine.combine(rows, cfg))
 
 
-def test_check_combination_needs_enough_acs():
+def test_needs_enough_acs():
     cfg = config.load()
-    recs = [rec(a, "r10002", 1e-4, 1e-5) for a in ("asi", "bkg", "dgfi")]
-    assert combine.combine(recs, [], cfg) == []
+    f = dict.fromkeys(ACS, 10.0)
+    assert combine.combine(rows_for({"r10002": {a: 1.0 for a in ACS[:3]}}, None, f), cfg) == []
 
 
-def test_check_ac_in_payload_but_not_a_real_ac():
+def test_error_model_recovers_scale_and_floor():
+    rng = np.random.default_rng(1)
+    f = rng.uniform(5, 20, 400)
+    s_true, k_true = 12.0, 2.0
+    d = rng.normal(0, np.sqrt((k_true * f) ** 2 + s_true**2))
+    k, s = combine.fit_error_model(d, f, np.zeros_like(f))
+    assert k == pytest.approx(k_true, rel=0.3) and s == pytest.approx(s_true, rel=0.3)
+
+
+def test_underestimated_errors_are_inflated():
+    """ACs scatter by ~30 while claiming 10: the combined error must reflect the scatter, not the claim."""
     cfg = config.load()
-    acs = ["asi", "bkg", "dgfi", "gfz", "gsfc"]
-    recs = [rec(a, "r10003", 1e-4 * (1 + i / 10), 1e-5) for i, a in enumerate(acs)] + [rec("ivs", "r10003", 1.2e-4, 1e-6)]
-    chk = combine.combine(recs, [], cfg)
-    rows = eop.residuals(recs + chk, cfg, None)
-    pay = eop.payload(rows, cfg)
-    assert pay["check_ac"] == cfg.check_ac
-    assert [a["key"] for a in pay["acs"]][-1] == cfg.check_ac and "chk" not in cfg.analysis_centres
-    assert any(s["ac"] == cfg.check_ac and s["ref"] == "IVS" for s in pay["series"])
+    rng = np.random.default_rng(2)
+    f = dict.fromkeys(ACS, 10.0)
+    sessions = {f"r1{n:04d}": {a: float(rng.normal(0, 30)) for a in ACS} for n in range(60)}
+    out = [r for r in combine.combine(rows_for(sessions, None, f), cfg) if r.ref == "C04"]
+    assert len(out) == 60
+    assert np.median([r.f for r in out]) > 2.5 * 10.0 / np.sqrt(6)
+
+
+def test_vgos_sessions_and_payload():
+    cfg = config.load()
+    f = dict.fromkeys(ACS, 10.0)
+    rows = rows_for({"vo5001": dict(zip(ACS, [1, 2, 0, 1, 3, 1]))}, None, f)
+    chk = combine.combine(rows, cfg)
+    assert {r.session for r in chk} == {"vo5001"}
+    pay = eop.payload(rows + chk, cfg)
+    assert pay["check_ac"] == cfg.check_ac and "chk" not in cfg.analysis_centres
+    assert [a["name"] for a in pay["acs"]][-1] == "ACo" or [a["key"] for a in pay["acs"]][-2] == cfg.check_ac

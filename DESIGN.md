@@ -146,23 +146,32 @@ GitHub Actions (cron, daily)
 3. SINEX pipeline, then the baseline and station pages.
 4. Formal errors, operational metrics, alerts.
 
-## ACo check combination
+## ACo (EOP combination of the AC series)
 
-A second, independent EOP combination of the AC series (`ivsmon/combine.py`), shown as the pseudo-AC "ACo check" next to
-the IVS combination on the EOP page (R1/R4; VGOS has no per-AC series). Level 1 of three possible: EOP level only. Level 2
-(combining the solutions with their covariances, as in the frame cards) and level 3 (stacking the normal equations) are not
-implemented.
+A second, independent EOP combination (`ivsmon/combine.py`), the pseudo-AC `chk` shown as "ACo" next to the IVS combination
+on the EOP page and in the 24h dashboard (AC table row, against C04 like the IVS row; not counted among the ACs, not in the AC
+spreads, operations tables, evolution or SINEX cards). R1, R4 and VO, all five EOP parameters. Level 1 of three possible
+(EOP level; level 2 = combining solutions with covariances, level 3 = stacking normal equations: not implemented).
 
-- Per session and parameter: weighted mean of the ACs, weights 1/(k·σ)², k = formal-error scale of the AC (AC − C04,
-  `stats.error_scale`, limited to 0.5-10); at least 4 ACs; ACs beyond 4 robust σ of the session median are left out.
-- Error: formal error of the mean times the Birge ratio sqrt(max(1, χ²/(n−1))); still optimistic (k of the check
-  combination against C04 is about 2-3), the ACs analyse the same observations.
-- Not in the dashboards, AC spreads, operations tables or the long-term evolution; only `eop.json` (ac `chk`, listed
-  last-but-one) and the EOP view.
-- C04 takes its nutation largely from the IVS combination, so dX/dY of the check combination against C04 are not comparable
-  with those of the IVS row (WRMS 20-30 µas against 6-9 µas for the same period).
-- Example, R1/R4 2026 against C04 (WRMS, µas / µs): x pole 102/128 (check, R1/R4) against 119/138 (IVS), UT1 10.2/10.3 against 11.7/9.9;
-  y pole mixed (R1 136 against 111, R4 161 against 181). The offsets of the check combination are larger (R1 y pole +84 µas against +43).
+It works on the AC − C04 residuals, which exist for the S/X (eoxy) and the VGOS (ccivs residual CSVs) series alike:
+the weighted mean of AC − C04 is ACo − C04; ACo − finals and ACo − IVS follow from finals − C04 and IVS − C04 of the session.
+
+Stochastic model (the ACs' formal errors are far too small, so they are not used as given):
+
+1. Per AC, parameter and session type: σ² = k²f² + s² (formal error f, error scale k, noise floor s). Estimated by variance
+   components: the residual of each AC against the weighted mean of the *other* ACs of the session has variance
+   σ²_i + 1/Σ_{j≠i} w_j; robust variances in four bins of f are fitted by non-negative least squares (k only below 12
+   solutions) and iterated four times with the weights.
+2. Outliers: solutions beyond 4σ (σ including the consensus variance) of the leave-one-out mean are left out; at least 4 ACs.
+3. Common error: the ACs analyse the same observations, so σ_w = 1/sqrt(Σw) is too small. It is multiplied by γ ≥ 1 from the
+   comparison with C04 (`stats.error_scale`, C04's own error allowed for). C04 can only judge the pole at this level (its
+   UT1 error is ~15 µs, its dX/dY is largely the IVS combination); for UT1 and dX/dY γ is the mean of the pole's γ of the
+   same session type, assuming the same share of common error.
+
+Checks (offline from the deployed eop.json, 2026): the error scale of ACo against C04 is 1.0 for the pole (R1 x pole median
+error 67 µas against the IVS combination's 34 µas × its own k of 1.7, which is the same). WRMS against C04 are close to the IVS
+combination's (R1 x pole 120 against 142 µas, UT1 14.8 against 15.4 µs); the offsets of the pole are larger.
+C04 takes its nutation largely from the IVS combination, so dX/dY of ACo against C04 are not comparable with the IVS row.
 
 ## EOP interpolation
 
