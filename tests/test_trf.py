@@ -143,6 +143,22 @@ def test_aco_leaves_out_a_station_that_all_acs_agree_on(ref):
     assert s.codes[0] not in bad["codes"] and s.codes[0] in good["codes"]
 
 
+def test_aco_scale_is_the_mean_of_the_ac_scales(ref):
+    """The scale of ACo is the (weighted) mean of the AC scales: the alignment must not let scale leak into translation/rotation."""
+    from ivsmon import combine, config
+    cfg = config.load()
+    s = sinex.read(DATA / "20260910-r41276_vie2025b.snx.gz")
+    rng = np.random.default_rng(11)
+    exts = [_fake_ac(s, ref, ac, rng, scale_ppb=sc) for ac, sc in
+            zip(["asi", "bkg", "dgfi", "gfz", "gsfc", "usno"], [3, 4, 5, 6, 7, 5])]   # mean 5 ppb
+    chk = combine.combine_extracts(cfg, exts, ref)[0]
+    ok, r, datum, refx, _ = trf.prepare(chk, ref)
+    assert abs(trf.helmert(chk["xyz"], chk["cov"], refx, datum)[0][6] - 5.0) < 0.7
+    # the aligned AC keeps its own Helmert scale
+    ok, r, datum, refx, (xa, Ca) = trf.prepare(exts[0], ref, joint_scale=True)
+    assert abs(trf.helmert(xa, Ca, refx, datum)[0][6] - 3.0) < 0.5
+
+
 def test_aco_baseline_errors_are_calibrated(ref):
     """Simulated ACs with correlated formal errors, scaled up, and an error common to all of them: the ACo baseline
     residuals about their trend agree with its formal errors (the common-error factor), the ACs' do not."""

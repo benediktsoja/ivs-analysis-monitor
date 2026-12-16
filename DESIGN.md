@@ -190,6 +190,10 @@ Common error: the ACs analyse the same observations, so the combination has an e
 linear trend to the formal errors, per session type, factor γ ≥ 1) and multiplies all ACo formal errors (positions, baselines, Helmert
 parameters) by it. Simulation (real VIE covariance, six ACs with k = 1.2-2.4, a common error of one formal sigma): AC baseline
 residual/σ 1.9, ACo 1.0 after γ; ACo baseline rms 16.7 mm against the ACs' 34 mm; scale error consistent with its scatter.
+Scale: the AC solutions are aligned onto the ITRF by translation + rotation only; with a scale in the solution that leaks into the
+translation and rotation, and the scale seen afterwards depends on the network (r11258, 9 stations: the ACs 3.5–8.2 ppb, the ACo of the
+leaked alignment 1.2, IVS 2.3). For the combination the scale is estimated jointly with T and R (not applied: `align(..., joint_scale=True)`),
+so the aligned ACs keep their own Helmert scale and ACo's scale is their weighted mean (4.7–5.0 for r11258).
 Station screening: the ACs share their observations, so bad data of one station in one session give *consistent* AC solutions that the
 AC-to-AC outlier tests cannot see (e.g. Sejong without logs). After the combination every station's offsets from the ITRF are compared with its own
 series (median ± 5 robust σ per component, at least 20 sessions; backtest on the IVS station series: 3σ flags 7 %, 4σ 3.7 %, 5σ 2.1 %, 6σ 1.5 % of station-sessions; an additional 3-formal-σ condition changed the rate by only 0.1 points and was dropped); a flagged station is left out of that session's

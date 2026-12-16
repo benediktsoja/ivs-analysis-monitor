@@ -143,7 +143,7 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
     for d in extracts:
         if d["ac"] in skip or not cfg.session_type(d["session"]) or not np.isfinite(d.get("epoch", np.nan)):
             continue
-        prep = trf.prepare(d, ref)
+        prep = trf.prepare(d, ref, joint_scale=True)
         if isinstance(prep, str) or prep[4] is None:
             continue
         by_session.setdefault(d["session"], []).append((d, prep))

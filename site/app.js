@@ -88,7 +88,7 @@
   // Intensives view (no IVS combination) with C04, USNO finals2000A and the median of the other ACs.
   const REFS = {
     eop: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["IVS", "IVS", "IVS combined solution"], ["ACo", "ACo", "ACo check combination of the AC series"]],
-    int: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["MED", "AC median", "Median of the other ACs"]],
+    int: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["MED", "AC median", "Median of the other ACs"], ["ACo", "ACo", "ACo check combination of the AC series"]],
   };
   // what the dashboards can compare with (IVS combined / AC median are not available there)
   const DASH_REFS = new Set(["C04", "FINALS"]);

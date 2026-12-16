@@ -1325,7 +1325,7 @@
       const a24 = assessBySystem(pts24, w24, "µs", 1, h0, w24.active);
       const rec24 = pts24.filter((q) => q.mjd >= w.from);
       const items = [
-        { label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
+        { label: `Median UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
           value: rec.length >= MIN_RECENT ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `median of the ACs, robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}` }];
       // ACo: the error-model weighted combination of the ACs (combine.py), judged like the median
       if (eopi.check_ac && f.acs.includes(eopi.check_ac)) {

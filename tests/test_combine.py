@@ -99,6 +99,12 @@ def test_intensive_combination_and_residuals():
     v = np.array([r.v for r in rows if r.ac == cfg.check_ac and r.ref == "C04"])
     w = np.array([r.v for r in rows if r.ac == "bkg" and r.ref == "C04"])
     assert 0 < v.std() < w.std()   # the combination scatters less than a single AC
+    aco = [r for r in rows if r.ref == "ACo"]
+    assert aco and all(r.ac != cfg.check_ac for r in aco)
+    # AC − ACo = (AC − C04) − (ACo − C04) in the same session
+    c04 = {(r.ac, r.session): r.v for r in rows if r.ref == "C04"}
+    r0 = next(r for r in aco if r.ac == "bkg")
+    assert abs(r0.v - (c04[("bkg", r0.session)] - c04[(cfg.check_ac, r0.session)])) < 1e-6
 
 
 def test_acs_against_aco_reference():

@@ -126,6 +126,17 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
             out.append(eop.Residual(r.ac, "MED", "ut1", r.session, r.mjd,
                                     (delta[id(r)] - float(np.median(others))) * eop.TO_DISPLAY,
                                     f * eop.TO_DISPLAY, f * eop.TO_DISPLAY))
+    # AC − ACo (reference "ACo"): the ACo record of the session, in the same reference as the ACs
+    for recs in by_session.values():
+        aco = next((o for o in recs if o.ac == cfg.check_ac and np.isfinite(delta[id(o)])), None)
+        if aco is None:
+            continue
+        for r in recs:
+            if r is aco or not np.isfinite(delta[id(r)]):
+                continue
+            f = r.sigmas["ut1"]
+            out.append(eop.Residual(r.ac, "ACo", "ut1", r.session, r.mjd, (delta[id(r)] - delta[id(aco)]) * eop.TO_DISPLAY,
+                                    float(np.hypot(f, aco.sigmas["ut1"])) * eop.TO_DISPLAY, f * eop.TO_DISPLAY))
     return out
 
 

@@ -205,19 +205,25 @@ def _design(x: np.ndarray) -> np.ndarray:
     return G
 
 
-def align(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum: np.ndarray):
+def align(xyz: np.ndarray, cov: np.ndarray, ref: np.ndarray, datum: np.ndarray, joint_scale: bool = False):
     """Move a solution onto the reference with translation + rotation estimated over the datum
-    stations (NNT/NNR w.r.t. the reference). Returns aligned positions and covariance."""
+    stations (NNT/NNR w.r.t. the reference). Returns aligned positions and covariance.
+
+    With ``joint_scale`` the scale is estimated together with translation and rotation (but not applied), so the
+    aligned solution keeps exactly its own Helmert scale; without it a scale present in the solution leaks into
+    translation and rotation, and the scale seen afterwards depends on the network (ACo needs the former)."""
     G = _design(ref)
     rows = (3 * np.asarray(datum)[:, None] + np.arange(3)).reshape(-1)  # X, Y, Z rows of the datum stations
     Gd = G[rows]
+    if joint_scale:
+        Gd = np.column_stack([Gd, ref.reshape(-1)[rows] / RE])
     d = (ref - xyz).reshape(-1)[rows]
     p = np.linalg.lstsq(Gd, d, rcond=None)[0]
     # S-transformation for the covariance: x' = x + G (Gd^T Gd)^-1 Gd^T (ref_d - x_d)
     A = np.linalg.pinv(Gd.T @ Gd) @ Gd.T
     S = np.eye(G.shape[0])
-    S[:, rows] -= G @ A
-    return xyz + (G @ p).reshape(-1, 3), S @ cov @ S.T
+    S[:, rows] -= G @ A[:6]
+    return xyz + (G @ p[:6]).reshape(-1, 3), S @ cov @ S.T
 
 
 MAS = 180 / np.pi * 3600e3  # rad -> mas
@@ -289,7 +295,7 @@ def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
     return res
 
 
-def prepare(d: dict, ref: ITRF):
+def prepare(d: dict, ref: ITRF, joint_scale: bool = False):
     """One solution on the ITRF: "invalid" (covariance with negative variances), or
     (ok, r, datum, refx, aligned) with ok the usable stations, r their ITRF positions (None: not in the
     ITRF), datum the datum stations kept, refx the reference positions and aligned = (positions, covariance)
@@ -309,7 +315,7 @@ def prepare(d: dict, ref: ITRF):
     refx = np.array([v if v is not None else x[i] for i, v in enumerate(r)])
     aligned = None
     while len(datum) >= 3:
-        xa, Ca = align(x, C, refx, np.array(datum))
+        xa, Ca = align(x, C, refx, np.array(datum), joint_scale)
         dev = np.linalg.norm(xa[datum] - refx[datum], axis=1)
         med = np.median(dev)
         limit = min(MAX_DATUM_DEV, max(0.02, med + 5 * 1.4826 * np.median(np.abs(dev - med))))

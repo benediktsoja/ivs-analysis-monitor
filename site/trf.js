@@ -524,7 +524,7 @@
       return {
         type: "scatter", mode: "markers", name, x: k.map((j) => h.mjdToDate(S.mjd[x.i[j]])),
         y: k.map((j) => Math.min(m + half, Math.max(m - half, x.sc[j]))),
-        marker: { size: comb ? 7 : aco ? 11 : 5, color: comb ? h.css("--ink") : aco ? h.css("--aco") : h.palette(q).color, opacity: comb || aco ? 1 : 0.7,
+        marker: { size: comb ? 7 : aco ? 8 : 5, color: comb ? h.css("--ink") : aco ? h.css("--aco") : h.palette(q).color, opacity: comb || aco ? 1 : 0.7,
           line: { width: 0 },
           symbol: k.map((j) => (x.sc[j] > m + half ? "triangle-up" : x.sc[j] < m - half ? "triangle-down" : comb ? "circle" : aco ? "star" : h.palette(q).symbol)) },
         customdata: k.map((j) => [S.code[x.i[j]].toUpperCase(), x.sc[j], x.ssc[j], x.n[j]]),
@@ -547,7 +547,7 @@
       return {
         type: "scatter", mode: "markers", name, x: e.map(({ j }) => h.mjdToDate(S.mjd[x.i[j]])),
         y: e.map(({ d }) => Math.min(dm + dh, Math.max(dm - dh, d))),
-        marker: { size: aco ? 11 : 5, color: aco ? h.css("--aco") : h.palette(q).color, opacity: aco ? 1 : 0.7, line: { width: 0 },
+        marker: { size: aco ? 8 : 5, color: aco ? h.css("--aco") : h.palette(q).color, opacity: aco ? 1 : 0.7, line: { width: 0 },
           symbol: e.map(({ d }) => (d > dm + dh ? "triangle-up" : d < dm - dh ? "triangle-down" : aco ? "star" : h.palette(q).symbol)) },
         customdata: e.map(({ j, d }) => [S.code[x.i[j]].toUpperCase(), d, x.sc[j]]),
         hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>AC − IVS %{customdata[1]:.3f} ${UNIT} (AC scale %{customdata[2]:.3f})<extra></extra>`,
