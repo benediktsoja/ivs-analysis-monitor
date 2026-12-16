@@ -219,7 +219,7 @@ def _build_itrf(cfg, extracts, data_dir: Path, out_dir: Path) -> list[dict]:
     for pattern in ("trf*.json", "evolution*.json"):  # files of solutions that are no longer built
         for old in out_dir.glob(pattern):
             old.unlink()
-    solutions, seen = [], set()
+    solutions, seen, refs = [], set(), []
     for name, src in cfg.sources.items():
         if not name.startswith("itrf"):
             continue
@@ -238,13 +238,28 @@ def _build_itrf(cfg, extracts, data_dir: Path, out_dir: Path) -> list[dict]:
             if ref.psd_skipped:
                 logging.warning("build: %s: %d lines of %s not understood (post-seismic terms may be missing)",
                                 label, ref.psd_skipped, psd.name)
-            data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)), label)
+        except Exception as exc:
+            logging.error("build: %s: %s", label, exc)
+            continue
+        seen.add(sid)
+        refs.append((sid, label, ref))
+    # ACo once, on the default (last) ITRF: the same combined solution on every ITRF page, as the IVS combination
+    check = None
+    if refs:
+        from . import combine
+        try:
+            check = combine.combine_extracts(cfg, [d for d in extracts if d["ac"] != cfg.check_ac], refs[-1][2])
+        except Exception as exc:
+            logging.error("build: ACo station-level combination: %s", exc)
+            check = []
+    for sid, label, ref in refs:
+        try:
+            data = trf.analyse(cfg, extracts, ref, int(cfg.trf.get("min_sessions", 5)), label, check=check)
             if not data["pos"]:
                 raise ValueError("no station of the sessions matches this ITRF release (wrong files?)")
         except Exception as exc:
             logging.error("build: %s: %s", label, exc)
             continue
-        seen.add(sid)
         fname = f"trf-{sid}.json"
         path = eop.write_json(data, out_dir, fname)
         logging.info("wrote %s (%s: %d station and %d baseline series from %d solutions)", path, label,

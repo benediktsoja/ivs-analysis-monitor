@@ -112,6 +112,7 @@ class Cfg:
     def __init__(self, **sources):
         self.sources = sources
         self.trf = {"min_sessions": 5}
+        self.check_ac = "chk"
 
 
 def _files(folder: Path, release: str):
@@ -129,7 +130,9 @@ class FakeRef:
 @pytest.fixture
 def stubs(monkeypatch):
     monkeypatch.setattr(itrf, "ITRF", FakeRef)
-    monkeypatch.setattr(trf, "analyse", lambda cfg, ex, ref, n, label: {"pos": [1], "bl": [], "label": label})
+    monkeypatch.setattr(trf, "analyse", lambda cfg, ex, ref, n, label, check=None: {"pos": [1], "bl": [], "label": label})
+    from ivsmon import combine
+    monkeypatch.setattr(combine, "combine_extracts", lambda cfg, ex, ref: [])
     monkeypatch.setattr(eop, "write_json", lambda data, out, name, demo=False: (out / name).write_text(json.dumps(data)) or out / name)
 
 
@@ -287,3 +290,18 @@ def test_extract_retries_network_errors_but_not_unreadable_or_missing_files(monk
         done = _run_extract(monkeypatch, tmp_path, {"1": requests.ConnectionError("reset"), "2": (503,),
                                                     "3": (404,), "4": (200, b"not a sinex file")})
     assert sorted(k for k in done if not k.startswith(".")) == ["20260913-r41273_vie.json.gz", "20260914-r41274_vie.json.gz"]
+
+
+def test_build_itrf_one_aco_for_all_solutions(stubs, monkeypatch, tmp_path):
+    """ACo is combined once (on the default, last ITRF) and the same solution is analysed on every ITRF."""
+    from ivsmon import combine
+    calls, seen = [], []
+    aco = [{"ac": "chk"}]
+    monkeypatch.setattr(combine, "combine_extracts", lambda cfg, ex, ref: calls.append(ref) or aco)
+    monkeypatch.setattr(trf, "analyse", lambda cfg, ex, ref, n, label, check=None: seen.append(check) or {"pos": [1], "bl": [], "label": label})
+    data, out = tmp_path / "raw", tmp_path / "site"
+    _files(data / "itrf", "ITRF2020-u2024")
+    _files(data / "itrf_u2025", "ITRF2020-u2025")
+    cfg = Cfg(itrf={"id": "u2024", "label": "ITRF2020-u2024"}, itrf_u2025={"id": "u2025", "label": "ITRF2020-u2025"})
+    cli._build_itrf(cfg, [{"ac": "gsfc"}], data, out)
+    assert len(calls) == 1 and seen == [aco, aco]

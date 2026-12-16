@@ -195,3 +195,12 @@ def test_aco_without_station_names(ref):
     exts = [{**_fake_ac(s, ref, ac, rng), "names": {}} for ac in ["asi", "bkg", "dgfi", "gfz", "gsfc"]]
     chk = combine.combine_extracts(cfg, exts, ref)
     assert len(chk) == 1 and chk[0]["names"] == {c: c for c in chk[0]["codes"]}
+
+
+def test_constrained_solution_is_skipped(ref):
+    """A solution with fixed/constrained positions (formal errors ~0.01 mm) is not used: it would dominate the WRMS."""
+    s = sinex.read(DATA / "20260910-r41276_vie2025b.snx.gz")
+    d = _fake_ac(s, ref, "uav", np.random.default_rng(1))
+    assert trf.prepare(d, ref) != "invalid"
+    d["cov"] = np.eye(len(d["cov"])) * (1e-5) ** 2
+    assert trf.prepare(d, ref) == "invalid"

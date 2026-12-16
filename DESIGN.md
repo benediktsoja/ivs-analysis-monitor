@@ -194,6 +194,9 @@ Scale: the AC solutions are aligned onto the ITRF by translation + rotation only
 translation and rotation, and the scale seen afterwards depends on the network (r11258, 9 stations: the ACs 3.5–8.2 ppb, the ACo of the
 leaked alignment 1.2, IVS 2.3). For the combination the scale is estimated jointly with T and R (not applied: `align(..., joint_scale=True)`),
 so the aligned ACs keep their own Helmert scale and ACo's scale is their weighted mean (4.7–5.0 for r11258).
+ACo is combined once, on the default (newest) ITRF, and the same session solutions are analysed on every ITRF page, like the
+ACs and the IVS combination (combining per ITRF changed ACo baselines by 2 mm rms per session between u2024 and u2025: datum
+selection, the diagonal floor in the weights and the screening depend on the reference). Only the error factor γ is still taken per ITRF.
 Station screening: the ACs share their observations, so bad data of one station in one session give *consistent* AC solutions that the
 AC-to-AC outlier tests cannot see (e.g. Sejong without logs). After the combination every station's offsets from the ITRF are compared with its own
 series (residuals about a robust linear trend per component, so that a displacement since the ITRF does not flag all later sessions; median ± 5 robust σ, at least 20 sessions; backtest on the IVS station series: 3σ flags 7 %, 4σ 3.7 %, 5σ 2.1 %, 6σ 1.5 % of station-sessions; an additional 3-formal-σ condition changed the rate by only 0.1 points and was dropped); a flagged station is left out of that session's

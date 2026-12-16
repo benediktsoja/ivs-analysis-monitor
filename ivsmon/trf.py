@@ -45,6 +45,8 @@ _FILE = re.compile(r"^(\d{8})-([a-z0-9]+)_([a-z]+)(\d{4}[a-z0-9])\.snx(\.gz)?$",
 _DIR = re.compile(r'href="([a-z]+)(\d{4})([a-z])/".*?(\d{4}-\d\d-\d\d \d\d:\d\d)', re.S)
 MJD0 = date(1858, 11, 17)
 SINGULAR = 100.0      # stations with formal errors > SINGULAR x the solution median are dropped
+MIN_SIGMA = 3e-5      # m: a solution whose median station formal error is below 0.03 mm has fixed or tightly
+                      # constrained positions (UAV vo4234, vo4311: 0.01 mm; the next smallest, IVS, ~0.1 mm): its weight dominates every WRMS
 MAX_DATUM_DEV = 0.20  # m: datum stations further than this from the ITRF solution after alignment
                       #    (or 5x the robust scatter of the others) are removed from the datum
 MAX_DEV = 0.50        # m: positions further off than this are not used at all
@@ -305,7 +307,8 @@ def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
 
 
 def prepare(d: dict, ref: ITRF, joint_scale: bool = False):
-    """One solution on the ITRF: "invalid" (covariance with negative variances), or
+    """One solution on the ITRF: "invalid" (covariance with negative variances, or formal errors so small that the
+    positions were fixed or constrained), or
     (ok, r, datum, refx, aligned) with ok the usable stations, r their ITRF positions (None: not in the
     ITRF), datum the datum stations kept, refx the reference positions and aligned = (positions, covariance)
     after translation + rotation onto the ITRF, None when no consistent datum exists."""
@@ -318,6 +321,8 @@ def prepare(d: dict, ref: ITRF, joint_scale: bool = False):
     if ev is None or ev.min() < -1e-6 * max(ev.max(), 0):
         return "invalid"
     sig = np.sqrt(np.abs(np.diag(C))).reshape(-1, 3).max(axis=1)
+    if not np.median(sig) >= MIN_SIGMA:
+        return "invalid"
     ok = sig < SINGULAR * np.median(sig)  # stations without enough observations come out singular
     r = [ref.at(c, d["epoch"], d["domes"].get(c)) if ok[i] else None for i, c in enumerate(codes)]
     datum = [i for i, v in enumerate(r) if v is not None]
@@ -372,10 +377,14 @@ def _calibrate_check(cfg: Config, scode: list[str], pos, bl, frame, min_sessions
         frame[cfg.check_ac] = [(i, hp, hs * g(i), n) for i, hp, hs, n in frame[cfg.check_ac]]
 
 
-def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF") -> dict:
+def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF",
+            check: list[dict] | None = None) -> dict:
+    """Station, baseline and frame series of all solutions on the ITRF ``ref``. ``check``: the ACo extracts, computed
+    once for all ITRF solutions (``combine.combine_extracts``), so that ACo is the same solution on every ITRF page,
+    like the ACs and the IVS combination; None: combined here on ``ref``."""
     from . import combine
     extracts = [d for d in extracts if d["ac"] != cfg.check_ac]
-    extracts = extracts + combine.combine_extracts(cfg, extracts, ref)  # ACo (station level)
+    extracts = extracts + (combine.combine_extracts(cfg, extracts, ref) if check is None else check)  # ACo
     extracts = [d for d in extracts if cfg.session_type(d["session"]) and math.isfinite(d.get("epoch", float("nan")))]
     names: dict[str, str] = dict(ref.names)
     for d in extracts:
@@ -445,7 +454,8 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
     if skipped:
         log.info("trf: %d solutions without 3 consistent %s stations (positions skipped)", skipped, label)
     if invalid:
-        log.info("trf: %d solutions with negative variances in the covariance (skipped)", invalid)
+        log.info("trf: %d solutions with negative variances or constrained positions (formal errors < %.2f mm) skipped",
+                 invalid, MIN_SIGMA * 1e3)
 
     _calibrate_check(cfg, scode, pos, bl, frame, min_sessions)
 
