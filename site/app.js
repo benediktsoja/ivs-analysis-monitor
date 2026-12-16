@@ -95,15 +95,12 @@
   const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
   let wantRef = null;
   const refMemory = { eop: null, int: null };  // the EOP reference chosen in each area, kept while a dashboard shows C04/finals
-  // One period per kind of page: the dashboards use a recent window (default: the 90 days their thresholds were
-  // calibrated for), all other pages a plot period (default: the current year). Each is remembered while the
-  // other kind is open, so that a link from a dashboard (e.g. "range=1095" to the EOP page) does not change the
-  // dashboard's own window.
+  // One period for all pages, dashboards included (default: the 90 days the dashboard thresholds were calibrated for):
+  // switching between tabs never changes it, only the period selector (or a link that carries range=) does.
   const YEAR = new Date().getFullYear();
-  const ranges = { dash: "90", other: "y" + YEAR };
-  const rangeUser = { dash: false, other: false };
+  const ranges = { all: "90" };
   let rangeKind = null;
-  const kindOf = (v) => (v === "dash" || v === "idash" ? "dash" : "other");
+  const kindOf = () => "all";
   function ensureRangeOption(value) {  // "Since <year>" is the current year; an older link keeps its own year
     const sel = $("f-range");
     if (/^y\d{4}$/.test(value) && ![...sel.options].some((o) => o.value === value)) {
@@ -161,7 +158,7 @@
     const yo = $("f-range").querySelector('option[value^="y"]');
     yo.value = "y" + YEAR; yo.textContent = "Since " + YEAR;
     const wantRange = state.range || state.recent || "";
-    if (wantRange && ensureRangeOption(wantRange)) { ranges[kindOf(view)] = wantRange; rangeUser[kindOf(view)] = true; }
+    if (wantRange && ensureRangeOption(wantRange)) { ranges.all = wantRange; }
     syncRange();
     if (state.from) $("f-from").value = state.from;
     if (state.to) $("f-to").value = state.to;
@@ -217,12 +214,7 @@
     sel.value = itrfs.solutions.some((x) => x.id === state.itrf) ? state.itrf : itrfs.default;
     sel.addEventListener("change", render);
     if (state.comp) $("f-comp").value = state.comp;
-    // A period the user picks applies to all pages (dashboards and the others); only a period set by a link (e.g. the
-    // range=1095 of a dashboard tile) is kept to the kind of page it opens.
-    $("f-range").addEventListener("change", () => {
-      ranges.dash = ranges.other = $("f-range").value;
-      rangeUser.dash = rangeUser.other = true;
-    });
+    $("f-range").addEventListener("change", () => { ranges.all = $("f-range").value; });
     $("f-ref").addEventListener("change", () => { refMemory[INT_VIEWS.has(view) ? "int" : "eop"] = $("f-ref").value; });
     // the two outlier switches are one setting for the user: a change in one is followed by the other
     $("f-clip").addEventListener("change", () => { $("f-robust").checked = $("f-clip").checked; });
@@ -246,7 +238,7 @@
     // The reference options differ per view: keep the wanted one until they are rebuilt.
     if (state.ref) wantRef = state.ref;
     const wantRange = state.range || state.recent || "";
-    if (wantRange && ensureRangeOption(wantRange)) { ranges[kindOf(view)] = wantRange; rangeUser[kindOf(view)] = true; }
+    if (wantRange && ensureRangeOption(wantRange)) { ranges.all = wantRange; }
     set("f-from", state.from);
     set("f-to", state.to); set("f-comp", state.comp);
     if (itrfs.solutions.some((x) => x.id === state.itrf)) $("f-itrf").value = state.itrf;
@@ -272,7 +264,7 @@
     // other views but must not enter the selection here, else "none" still leaves them selected.
     const shown = (id) => [...$(id).querySelectorAll("label:not([hidden]) input:checked")].map((i) => i.value);
     // Links with a period that no longer exists fall back to the default.
-    if (!$("f-range").value) { ranges[rangeKind || kindOf(view)] = kindOf(view) === "dash" ? "90" : "y" + YEAR; $("f-range").value = ranges[kindOf(view)]; }
+    if (!$("f-range").value) { ranges.all = "90"; $("f-range").value = ranges.all; }
     const range = $("f-range").value;
     $("custom-range").hidden = range !== "custom";
     // Relative periods count back from today, as on ccivs.bkg.bund.de.

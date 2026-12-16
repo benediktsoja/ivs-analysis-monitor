@@ -196,7 +196,7 @@
       }
       const a = assessBySystem(pts, w, data.params[p].unit, 1, h, coverage(data, ref, p, h));
       a.why.unshift(`${data.params[p].label}, ${ac.name} − ${ref === "C04" ? "IERS 20u24 C04" : "IVS combined"}`);
-      a.link = `#eop?param=${p}&ref=${ref}&range=1095`;
+      a.link = `#eop?param=${p}&ref=${ref}`;
       return a;
     });
   }
@@ -245,7 +245,7 @@
         why: [`${due.length - missed.length} of ${due.length} recent sessions delivered that most ACs delivered (${Math.round(100 * rate0)} % before)`,
           behind ? `latest ${behind} not delivered: ` + due.slice(0, behind).map((c) => c.code.toUpperCase()).join(", ") : "latest delivered",
           missed.length ? "missing: " + missed.map((c) => c.code.toUpperCase()).slice(0, 8).join(", ") : ""].filter(Boolean),
-        link: "#ops?range=365",
+        link: "#ops?",
       });
     }
     // 2. combined: share of delivered sessions that went into the combination
@@ -261,7 +261,7 @@
           text: `${Math.round(100 * s1)} %`,
           why: [`${Math.round(100 * s1)} % of the recent solutions that arrived in time were combined (${Math.round(100 * s0)} % before)`,
             notcomb.length ? "in time, not combined: " + notcomb.map((c) => c.code.toUpperCase()).join(", ") : ""].filter(Boolean),
-          link: "#ops?range=365",
+          link: "#ops?",
         });
       }
     }
@@ -273,7 +273,7 @@
       else out.push({
         status: l1 > 2 * l0 && l1 > l0 + 7 ? "bad" : l1 > 1.5 * l0 && l1 > l0 + 3 ? "warn" : "good",
         text: `${fmt(l1, 0)} d`,
-        why: [`median latency ${fmt(l1, 1)} days (N ${n1}) vs ${fmt(l0, 1)} days before`], link: "#ops?range=365",
+        why: [`median latency ${fmt(l1, 1)} days (N ${n1}) vs ${fmt(l0, 1)} days before`], link: "#ops?",
       });
     }
     // 4. variance factor in the combination
@@ -286,7 +286,7 @@
         const q = Math.max(v1 / v0, v0 / v1);
         out.push({
           status: q >= 2 ? "bad" : q >= 1.5 ? "warn" : "good", text: fmt(v1, 2),
-          why: [`median variance factor ${fmt(v1, 2)} (N ${r1.length}) vs ${fmt(v0, 2)} before`], link: "#ops?range=365",
+          why: [`median variance factor ${fmt(v1, 2)} (N ${r1.length}) vs ${fmt(v0, 2)} before`], link: "#ops?",
         });
       }
     }
@@ -446,7 +446,7 @@
           const st = lastAc >= wS.from - 120 ? "warn" : "none";
           const c = { status: st, text: `none since ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
           cells.push(c, { ...c });
-        } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?range=1095"));
+        } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
       const overall = worst(cells.map((c) => c.status));
       if (overall === "none" && trf) { idle.push(ac.name); return null; }
@@ -578,10 +578,10 @@
       last.textContent = `${Math.round(w.today - lastM)} d ago`;
       const nr = document.createElement("td"); nr.textContent = String(nRecent);
       tr.append(td0, ov, last, nr);
-      const pick = (comp) => () => { window.IvsTrf.pick("sta", ivs, s.st); location.hash = `#sta?comp=${comp}&range=1095`; };
+      const pick = (comp) => () => { window.IvsTrf.pick("sta", ivs, s.st); location.hash = `#sta?comp=${comp}`; };
       cells.forEach((c, k) => {
         const td = document.createElement("td");
-        cell(td, c, k < 3 ? pick(["u", "n", "e"][k]) : k === 4 ? pick("u") : k === 5 ? () => { location.hash = "#ops?range=365"; } : null);
+        cell(td, c, k < 3 ? pick(["u", "n", "e"][k]) : k === 4 ? pick("u") : k === 5 ? () => { location.hash = "#ops?"; } : null);
         tr.append(td);
       });
       items.push({ tr, rank: RANK[overall], name, n: nRecent });
@@ -1124,7 +1124,7 @@
       const rec = (sys) => pts.filter((q) => q.mjd >= w.from && sys.has(q.type));
       const wr = h.obsSystems().map((sys) => { const st = summarize(rec(sys).map((q) => q.v), rec(sys).map((q) => q.e)); return st && st.n >= MIN_RECENT ? `${sys.key === "vgos" ? "VGOS" : "S/X"} ${fmt(st.wrms, 0)}` : null; }).filter(Boolean);
       items.push({ label: `${data.params[p].label} vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status, value: wr[0] ? wr[0].split(" ")[1] + " " + unit : "–",
-        sub: `WRMS ${wr.join(" · ")} ${unit}`, sub2: a.reason || a.text, why: a.why, link: `#eop?param=${p}&ref=${ref}&range=1095` });
+        sub: `WRMS ${wr.join(" · ")} ${unit}`, sub2: a.reason || a.text, why: a.why, link: `#eop?param=${p}&ref=${ref}` });
       panels.push({ label: data.params[p].label, unit, pts });
     }
     // formal errors of the combination: recent vs earlier median, per parameter and observing system
@@ -1158,19 +1158,19 @@
       const l1 = lat(r), l0 = lat(p), n1 = nac(r), n0 = nac(p);
       items.push({ label: "Combination", status: !Number.isFinite(l1) || !Number.isFinite(l0) ? "none" : l1 > 2 * l0 && l1 > l0 + 7 ? "bad" : l1 > 1.5 * l0 && l1 > l0 + 3 ? "warn" : "good",
         value: Number.isFinite(l1) ? `${fmt(l1, 0)} d` : "–", sub: `after the session (before ${fmt(l0, 0)} d) · ${r.length} sessions`,
-        why: [`median ${fmt(l1, 0)} days from the session to the combination over ${r.length} recent sessions (${fmt(l0, 0)} d before)`], link: "#ops?range=365" });
+        why: [`median ${fmt(l1, 0)} days from the session to the combination over ${r.length} recent sessions (${fmt(l0, 0)} d before)`], link: "#ops?" });
       items.push({ label: "ACs combined", status: !Number.isFinite(n1) || !Number.isFinite(n0) ? "none" : n1 <= n0 - 3 ? "bad" : n1 <= n0 - 2 ? "warn" : "good",
         value: Number.isFinite(n1) ? fmt(n1, 0) : "–", sub: `median per session (before ${fmt(n0, 0)})`,
-        why: [`median ${fmt(n1, 0)} AC solutions per combination (${fmt(n0, 0)} before)`], link: "#ops?range=365" });
+        why: [`median ${fmt(n1, 0)} AC solutions per combination (${fmt(n0, 0)} before)`], link: "#ops?" });
     }
     // station and baseline repeatability of the combined solution
     if (trf) {
       const ty = new Set(f.types);
       const sta = trf.pos.filter((s) => s.ac === ivs).map((s) => ({ name: trf.stations[s.st] || s.st, a: assessBySystem(trfPts(trf, s, "u", "su", wT, ty), wT, "mm", 1, h) }));
-      const c = trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095");
+      const c = trfCell(sta, "stations (Up)", "#sta?comp=u");
       items.push({ label: "Stations (Up)", status: c.status, value: c.text, sub: "median over the stations",
         sub2: Number.isFinite(c.ratio) ? `recent Up scatter ${c.ratio.toFixed(2)}× its usual` : "", why: c.why, link: c.link });
-      const b = blRep(trf, trf.bl.filter((s) => s.ac === ivs), wT, ty, h, REP_T.ac, "#bl?range=1095");
+      const b = blRep(trf, trf.bl.filter((s) => s.ac === ivs), wT, ty, h, REP_T.ac, "#bl?");
       items.push({ label: `Baselines at ${REP_L} km`, status: b.status, value: b.text.split(" ×")[0],
         sub: Number.isFinite(b.ratio) ? `×${b.ratio.toFixed(2)} the two years before` : "repeatability, fitted curve", why: b.why, link: b.link });
     }
@@ -1199,7 +1199,7 @@
         items.push({ label: "IVS vs ACo (EOP)", status: top.a.status,
           value: x ? `${fmt(rsd(x.rec), 0)} ${data.params.xpol.unit}` : "–",
           sub: `ACo − IVS, x pole robust scatter · worst: ${data.params[top.p].label} ${top.a.text}`,
-          sub2: top.a.reason || top.a.text, why: judged.flatMap((c) => c.a.why.slice(0, 3)), link: `#eop?param=xpol&ref=IVS&range=1095` });
+          sub2: top.a.reason || top.a.text, why: judged.flatMap((c) => c.a.why.slice(0, 3)), link: `#eop?param=xpol&ref=IVS` });
       }
       // scale of the SINEX solutions: ACo − IVS (ppb)
       if (trf && trf.frame) {
@@ -1216,7 +1216,7 @@
           const m = median(rec), sd = 1.4826 * median(rec.map((x) => Math.abs(x - m)));
           items.push({ label: "IVS vs ACo (scale)", status: a.status, value: rec.length >= MIN_RECENT ? `${fmt(m, 1)} ppb` : "–",
             sub: `median ACo − IVS scale, ${rec.length} recent sessions${Number.isFinite(sd) ? `, scatter ${fmt(sd, 1)} ppb` : ""}`, sub2: a.reason || a.text,
-            why: [`scale of the ACo combination minus the IVS combined SINEX, per session (${rec.length} recent)`, ...a.why], link: "#scale?range=1095" });
+            why: [`scale of the ACo combination minus the IVS combined SINEX, per session (${rec.length} recent)`, ...a.why], link: "#scale?" });
         }
       }
     }
@@ -1326,7 +1326,7 @@
       const rec24 = pts24.filter((q) => q.mjd >= w.from);
       const items = [
         { label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
-          value: rec.length >= MIN_RECENT ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `median of the ACs, robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}&range=1095` }];
+          value: rec.length >= MIN_RECENT ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `median of the ACs, robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}` }];
       // ACo: the error-model weighted combination of the ACs (combine.py), judged like the median
       if (eopi.check_ac && f.acs.includes(eopi.check_ac)) {
         const sa = eopi.series.find((x) => x.ac === eopi.check_ac && x.ref === ref && x.param === "ut1");
@@ -1339,7 +1339,7 @@
         const aa = assessBySystem(pa, w, "µs", 1, h, coverage(eopi, ref, "ut1", h));
         const ra = pa.filter((q) => q.mjd >= w.from);
         items.push({ label: `ACo UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: aa.status,
-          value: ra.length >= MIN_RECENT ? `${fmt(rsd(ra), 1)} µs` : "–", sub: `error-weighted combination of the ACs, robust scatter · ${aa.text}`, why: aa.why, link: `#int?ref=${ref}&range=1095` });
+          value: ra.length >= MIN_RECENT ? `${fmt(rsd(ra), 1)} µs` : "–", sub: `error-weighted combination of the ACs, robust scatter · ${aa.text}`, why: aa.why, link: `#int?ref=${ref}` });
       }
       const sp1 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.from && S.mjd[i] < w.now).map(spreadOf).filter(Number.isFinite));
       const sp0 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.priorFrom && S.mjd[i] < w.from).map(spreadOf).filter(Number.isFinite));
@@ -1361,7 +1361,7 @@
       const c1 = n1 ? k1 / n1 : NaN, c0 = n0 ? k0 / n0 : NaN;
       items.push({ label: "Coverage", status: !Number.isFinite(c1) ? "none" : c1 < c0 - 0.25 ? "bad" : c1 < c0 - 0.1 ? "warn" : "good",
         value: Number.isFinite(c1) ? `${Math.round(100 * c1)} %` : "–", sub: `${k1} of ${n1} correlated sessions with ≥ 2 AC solutions (before ${Number.isFinite(c0) ? Math.round(100 * c0) : "–"} %)`,
-        why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?range=365" });
+        why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?" });
       // For reference only (no status): UT1 of the IVS combined solution from the 24h sessions.
       // Same selection and statistic as the IVS row of the EOP page (selected 24h types, the ribbon's period, WRMS),
       // so that the link leads to this number.
@@ -1401,9 +1401,9 @@
       if (!v1.length) return { status: "none", text: "–", why: ["no recent Intensive SINEX"] };
       const m1 = median(v1), m0 = median(v0);
       const why = [`Intensive SINEX at OPAR a median ${fmt(m1, 1)} h after the session (${v1.length} recent sessions), ${fmt(m0, 1)} h before (N ${v0.length})`];
-      if (v0.length < MIN_PRIOR) return { status: "none", text: `${fmt(m1, 0)} h`, why, link: "#iops?range=365" };
+      if (v0.length < MIN_PRIOR) return { status: "none", text: `${fmt(m1, 0)} h`, why, link: "#iops?" };
       return { status: m1 > Math.max(3 * m0, m0 + 48) ? "bad" : m1 > Math.max(2 * m0, m0 + 24) ? "warn" : "good",
-        text: `${fmt(m1, 0)} h`, why, link: "#iops?range=365" };
+        text: `${fmt(m1, 0)} h`, why, link: "#iops?" };
     }
     // Sessions missing from the eopi series that the AC did submit as Intensive SINEX.
     const snxHint = (ac, missed) => {
@@ -1446,7 +1446,7 @@
             behind ? "latest not delivered: " + rec.slice(0, Math.min(behind, 8)).map((i) => S.code[i].toUpperCase()).join(", ") + (behind > 8 ? ` … (${behind})` : "") : "latest delivered",
             missed.length ? "missing: " + missed.slice(0, 8).map((i) => S.code[i].toUpperCase()).join(", ") : "",
             snxHint(ac, missed)].filter(Boolean),
-          link: "#iops?range=365",
+          link: "#iops?",
         });
       }
       if (hasLat) cells.push(intLatency(ac, w));
@@ -1460,7 +1460,7 @@
         }
         const a = assessBySystem(pts, w, "µs", 1, h, coverage(eopi, ref, "ut1", h));
         a.why.unshift(`UT1−UTC, ${ac.name} − ${name}`);
-        a.link = `#int?ref=${ref}&range=1095`;
+        a.link = `#int?ref=${ref}`;
         cells.push(a);
       }
       const overall = worst(cells.map((c) => c.status));
