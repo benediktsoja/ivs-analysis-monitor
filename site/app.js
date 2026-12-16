@@ -194,7 +194,8 @@
     for (const a of allAcs) {
       let views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? VINT : ""].join(" ").trim();
       if (a.key === data.combined_ac) views = views.replace(/\bops\b/, "").replace(/\s+/g, " ").trim();  // no operations cells for the combination
-      chip($("f-acs"), a.key, a.name, acs.includes(a.key), "", views);
+      // the ACo check combination exists on the EOP page only (not in the dashboards and AC statistics)
+      chip($("f-acs"), a.key, a.name, acs.includes(a.key), a.key === data.check_ac ? "chip-chk" : "", a.key === data.check_ac ? "eop" : views);
     }
     // "all / none" toggles the chips visible in the current view only.
     const allNone = (container) => {
@@ -377,7 +378,7 @@
     tb.replaceChildren();
     for (const it of items) {
       const tr = document.createElement("tr");
-      if (it.key === data.combined_ac) tr.className = "combined";
+      if (it.key === data.combined_ac || it.key === data.check_ac) tr.className = "combined";
       const cells = [it.name, String(it.n) + (it.dropped ? ` (−${it.dropped})` : ""), signed(it.offset),
         fmt(it.sigma), fmt(it.rms), fmt(it.wrms), fmt(it.medsig), fmt(it.ratio), fmt(it.k), fmt(it.kac), fmt(it.scaled)];
       const tips = { 9: `${it.nk} parameters`, 10: `median formal error × AC scale factor (${fmt(it.kac)})` };

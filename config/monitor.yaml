@@ -70,6 +70,8 @@ analysis_centres:
   ivs: IVS        # combined solution (pseudo-AC)
 
 combined_ac: ivs
+# ACo check combination (ivsmon/combine.py): a second EOP combination of the AC series, a pseudo-AC next to ivs
+check_ac: chk
 
 # IVS role of each AC (https://ivscc.gsfc.nasa.gov/about/org/components/ac-list.html: "Full" =
 # operational, "Assoc" = associate); only the ACs that deliver solutions monitored here.

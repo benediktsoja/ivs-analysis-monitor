@@ -20,6 +20,7 @@ class Config:
     eop_params: dict[str, dict]
     ccivs_residual_url: str
     sources: dict[str, dict] = field(default_factory=dict)
+    check_ac: str = "chk"  # ACo check combination (pseudo-AC), see combine.py
     ac_aliases: dict[str, str] = field(default_factory=dict)
     trf: dict = field(default_factory=dict)
     intensive_types: dict[str, re.Pattern] = field(default_factory=dict)
@@ -66,6 +67,7 @@ def load(path: Path | str = DEFAULT_CONFIG) -> Config:
         ac_roles={k.lower(): str(v) for k, v in (raw.get("ac_roles") or {}).items()},
         analysis_centres={k.lower(): v for k, v in raw["analysis_centres"].items()},
         combined_ac=raw["combined_ac"].lower(),
+        check_ac=str(raw.get("check_ac", "chk")).lower(),
         eop_params=raw["eop_params"],
         ccivs_residual_url=raw["ccivs_residual_url"],
         sources=raw.get("sources", {}),

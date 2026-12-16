@@ -146,6 +146,24 @@ GitHub Actions (cron, daily)
 3. SINEX pipeline, then the baseline and station pages.
 4. Formal errors, operational metrics, alerts.
 
+## ACo check combination
+
+A second, independent EOP combination of the AC series (`ivsmon/combine.py`), shown as the pseudo-AC "ACo check" next to
+the IVS combination on the EOP page (R1/R4; VGOS has no per-AC series). Level 1 of three possible: EOP level only. Level 2
+(combining the solutions with their covariances, as in the frame cards) and level 3 (stacking the normal equations) are not
+implemented.
+
+- Per session and parameter: weighted mean of the ACs, weights 1/(k·σ)², k = formal-error scale of the AC (AC − C04,
+  `stats.error_scale`, limited to 0.5-10); at least 4 ACs; ACs beyond 4 robust σ of the session median are left out.
+- Error: formal error of the mean times the Birge ratio sqrt(max(1, χ²/(n−1))); still optimistic (k of the check
+  combination against C04 is about 2-3), the ACs analyse the same observations.
+- Not in the dashboards, AC spreads, operations tables or the long-term evolution; only `eop.json` (ac `chk`, listed
+  last-but-one) and the EOP view.
+- C04 takes its nutation largely from the IVS combination, so dX/dY of the check combination against C04 are not comparable
+  with those of the IVS row (WRMS 20-30 µas against 6-9 µas for the same period).
+- Example, R1/R4 2026 against C04 (WRMS, µas / µs): x pole 102/128 (check, R1/R4) against 119/138 (IVS), UT1 10.2/10.3 against 11.7/9.9;
+  y pole worse (136/161 against 111/181).
+
 ## EOP interpolation
 
 Reference series (IERS 20u24 C04, USNO finals2000A; daily values) are interpolated to the AC

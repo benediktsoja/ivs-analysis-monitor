@@ -14,6 +14,7 @@ from .parsers.c04 import C04
 
 # Factor from the record unit (arcsec / s) to the display unit (µas / µs).
 TO_DISPLAY = 1e6
+CHECK_NAME = "ACo check"  # display name of the check combination (combine.py)
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ def payload(rows: list[Residual], cfg: Config, type_of=None, types=None) -> dict
         epoch[code] = float(np.median(m))
     codes = sorted(epoch, key=lambda c: (epoch[c], c))
     index = {c: i for i, c in enumerate(codes)}
-    ac_keys = sorted({r.ac for r in rows}, key=lambda a: (a == cfg.combined_ac, a))
+    ac_keys = sorted({r.ac for r in rows}, key=lambda a: (a == cfg.combined_ac, a == cfg.check_ac, a))
 
     def num(x):
         return round(float(x), 2) if np.isfinite(x) else None
@@ -117,8 +118,10 @@ def payload(rows: list[Residual], cfg: Config, type_of=None, types=None) -> dict
 
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper()), "role": cfg.ac_roles.get(a, "")} for a in ac_keys],
+        "acs": [{"key": a, "name": CHECK_NAME if a == cfg.check_ac else cfg.analysis_centres.get(a, a.upper()),
+                 "role": "check" if a == cfg.check_ac else cfg.ac_roles.get(a, "")} for a in ac_keys],
         "combined_ac": cfg.combined_ac,
+        "check_ac": cfg.check_ac,
         "session_types": [t for t in types if any(type_of(c) == t for c in codes)],
         "params": cfg.eop_params,
         "ccivs_url": cfg.ccivs_residual_url,
