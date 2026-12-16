@@ -1215,7 +1215,7 @@
           const rec = pts.filter((q) => q.mjd >= wT.from).map((q) => q.v);
           const m = median(rec), sd = 1.4826 * median(rec.map((x) => Math.abs(x - m)));
           items.push({ label: "IVS vs ACo (scale)", status: a.status, value: rec.length >= MIN_RECENT ? `${fmt(m, 1)} ppb` : "–",
-            sub: `median ACo − IVS scale${Number.isFinite(sd) ? `, scatter ${fmt(sd, 1)} ppb` : ""}`, sub2: a.reason || a.text,
+            sub: `median ACo − IVS scale, ${rec.length} recent sessions${Number.isFinite(sd) ? `, scatter ${fmt(sd, 1)} ppb` : ""}`, sub2: a.reason || a.text,
             why: [`scale of the ACo combination minus the IVS combined SINEX, per session (${rec.length} recent)`, ...a.why], link: "#scale?range=1095" });
         }
       }
