@@ -47,3 +47,4 @@
   body.is-report .rep-two { grid-template-columns: 1fr 1fr; gap: 0 10px; }
   body.is-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+body.is-report .bar { display: none; }  /* the Report has no filters except its own AC selector */

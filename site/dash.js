@@ -190,8 +190,8 @@
 
   function eopCells(data, ac, w, f, h) {
     const S = data.sessions, types = new Set(f.types);
-    // ACs are compared with the IVS combination; the combination itself and ACo with C04.
-    const ref = ac.key === data.combined_ac || ac.key === data.check_ac ? "C04" : "IVS";
+    // ACs are compared with the IVS combination; the combination itself and ACo with C04 (f.combRef: finals2000A for the Report).
+    const ref = ac.key === data.combined_ac || ac.key === data.check_ac ? (f.combRef || "C04") : "IVS";
     return EOP_COLS.filter((p) => data.params[p]).map((p) => {
       const s = data.series.find((x) => x.ac === ac.key && x.ref === ref && x.param === p);
       const pts = [];
@@ -201,7 +201,7 @@
         pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: s.v[k], e: s.e[k] });
       }
       const a = assessBySystem(pts, w, data.params[p].unit, 1, h, coverage(data, ref, p, h));
-      a.why.unshift(`${data.params[p].label}, ${ac.name} − ${ref === "C04" ? "IERS 20u24 C04" : "IVS combined"}`);
+      a.why.unshift(`${data.params[p].label}, ${ac.name} − ${{ C04: "IERS 20u24 C04", FINALS: "USNO finals2000A" }[ref] || "IVS combined"}`);
       a.link = `#eop?param=${p}&ref=${ref}`;
       return a;
     });

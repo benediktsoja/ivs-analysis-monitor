@@ -39,7 +39,7 @@
   // ---- the text -----------------------------------------------------------------------------------------
   function buildText(R, ctx) {
     const { data, ac, d, th } = ctx;
-    const refName = R.comb || R.chk ? "IERS 20u24 C04" : "the IVS combined solution";
+    const refName = R.comb || R.chk ? "USNO finals2000A" : "the IVS combined solution";
     const P = (p) => (data.params[p] ? data.params[p].label : p);
     const U = (p) => (data.params[p] ? data.params[p].unit : "");
     const names = R.EOP_COLS.filter((p) => data.params[p]);
@@ -230,7 +230,7 @@
   function plots(R, ctx, h) {
     const { data, f } = ctx;
     const S = data.sessions, types = new Set(f.types);
-    const ref = R.comb || R.chk ? "C04" : "IVS";
+    const ref = R.comb || R.chk ? "FINALS" : "IVS";
     const sysList = h.obsSystems();
     const lo = R.w.periodFrom, hi = R.w.now;
     PLOT_PARAMS.filter((p) => data.params[p]).forEach((p, k) => {
@@ -277,7 +277,7 @@
       <div class="rep-toolbar card">
         <label>Analysis centre <select id="rep-ac"></select></label>
         <button type="button" id="rep-print" class="rep-btn" title="Print the report or save it as PDF">Print / save as PDF</button>
-        <span class="note">One page per analysis centre for the IVS Analysis Coordinator. The period, session types and ITRF are those chosen above.</span>
+        <span class="note">One page per analysis centre for the IVS Analysis Coordinator. Fixed: the last 90 days, all session types, the default ITRF; EOP compared with the IVS combination (IVS and ACo: with USNO finals2000A).</span>
       </div>
       <article class="rep-page" id="rep-page">
         <header class="rep-head">
@@ -346,8 +346,8 @@
     $("rep-text").innerHTML = html;
 
     // plots and tables
-    const ref = R.comb || R.chk ? "IERS 20u24 C04" : "the IVS combined solution";
-    $("rep-plots-title").textContent = `EOP residuals: ${ac.name} − ${R.comb || R.chk ? "C04" : "IVS"}`;
+    const ref = R.comb || R.chk ? "USNO finals2000A" : "the IVS combined solution";
+    $("rep-plots-title").textContent = `EOP residuals: ${ac.name} − ${R.comb || R.chk ? "finals" : "IVS"}`;
     plots(R, ctx, h);
     $("rep-plots-note").textContent = `${ac.name} minus ${ref} per session in the period (colours: S/X and VGOS); the shaded band is the earlier WRMS about the earlier offset; ringed points are sessions at least ${R.thresholds.LAST[0]}× the earlier WRMS off.`;
     $("rep-eop-table").innerHTML = eopTable(R, ctx);

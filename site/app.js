@@ -61,7 +61,7 @@
     const area = INT_VIEWS.has(view) ? "int" : "24h";
     document.querySelectorAll(".rb").forEach((el) => {
       const on = el.dataset.view.split(" ").includes(view);
-      el.hidden = !el.dataset.area.split(" ").includes(area) || (el.dataset.show !== undefined && !el.dataset.show.split(" ").includes(view));
+      el.hidden = view === "report" || !el.dataset.area.split(" ").includes(area) || (el.dataset.show !== undefined && !el.dataset.show.split(" ").includes(view));
       el.classList.toggle("off", !on);
       el.querySelectorAll("select, input").forEach((c) => (c.disabled = !on));
       if (el.dataset.title0 === undefined) el.dataset.title0 = el.title || "";
@@ -76,7 +76,7 @@
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    $("f-acs").hidden = view === "report";  // the Report tab has its own AC selector
+    $("f-acs").hidden = $("f-types").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
     document.body.classList.toggle("is-report", view === "report");
     fitSticky();
   }
@@ -595,6 +595,13 @@
     // The type chips of both groups are in the filter state; each view sees only its own.
     const intSet = new Set(eopi ? eopi.session_types : []);
     f.types = f.types.filter((t) => INT_VIEWS.has(view) === intSet.has(t));
+    if (view === "report") {
+      // The Report is fixed: the last 90 days, all 24h session types, the default ITRF; IVS (ACs) and finals2000A
+      // (IVS combination, ACo: C04 does not cover the latest 90 days) as references. Only the AC can be chosen.
+      // The shared period and filters are not touched.
+      const t24 = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])].filter((t) => !intSet.has(t));
+      Object.assign(f, { range: "90", from: Math.floor(dateToMjd(new Date())) - 90, to: Infinity, types: t24, itrf: itrfs.default, combRef: "FINALS" });
+    }
     const sol = itrfs.solutions.find((x) => x.id === f.itrf) || itrfs.solutions[0];
     trf = trfBy[sol.id] || null; evo = evoBy[sol.id] || null;
     document.querySelectorAll(".itrf-name").forEach((el) => (el.textContent = sol.label));
@@ -774,8 +781,8 @@
     const fetched = (f && f.time) || (d.fetched && d.fetched.time);
     const built = d.generated || (health && health.generated);
     const failedNow = (f ? f.failed : d.fetched && d.fetched.failed) || [];
-    gen.textContent = fetched ? `data fetched ${stamp(fetched)} (${ago(fetched)}); built ${stamp(built)}` : `updated ${stamp(built)}`;
-    gen.title = "Click to fetch new data now" + (failedNow.length ? ` · not reached in the last fetch: ${failedNow.join(", ")}` : "");
+    gen.textContent = fetched ? `data ${stamp(fetched).replace(" UTC", "")} (${ago(fetched)})` : `updated ${stamp(built)}`;
+    gen.title = (fetched ? `Data fetched ${stamp(fetched)}, site built ${stamp(built)}. ` : "") + "Click to fetch new data now" + (failedNow.length ? ` · not reached in the last fetch: ${failedNow.join(", ")}` : "");
     const th = (health && health.thresholds) || { fetch_max_age_h: 48, fail_streak_warn: 3 };
     const probs = [];
     const lastOk = (f && f.last_ok) || fetched;
