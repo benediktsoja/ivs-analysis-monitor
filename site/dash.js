@@ -334,8 +334,10 @@
   // at REP_L km, recent window vs the two years before, per observing system (the worse counts).
   // Per baseline the weighted RMS of the residuals about its trend (about zero: the recent window
   // has only a few sessions per baseline, an RMS about their own mean would be biased low).
-  // Thresholds (recent / earlier) from the backtest 2024-26 (about 2.5 % check / 1 % problem):
-  const REP_T = { ac: [1.5, 1.8], sta: [1.8, 2.6] };
+  // One fit over all selected session types (S/X and VGOS pooled). Thresholds (recent / earlier) from the
+  // backtest 2024-26: AC (hundreds of baselines, so the ratio is stable) 3.3 % check / 0.9 % problem; station
+  // (IVS, its baselines) 2.5 % / 1.3 %.
+  const REP_T = { ac: [1.15, 1.25], sta: [1.8, 2.6] };
   const { fitRep, repAt, REP_L } = window.IvsStats;
   function wrms0(v, e) {
     let sw = 0, sr = 0;
