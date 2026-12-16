@@ -99,3 +99,22 @@ def test_intensive_combination_and_residuals():
     v = np.array([r.v for r in rows if r.ac == cfg.check_ac and r.ref == "C04"])
     w = np.array([r.v for r in rows if r.ac == "bkg" and r.ref == "C04"])
     assert 0 < v.std() < w.std()   # the combination scatters less than a single AC
+
+
+def test_acs_against_aco_reference():
+    """Every AC (and the IVS combination) also has a series against ACo itself, reference "ACo"."""
+    from ivsmon import config
+    cfg = config.load()
+    rows = []
+    rng = np.random.default_rng(3)
+    for s in range(8):
+        for ac in ["a", "b", "c", "d", "e"]:
+            v = rng.normal(0, 10)
+            rows.append(Residual(ac, "C04", "xpol", f"r1{s:03d}", 59000.0 + s, v, 12.0, 10.0))
+    out = combine.combine(rows, cfg)
+    aco = [r for r in out if r.ref == "ACo"]
+    assert {r.ac for r in aco} == {"a", "b", "c", "d", "e"} and len(aco) == 40
+    c04 = {(r.session): r.v for r in out if r.ac == cfg.check_ac and r.ref == "C04"}
+    r0 = next(r for r in rows if r.ac == "a" and r.session == "r1000")
+    got = next(r for r in aco if r.ac == "a" and r.session == "r1000")
+    assert abs(got.v - (r0.v - c04["r1000"])) < 1e-9

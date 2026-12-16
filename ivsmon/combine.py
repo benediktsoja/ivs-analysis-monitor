@@ -33,6 +33,7 @@ from .config import Config
 from .eop import Residual
 from .stats import error_scale
 
+CHECK_REF = "ACo"   # name of ACo as a reference series (AC − ACo)
 MIN_ACS = 4          # solutions per session and parameter
 CLIP = 4.0           # standard deviations
 K_MIN, K_MAX = 0.5, 10.0   # limits of the error scale k
@@ -199,6 +200,14 @@ def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
         if iv is not None and np.isfinite(iv.v):
             out.append(Residual(cfg.check_ac, "IVS", param, session, mjd[k], m - iv.v,
                                 float(np.hypot(sig, iv.f if np.isfinite(iv.f) else 0.0)), sig))
+    # the ACs and the IVS combination against ACo itself (reference "ACo")
+    res_k = {k: (res[k][0], float(res[k][1] * gamma[(k[1], cfg.session_type(k[0]))])) for k in keys}
+    for r in rows:
+        k = (r.session, r.param)
+        if r.ref == "C04" and r.ac != cfg.check_ac and k in res_k and np.isfinite(r.v):
+            m, sg = res_k[k]
+            out.append(Residual(r.ac, CHECK_REF, r.param, r.session, mjd[k], r.v - m,
+                                float(np.hypot(r.f if np.isfinite(r.f) else 0.0, sg)), r.f))
     return out
 
 

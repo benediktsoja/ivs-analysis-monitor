@@ -13,6 +13,7 @@
   --vgos: #eb6834;     /* VGOS sessions (VO): categorical slot 2 */
   --vgos-soft: rgba(235, 104, 52, 0.30);
   --series-soft: rgba(42, 120, 214, 0.25);
+  --aco: #00727d;   /* ACo marker (star): not a categorical AC colour */
   --critical: #d03b3b;
   --warning-bg: #fff4d6;
   /* Categorical slots (fixed order) for session types: R1 slot 1, VO slot 2, R4 slot 3;
@@ -26,7 +27,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) td.st-warn .st-icon { color: var(--warn); }
   :root:not([data-theme="light"]) {
-    color-scheme: dark;
+    color-scheme: dark; --aco: #3fd0c9;
     --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7;
     --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, 0.10);
     --series: #3987e5; --series-soft: rgba(57, 135, 229, 0.30); --warning-bg: #3a3017;
@@ -39,7 +40,7 @@
 }
 :root[data-theme="dark"] td.st-warn .st-icon { color: var(--warn); }
 :root[data-theme="dark"] {
-  color-scheme: dark;
+  color-scheme: dark; --aco: #3fd0c9;
   --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7;
   --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, 0.10);
   --series: #3987e5; --series-soft: rgba(57, 135, 229, 0.30); --warning-bg: #3a3017;

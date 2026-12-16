@@ -520,13 +520,13 @@
     const m = median(all), half = Math.max(6 * rsd(all), 1e-3);
     const traces = sel.map(({ x, k, name }) => {
       const q = Math.max(0, trf.acs.findIndex((a) => a.key === x.ac));  // colour by AC, not by position in the selection
-      const comb = x.ac === trf.combined_ac;  // IVS stands out from the ACs
+      const comb = x.ac === trf.combined_ac, aco = x.ac === trf.check_ac;  // IVS (black dot) and ACo (teal star) stand out from the ACs
       return {
         type: "scatter", mode: "markers", name, x: k.map((j) => h.mjdToDate(S.mjd[x.i[j]])),
         y: k.map((j) => Math.min(m + half, Math.max(m - half, x.sc[j]))),
-        marker: { size: comb ? 7 : 5, color: comb ? h.css("--ink") : h.palette(q).color, opacity: comb ? 1 : 0.7,
+        marker: { size: comb ? 7 : aco ? 11 : 5, color: comb ? h.css("--ink") : aco ? h.css("--aco") : h.palette(q).color, opacity: comb || aco ? 1 : 0.7,
           line: { width: 0 },
-          symbol: k.map((j) => (x.sc[j] > m + half ? "triangle-up" : x.sc[j] < m - half ? "triangle-down" : comb ? "circle" : h.palette(q).symbol)) },
+          symbol: k.map((j) => (x.sc[j] > m + half ? "triangle-up" : x.sc[j] < m - half ? "triangle-down" : comb ? "circle" : aco ? "star" : h.palette(q).symbol)) },
         customdata: k.map((j) => [S.code[x.i[j]].toUpperCase(), x.sc[j], x.ssc[j], x.n[j]]),
         hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>Scale %{customdata[1]:.3f} ± %{customdata[2]:.3f} ${UNIT}<br>%{customdata[3]} datum stations<extra></extra>`,
       };
@@ -543,12 +543,12 @@
     if (!ivsX || !dall.length) { Plotly.purge("c-frame-diff"); $("c-frame-diff").textContent = "No AC solutions with an IVS combined solution in the same session."; return; }
     const dm = median(dall), dh = Math.max(6 * rsd(dall), 1e-3);
     const dtraces = dsel.map(({ x, name, e }) => {
-      const q = Math.max(0, trf.acs.findIndex((a) => a.key === x.ac));
+      const q = Math.max(0, trf.acs.findIndex((a) => a.key === x.ac)), aco = x.ac === trf.check_ac;
       return {
         type: "scatter", mode: "markers", name, x: e.map(({ j }) => h.mjdToDate(S.mjd[x.i[j]])),
         y: e.map(({ d }) => Math.min(dm + dh, Math.max(dm - dh, d))),
-        marker: { size: 5, color: h.palette(q).color, opacity: 0.7, line: { width: 0 },
-          symbol: e.map(({ d }) => (d > dm + dh ? "triangle-up" : d < dm - dh ? "triangle-down" : h.palette(q).symbol)) },
+        marker: { size: aco ? 11 : 5, color: aco ? h.css("--aco") : h.palette(q).color, opacity: aco ? 1 : 0.7, line: { width: 0 },
+          symbol: e.map(({ d }) => (d > dm + dh ? "triangle-up" : d < dm - dh ? "triangle-down" : aco ? "star" : h.palette(q).symbol)) },
         customdata: e.map(({ j, d }) => [S.code[x.i[j]].toUpperCase(), d, x.sc[j]]),
         hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>AC − IVS %{customdata[1]:.3f} ${UNIT} (AC scale %{customdata[2]:.3f})<extra></extra>`,
       };

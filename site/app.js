@@ -87,12 +87,12 @@
   // References per view: the 24h EOP view compares with the IVS combination, C04 and USNO finals2000A; the
   // Intensives view (no IVS combination) with C04, USNO finals2000A and the median of the other ACs.
   const REFS = {
-    eop: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["IVS", "IVS", "IVS combined solution"]],
+    eop: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["IVS", "IVS", "IVS combined solution"], ["ACo", "ACo", "ACo check combination of the AC series"]],
     int: [["C04", "C04", "IERS 20u24 C04"], ["FINALS", "finals", "USNO finals2000A"], ["MED", "AC median", "Median of the other ACs"]],
   };
   // what the dashboards can compare with (IVS combined / AC median are not available there)
   const DASH_REFS = new Set(["C04", "FINALS"]);
-  const REF_TITLE = { IVS: "IVS combined", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
+  const REF_TITLE = { IVS: "IVS combined", ACo: "ACo", C04: "IERS 20u24 C04", FINALS: "USNO finals2000A", MED: "median of the other ACs" };
   let wantRef = null;
   const refMemory = { eop: null, int: null };  // the EOP reference chosen in each area, kept while a dashboard shows C04/finals
   // One period for all pages, dashboards included (default: the 90 days the dashboard thresholds were calibrated for):
