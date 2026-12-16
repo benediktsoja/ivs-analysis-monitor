@@ -543,6 +543,17 @@
       Institute of Applied Astronomy (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de Paris (OPA),
       Onsala Space Observatory (OSO), Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and TU Wien (VIE). We also
       thank the IERS and the IERS Rapid Service/Prediction Centre (USNO) for the EOP series, and IGN for the ITRF.</p>
+    <p class="ack"><b>ACo:</b> ACo is a check combination computed here from the individual analysis-centre solutions. It is not an
+      IVS product and does not replace the official IVS combination of the Combination Centre; it is shown next to it to
+      validate it. For each session the AC values are combined by weighted least squares, but the ACs' formal errors are not
+      used as given: per AC and session type a scale factor and a noise floor are estimated from how well each AC agrees with
+      the combination of the others, and solutions that deviate beyond 4 σ are left out. Because the ACs analyse the same
+      observations, part of the error is common to all of them; ACo's errors are inflated by this part, estimated from the
+      reference series (EOP: IERS 20u24 C04) or from ACo's own baseline repeatability (stations, baselines, scale). EOP
+      (R1, R4, VGOS; Intensives: UT1) are combined per parameter; the station, baseline and scale pages use the full
+      covariances of the SINEX solutions, moved onto the selected ITRF, so station correlations are kept. ACo is not a
+      combination of normal equations and has no operations data (deliveries, latency). Details: DESIGN.md in the
+      <a href="https://github.com/benediktsoja/ivs-analysis-monitor">source</a>.</p>
     <p class="disclaimer">This is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool. It is for monitoring
       operations, not for scientific purposes, and not a service of any of these institutions. It can contain errors.</p></footer>
   <script src="ops.js"></script>
