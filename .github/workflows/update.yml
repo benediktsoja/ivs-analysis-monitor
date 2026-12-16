@@ -5,6 +5,11 @@ on:
     - cron: "17 5 * * *"    # daily, 05:17 UTC
     - cron: "47 17 * * *"   # and 17:47 UTC: GitHub may delay or drop scheduled runs
   workflow_dispatch:
+    inputs:
+      backfill_alerts:
+        description: "Recompute the alert history for the past two years (weekly backtest, ~10 min)"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -59,6 +64,38 @@ jobs:
         id: health
         if: always()
         run: python -m ivsmon health-summary
+      - name: Restore alert history
+        uses: actions/cache/restore@v4
+        with:
+          path: data/alerts
+          key: alerts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: alerts-
+      - name: Alert history (headless dashboard snapshot)
+        # the Alerts tab: dashboard problems per day; never fails the deploy. The history is cached (data/alerts)
+        # and, when the cache is gone, taken from the deployed site. Pushes only publish the existing history.
+        continue-on-error: true
+        env:
+          BACKFILL: ${{ inputs.backfill_alerts }}
+        run: |
+          mkdir -p data/alerts
+          H=data/alerts/alerts-history.json
+          [ -s $H ] || curl -fsS -o $H https://benediktsoja.github.io/ivs-analysis-monitor/data/alerts-history.json || rm -f $H
+          if [ "${{ github.event_name }}" != "push" ]; then
+            (cd tools && npm install --no-audit --no-fund && npx playwright install --with-deps chromium)
+            if [ "$BACKFILL" = "true" ]; then
+              node tools/backtest.js --from "$(date -u -d '728 days ago' +%F)" --to "$(date -u +%F)" --step 7 --out data/alerts/backfill.json
+              python -m ivsmon.alerts add --history $H --snapshot data/alerts/backfill.json
+            fi
+            node tools/backtest.js --today --out data/alerts/today.json
+            python -m ivsmon.alerts add --history $H --snapshot data/alerts/today.json
+          fi
+          if [ -s $H ]; then cp $H site/data/alerts-history.json; fi
+      - name: Save alert history
+        if: always() && github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: data/alerts
+          key: alerts-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Version the static assets
         # browsers cache JS/CSS; tag the URLs with the commit so a deploy never mixes old and new files
         run: sed -i -E 's/(src|href)="([a-z]+\.(js|css))"/\1="\2?v=${{ github.sha }}"/g' site/index.html

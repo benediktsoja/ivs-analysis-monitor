@@ -267,3 +267,14 @@ has had no new data for much longer than its own cadence (max of 7 days, 6x the 
 last 30 events; needs 5 events; `itrf*` and `ivscc_stations` are exempt; `stale_days: N` in a source overrides, 0 disables).
 The `notify` job of the workflow keeps one issue "Pipeline failure" (needs `issues: write`, which the job requests) open
 while a scheduled/manual run fails, partly fails or the health check warns, and closes it after the next clean run.
+
+## Alerts tab and the headless backtest
+
+`tools/backtest.js` loads the real site headless (Playwright) with the clock set and `data/*.json` cut at a date (with the
+lags of the calibration above) and reads every dashboard status cell, so the browser code stays the only place where the
+rules live (see `tools/README.md`). The daily workflow runs it on the current data and `ivsmon/alerts.py` appends the
+rows with a problem cell (`st-bad`; analysis centres, stations, session types, Intensive programmes; not single sessions)
+to `alerts-history.json`. The Alerts tab (`site/alerts.js`) lists a row as an alert once it has had a problem in every
+snapshot for 7 days, younger ones as pending, plus recently resolved alerts and a 26-week timeline. The tab is the only
+delivery channel. The history of the first two years is a weekly backtest (about 7 minutes), started once with the
+workflow input `backfill_alerts`.

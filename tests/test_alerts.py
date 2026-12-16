@@ -1,0 +1,22 @@
+from ivsmon import alerts
+
+
+def cell(table, row, column, status, text="x"):
+    return {"table": table, "row": row, "column": column, "status": status, "text": text}
+
+
+def test_problems_only_bad_and_no_session_tables():
+    cells = [cell("dash-acs", "AUS", "Status", "bad", "problem"), cell("dash-acs", "AUS", "Delivery", "bad", "0/26"),
+             cell("dash-acs", "ASI", "Status", "warn"), cell("dash-ses", "R1", "Status", "bad")]
+    assert alerts.problems(cells) == {"dash-acs|AUS": ["Status: problem", "Delivery: 0/26"]}
+
+
+def test_merge_replaces_same_date_and_sorts(tmp_path):
+    h = alerts.load(tmp_path / "missing.json")
+    assert h["snapshots"] == []
+    alerts.merge(h, {"2026-02-01": [cell("dash-acs", "A", "Status", "bad")], "2026-01-01": []})
+    alerts.merge(h, {"2026-02-01": []})
+    assert [s["date"] for s in h["snapshots"]] == ["2026-01-01", "2026-02-01"]
+    assert h["snapshots"][1]["bad"] == {}
+    alerts.save(h, tmp_path / "h.json")
+    assert alerts.load(tmp_path / "h.json") == h
