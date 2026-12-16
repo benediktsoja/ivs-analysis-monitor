@@ -64,24 +64,26 @@
     const g = { spread: few ? "good" : grade(spread, SPREAD), shift: few ? "good" : grade(Math.abs(mz), SHIFT), last: grade(Math.abs(zl), LAST) };
     const status = worst(Object.values(g));
     const sgn = (x) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(1);
-    // The cell shows the reason that triggered, else the spread ratio.
-    const text = g.last === status && status !== "good" ? `latest ${sgn(zl)}×`
-      : g.shift === status && status !== "good" ? `offset ${sgn(mz)}×`
-      : few ? `latest ${sgn(zl)}×` : `×${spread.toFixed(2)}`;
+    // The cell shows the number of the rule that triggered (signed: latest session or offset change), else the
+    // spread ratio; which rule it is stays in the tooltip, so the columns keep narrow.
+    const rule = g.last === status && status !== "good" ? "latest" : g.shift === status && status !== "good" ? "offset" : few ? "latest" : "spread";
+    const text = rule === "latest" ? `${sgn(zl)}×` : rule === "offset" ? `${sgn(mz)}×` : `×${spread.toFixed(2)}`;
     const r = summ(recent);
     const why = [
+      rule === "latest" ? `shown: latest session ${sgn(zl)}× the earlier WRMS` : rule === "offset" ? `shown: offset change ${sgn(mz)}× the earlier WRMS`
+        : `shown: recent spread ×${spread.toFixed(2)} the earlier WRMS`,
       `earlier: WRMS ${fmt(p.wrms, d)} ${unit}, offset ${fmt(p.offset, d)} ${unit} (N ${p.n})`,
       `recent: spread ${spread.toFixed(2)}× the earlier WRMS, offset change ${sgn(mz)}× (N ${recent.length}, WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit})`,
       `latest ${last.code.toUpperCase()}: ${sgn(zl)}× the earlier WRMS`,
     ];
-    if (few) why[1] = `recent: only ${recent.length} session(s), judged on the latest`;
+    if (few) why[2] = `recent: only ${recent.length} session(s), judged on the latest`;
     // The same reason in words, for the KPI tiles ("usual" = WRMS of this series in the two years
     // before the recent window): what the multiplier is and why the colour.
     const x2 = (v) => `${Math.abs(v).toFixed(1)}×`;
     const reason = g.last === status && status !== "good" ? `latest session off by ${x2(zl)} its usual scatter`
       : g.shift === status && status !== "good" ? `offset shifted by ${x2(mz)} its usual scatter`
       : few ? `latest session off by ${x2(zl)} its usual scatter` : `recent scatter ${spread.toFixed(2)}× its usual`;
-    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), text, why, reason };
+    return { status, ratio: few ? NaN : spread, lastZ: Math.abs(zl), wrms: r ? r.wrms : NaN, text, why, reason };
   }
 
   // Assess legacy S/X and VGOS separately (their noise levels differ a lot); the worse one counts.
@@ -115,7 +117,7 @@
     const top = judged.reduce((p, q) => (RANK[q.a.status] > RANK[p.a.status] || (q.a.status === p.a.status && (q.a.ratio || 0) > (p.a.ratio || 0)) ? q : p));
     const short = (sys) => (sys.key === "vgos" ? "VGOS" : "S/X");
     return {
-      status: top.a.status, ratio: top.a.ratio, lastZ: top.a.lastZ,
+      status: top.a.status, ratio: top.a.ratio, lastZ: top.a.lastZ, wrms: top.a.wrms,
       text: top.a.text,
       reason: top.a.reason ? `${parts.length > 1 ? short(top.sys) + ": " : ""}${top.a.reason}` : top.a.text,
       why: parts.flatMap((x) => [`${x.sys.name}:`, ...x.a.why.map((l) => "  " + l)]),
@@ -315,9 +317,12 @@
     const bad = judged.filter((x) => x.a.status === "bad"), warn = judged.filter((x) => x.a.status === "warn");
     const share = bad.length / judged.length;
     const status = worst([useSpread ? grade(ratio, SPREAD) : grade(lastZ, LAST), share > 0.3 ? "bad" : share > 0.15 ? "warn" : "good"]);
+    // The level in mm: median over the stations of their recent WRMS (in the system that was judged).
+    const lvl = median(judged.map((x) => x.a.wrms).filter(Number.isFinite));
+    const mm = Number.isFinite(lvl) ? `${lvl.toFixed(1)} mm ` : "";
     return {
-      status, ratio, text: useSpread ? `×${ratio.toFixed(2)}` : `latest ${fmt(lastZ, 1)}×`,
-      why: [useSpread ? `median recent spread over ${judged.length} ${label}: ${ratio.toFixed(2)}× the earlier WRMS`
+      status, ratio, text: mm + (useSpread ? `×${ratio.toFixed(2)}` : `${fmt(lastZ, 1)}×`),
+      why: [...(mm ? [`median recent WRMS over the ${label}: ${lvl.toFixed(1)} mm`] : []), useSpread ? `median recent spread over ${judged.length} ${label}: ${ratio.toFixed(2)}× the earlier WRMS`
         : `only one or two recent sessions per series: median |latest residual| over ${judged.length} ${label}: ${fmt(lastZ, 1)}× the earlier WRMS`,
         `${bad.length} problem, ${warn.length} check`,
         ...bad.slice(0, 8).map((x) => "✕ " + x.name)],
@@ -351,22 +356,22 @@
   }
   function blRep(trf, series, w, types, h, T, link) {
     if (!series.length) return { status: "none", text: "no SINEX", why: ["no baseline series"], link };
+    // One value for the column: all selected session types (S/X and VGOS) in one fit, recent vs the two years
+    // before; the observing systems apart are listed in the tooltip.
+    const all = { has: () => true };
+    const r1 = repOf(trf, series, w.from, w.now, types, all, MIN_RECENT), r0 = repOf(trf, series, w.priorFrom, w.from, types, all, 5);
+    if (!Number.isFinite(r1.rep) && !Number.isFinite(r0.rep)) return { status: "none", text: "–", why: ["fewer than 5 baselines with enough sessions"], link };
+    const ratio = r0.rep > 0 ? r1.rep / r0.rep : NaN;
     const parts = [];
     for (const sys of h.obsSystems()) {
-      const r1 = repOf(trf, series, w.from, w.now, types, sys, MIN_RECENT), r0 = repOf(trf, series, w.priorFrom, w.from, types, sys, 5);
-      if (!Number.isFinite(r1.rep) && !Number.isFinite(r0.rep)) continue;
-      const ratio = r0.rep > 0 ? r1.rep / r0.rep : NaN;
-      parts.push({ sys, r1, r0, ratio, status: Number.isFinite(ratio) ? grade(ratio, T) : "none" });
+      const p1 = repOf(trf, series, w.from, w.now, types, sys, MIN_RECENT), p0 = repOf(trf, series, w.priorFrom, w.from, types, sys, 5);
+      if (Number.isFinite(p1.rep) || Number.isFinite(p0.rep)) parts.push(`${sys.name}: ${fmt(p1.rep, 1)} mm (${p1.n} baselines) vs ${fmt(p0.rep, 1)} mm (${p0.n})`);
     }
-    if (!parts.length) return { status: "none", text: "–", why: ["fewer than 5 baselines with enough sessions"], link };
-    const judged = parts.filter((p) => p.status !== "none");
-    const top = judged.length ? judged.reduce((p, q) => (q.ratio > p.ratio ? q : p)) : parts[0];
     return {
-      status: worst(parts.map((p) => p.status)), ratio: top.ratio,
-      // the observing system shown is named (S/X pools R1 and R4; the Baselines page lists the session types apart)
-      text: Number.isFinite(top.r1.rep) ? (parts.length > 1 ? (top.sys.key === "vgos" ? "VGOS " : "S/X ") : "") + `${top.r1.rep.toFixed(1)} mm` + (Number.isFinite(top.ratio) ? ` ×${top.ratio.toFixed(2)}` : "") : "no recent",
-      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), recent vs the two years before, per observing system (S/X: R1 and R4 pooled); shown: the system with the larger change; ! from ×${T[0]}, ✕ from ×${T[1]}:`,
-        ...parts.map((p) => `${p.sys.name}: ${fmt(p.r1.rep, 1)} mm (${p.r1.n} baselines) vs ${fmt(p.r0.rep, 1)} mm (${p.r0.n})` + (Number.isFinite(p.ratio) ? `, ×${p.ratio.toFixed(2)}` : ""))],
+      status: Number.isFinite(ratio) ? grade(ratio, T) : "none", ratio,
+      text: Number.isFinite(r1.rep) ? `${r1.rep.toFixed(1)} mm` + (Number.isFinite(ratio) ? ` ×${ratio.toFixed(2)}` : "") : "no recent",
+      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), all selected session types: ${fmt(r1.rep, 1)} mm (${r1.n} baselines) recent vs ${fmt(r0.rep, 1)} mm (${r0.n}) in the two years before` +
+        (Number.isFinite(ratio) ? `, ×${ratio.toFixed(2)}` : "") + `; ! from ×${T[0]}, ✕ from ×${T[1]}`, ...(parts.length > 1 ? parts : [])],
       link,
     };
   }
@@ -445,7 +450,7 @@
         if (!comb && Number.isFinite(lastAc) && lastAc < wS.from && lastAll > lastAc + 3) {
           const day = h.mjdToDate(lastAc).toISOString().slice(0, 10);
           const st = lastAc >= wS.from - 120 ? "warn" : "none";
-          const c = { status: st, text: `none since ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
+          const c = { status: st, text: st === "warn" ? `none since ${day.slice(8)}.${day.slice(5, 7)}.` : `stopped ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
           cells.push(c, { ...c });
         } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
@@ -462,7 +467,7 @@
       tr.append(name, ov);
       if (ops && (comb || chk)) {
         const td = document.createElement("td");
-        td.colSpan = 4; td.className = "st-na"; td.textContent = chk ? "ACo combination" : "combined solution";
+        td.colSpan = 4; td.className = "st-na"; td.textContent = chk ? "ACo combination" : "IVS combination";
         tr.append(td);
       }
       // An AC that delivers nothing / stopped usually does so in several columns: adjacent cells with the same
@@ -472,8 +477,8 @@
         let n = 1;
         while (gap(cells[k]) && k + n < cells.length && gap(cells[k + n]) && cells[k + n].text === cells[k].text) n++;
         const td = document.createElement("td");
-        if (n > 1) td.colSpan = n;
         cell(td, cells[k]);
+        if (n > 1) { td.colSpan = n; td.classList.add("span"); }
         tr.append(td);
         k += n;
       }
@@ -489,7 +494,7 @@
       ["Var. factor", "Median variance factor in the combination"]] : [];
     table("dash-acs", [["AC"], ["Status"], ...opsHead,
       ...EOP_COLS.filter((p) => data.params[p]).map((p) => [P(p), `${P(p)} vs IVS combined (IVS: vs C04): robust spread of the recent residuals in units of the earlier WRMS, or the rule that triggered (offset change, latest session)`]),
-      ["Stations Up", "Median over stations of the robust spread of the recent Up residuals in units of the earlier WRMS"],
+      ["Stations Up", "Median over stations of the recent Up WRMS (mm) and of the robust spread of the recent Up residuals in units of the earlier WRMS"],
       ["Baselines", `Baseline repeatability at ${REP_L} km (fitted curve), recent and its ratio to the two years before`]], rows.map((r) => r.tr));
     tiles("dash-ac-tiles", counts, "ACs");
     $("dash-acs-idle").textContent = idle.length ? `No recent data (EOP, combination or SINEX): ${idle.join(", ")}.` : "";
