@@ -110,6 +110,37 @@ def test_aco_station_combination_and_scale(ref):
     ok, r, datum, refx, aligned = prep
     hp, _ = trf.helmert(chk[0]["xyz"], chk[0]["cov"], refx, datum)
     assert abs(hp[6]) < 10                     # ppb: the +60 ppb AC is clipped / outweighed
+    # station-to-station correlations are kept: the covariance is not block-diagonal
+    C = chk[0]["cov"]
+    off = C - np.kron(np.eye(len(chk[0]["codes"])), np.ones((3, 3))) * C  # zero the 3x3 blocks on the diagonal
+    assert np.abs(off).max() > 0
     full = trf.analyse(cfg, exts, ref, min_sessions=1)
     assert any(a["key"] == cfg.check_ac for a in full["acs"]) and full["check_ac"] == cfg.check_ac
     assert any(f["ac"] == cfg.check_ac for f in full["frame"])
+
+
+def test_aco_baseline_errors_are_calibrated(ref):
+    """Simulated ACs with correlated formal errors, scaled up, and an error common to all of them: the ACo baseline
+    residuals about their trend agree with its formal errors (the common-error factor), the ACs' do not."""
+    from ivsmon import config
+    cfg = config.load()
+    s = sinex.read(DATA / "20260910-r41276_vie2025b.snx.gz")
+    n = len(s.codes)
+    truth = np.array([ref.at(c, s.epoch_mjd, s.domes.get(c)) for c in s.codes])
+    L = np.linalg.cholesky(s.cov + 1e-12 * np.eye(3 * n))
+    rng = np.random.default_rng(11)
+    exts = []
+    for sn in range(40):
+        common = L @ rng.normal(size=3 * n)
+        for ac, k in zip(["asi", "bkg", "dgfi", "gfz", "gsfc", "usno"], [1.6, 1.2, 2.0, 1.4, 1.2, 2.4]):
+            x = truth.reshape(-1) + common + L @ rng.normal(size=3 * n) * k + rng.normal(0, 0.002, 3 * n)
+            exts.append({"ac": ac, "session": f"r1{sn:04d}", "date": "", "version": "", "file": "", "method": "estimate",
+                         "epoch": s.epoch_mjd + sn, "codes": s.codes, "names": {c: c for c in s.codes}, "domes": s.domes,
+                         "xyz": x.reshape(-1, 3), "apriori": truth.copy(), "cov": s.cov.copy(), "stats": {}})
+    out = trf.analyse(cfg, exts, ref, min_sessions=5)
+
+    def ratio(ac):
+        z = np.concatenate([np.array(b["v"]) / np.array(b["s"]) for b in out["bl"] if b["ac"] == ac])
+        return 1.4826 * np.median(np.abs(z - np.median(z)))
+    assert ratio("asi") > 1.4           # the AC's formal errors are optimistic
+    assert ratio(cfg.check_ac) == pytest.approx(1.0, abs=0.25)

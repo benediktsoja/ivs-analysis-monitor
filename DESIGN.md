@@ -174,14 +174,25 @@ back on the reference at the median epoch; ACo is then an AC like the others in 
 AC-relative rows; it is left out of the medians the ACs are compared with). Shown on the Intensive dashboard (tile "ACo UT1 vs ...") and
 the UT1 page. The operations pages have no ACo (no deliveries).
 
-Stations, baselines, scale (`combine_extracts`, called by `trf.analyse` for every ITRF solution): per session each AC's SINEX solution
-is moved onto the ITRF (translation + rotation over its datum stations, `trf.prepare`; the scale stays the AC's), the east / north / up
-offsets of every station seen by at least 4 ACs are combined with the same error model (per AC, component and session type; 4σ clipping),
-and the result enters the normal analysis as the extract of an AC (method "combined", block-diagonal covariance). So ACo has station
-series, baseline repeatabilities and a Helmert scale per session like the ACs. Limits: no station-station correlations, so baseline formal
-errors are optimistic (the repeatability itself, a WRMS, is not affected); the scale is the Helmert scale of the combined positions over the
-datum stations, which with different station sets of the ACs is not exactly the weighted mean of the AC scales. Not a combination of normal
-equations (option C: raw NEQs, common a priori, variance-component estimation; not implemented).
+Stations, baselines, scale (`combine_sinex.py`, called by `trf.analyse` for every ITRF solution): a generalized-least-squares
+combination with full covariances, so station-station correlations (and with them baseline and scale errors) are modelled.
+Per session each AC solution is moved onto the ITRF (translation + rotation over its datum stations, `trf.prepare`; the scale stays
+the AC's) and written as east / north / up offsets (mm) of the stations from their ITRF positions with the S-transformed covariance
+rotated to ENU. Model of AC i: V_i = k_i² C_i + φ_i² F_i (C_i full formal covariance, F_i a white floor per component from the
+independent per-component fit of the EOP model). k_i, φ_i: maximum likelihood per AC and session type of the leave-one-out residual
+vectors d_i = x_i − x̂_(−i) ~ N(0, V_i + Q_i) with Q_i the covariance of the combination of the other ACs (coordinate search, 60 vectors per
+group, two outer iterations with re-weighting). Combination x̂ = (Σ P_iᵀV_i⁻¹P_i)⁻¹ Σ P_iᵀV_i⁻¹x_i over stations seen by ≥ 4 ACs, covariance
+the inverse normal matrix. Outliers: single components beyond 4σ of the independent fit, and a whole AC whose leave-one-out vector has a χ²
+beyond 4σ of its degrees of freedom (coherent deviations such as a wrong scale), at most three per session. The result enters the normal
+analysis as the extract of an AC (method "combined"), so ACo has station series, baselines and a Helmert scale per session.
+Common error: the ACs analyse the same observations, so the combination has an error none of the AC-to-AC comparisons show.
+`trf._calibrate_check` takes it from ACo's own baseline-length repeatability (robust ratio of the residuals about the ITRF length and a
+linear trend to the formal errors, per session type, factor γ ≥ 1) and multiplies all ACo formal errors (positions, baselines, Helmert
+parameters) by it. Simulation (real VIE covariance, six ACs with k = 1.2-2.4, a common error of one formal sigma): AC baseline
+residual/σ 1.9, ACo 1.0 after γ; ACo baseline rms 16.7 mm against the ACs' 34 mm; scale error consistent with its scatter.
+Limits: the scale is the Helmert scale of the combined positions over the datum stations (not exactly the weighted mean of the AC scales when
+the station sets differ); γ is a single factor per type, not per baseline; not a combination of normal equations (option C: raw NEQs,
+common a priori, variance-component estimation; not implemented). Cost: about a minute per ITRF solution in the build.
 
 Checks (offline from the deployed eop.json, 2026): the error scale of ACo against C04 is 1.0 for the pole (R1 x pole median
 error 67 µas against the IVS combination's 34 µas × its own k of 1.7, which is the same). WRMS against C04 are close to the IVS

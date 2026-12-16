@@ -320,6 +320,43 @@ def prepare(d: dict, ref: ITRF):
     return ok, r, datum, refx, aligned
 
 
+def _calibrate_check(cfg: Config, scode: list[str], pos, bl, frame, min_sessions: int) -> None:
+    """The common part of ACo's error. The ACs analyse the same observations, so the combination of their
+    solutions has an error that no amount of AC-to-AC comparison shows. It is estimated from ACo's own
+    repeatability: the robust ratio of the baseline-length residuals (about the ITRF length and a linear
+    trend, as on the Baselines page) to their formal errors, per session type, taken as a factor γ ≥ 1 on all
+    ACo formal errors (positions, baselines, frame parameters)."""
+    from .combine import K_MAX
+    ratios: dict[str, list[float]] = defaultdict(list)
+    for (ac, a, b), rows in bl.items():
+        if ac != cfg.check_ac or len(rows) < max(min_sessions, 8):
+            continue
+        tt = np.array([r[1] for r in rows])
+        s = np.array([r[3] for r in rows])
+        y = _minus_itrf(tt, np.array([r[2] for r in rows]), np.array([r[4] for r in rows]))
+        z = _detrend(tt, y * 1e3, np.maximum(s, 0.1)) / np.maximum(s, 0.1)
+        for r, zz in zip(rows, z):
+            ratios[cfg.session_type(scode[r[0]])].append(float(zz))
+    gamma = {}
+    for typ, z in ratios.items():
+        if len(z) >= 50:
+            z = np.array(z)
+            rs = 1.4826 * np.median(np.abs(z - np.median(z)))
+            gamma[typ] = float(np.clip(rs, 1.0, K_MAX))
+    if not gamma:
+        return
+    log.info("trf: ACo common-error factor %s", {k: round(v, 2) for k, v in gamma.items()})
+    g = lambda i: gamma.get(cfg.session_type(scode[i]), 1.0)
+    for (ac, st), rows in pos.items():
+        if ac == cfg.check_ac:
+            pos[(ac, st)] = [(i, m, d, s * g(i)) for i, m, d, s in rows]
+    for key, rows in bl.items():
+        if key[0] == cfg.check_ac:
+            bl[key] = [(i, m, L, s * g(i), lr) for i, m, L, s, lr in rows]
+    if cfg.check_ac in frame:
+        frame[cfg.check_ac] = [(i, hp, hs * g(i), n) for i, hp, hs, n in frame[cfg.check_ac]]
+
+
 def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF") -> dict:
     from . import combine
     extracts = [d for d in extracts if d["ac"] != cfg.check_ac]
@@ -394,6 +431,8 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
         log.info("trf: %d solutions without 3 consistent %s stations (positions skipped)", skipped, label)
     if invalid:
         log.info("trf: %d solutions with negative variances in the covariance (skipped)", invalid)
+
+    _calibrate_check(cfg, scode, pos, bl, frame, min_sessions)
 
     r1 = lambda a: [round(float(v), 1) for v in a]
     r2 = lambda a: [round(float(v), 2) for v in a]  # sigmas: 0.1 mm would round precise points to 0
