@@ -363,8 +363,9 @@
     const top = judged.length ? judged.reduce((p, q) => (q.ratio > p.ratio ? q : p)) : parts[0];
     return {
       status: worst(parts.map((p) => p.status)), ratio: top.ratio,
-      text: Number.isFinite(top.r1.rep) ? `${top.r1.rep.toFixed(1)} mm` + (Number.isFinite(top.ratio) ? ` ×${top.ratio.toFixed(2)}` : "") : "no recent",
-      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), recent vs the two years before; ! from ×${T[0]}, ✕ from ×${T[1]}:`,
+      // the observing system shown is named (S/X pools R1 and R4; the Baselines page lists the session types apart)
+      text: Number.isFinite(top.r1.rep) ? (parts.length > 1 ? (top.sys.key === "vgos" ? "VGOS " : "S/X ") : "") + `${top.r1.rep.toFixed(1)} mm` + (Number.isFinite(top.ratio) ? ` ×${top.ratio.toFixed(2)}` : "") : "no recent",
+      why: [`baseline repeatability at ${REP_L} km (fitted √(a² + (b·L)²)), recent vs the two years before, per observing system (S/X: R1 and R4 pooled); shown: the system with the larger change; ! from ×${T[0]}, ✕ from ×${T[1]}:`,
         ...parts.map((p) => `${p.sys.name}: ${fmt(p.r1.rep, 1)} mm (${p.r1.n} baselines) vs ${fmt(p.r0.rep, 1)} mm (${p.r0.n})` + (Number.isFinite(p.ratio) ? `, ×${p.ratio.toFixed(2)}` : ""))],
       link,
     };
