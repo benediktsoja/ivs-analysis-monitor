@@ -361,6 +361,7 @@
           <table id="frame-summary">
             <thead><tr><th>AC</th><th title="Solutions with at least 5 datum stations">Solutions</th>
               <th>Scale [ppb]</th><th title="Robust standard deviation (1.4826·MAD) of the session scale">Scale scatter</th>
+              <th title="Robust standard deviation of the AC's scale minus the IVS combined scale in the same session: the AC-to-AC part of the scatter">Scatter vs IVS</th>
               <th title="Median formal error of the session scale">Scale formal err.</th></tr></thead>
             <tbody></tbody>
           </table>
@@ -378,6 +379,14 @@
           AC's own scale series are not used (table and plot).</p>
         <p class="note">Non-tidal atmospheric loading: the operational analysis includes it, ITRF does not, which can explain
           some extra scatter in the scale and in the station positions.</p>
+      </section>
+      <section class="card">
+        <h2>Scale difference to the IVS combined solution</h2>
+        <div id="c-frame-diff" class="chart"></div>
+        <p class="note">Scale of each AC minus the IVS combined scale of the same session. The plot above shows the scale of each
+          solution, so the differences between ACs sit on top of the session-to-session variation that all ACs share (network,
+          models, non-tidal atmospheric loading); here only the AC-to-AC part is left. Same period, session types and outlier rejection as above.
+          Table column "Scatter vs IVS": robust standard deviation of these differences.</p>
       </section>
     </div>
 

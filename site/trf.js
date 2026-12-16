@@ -501,12 +501,18 @@
       }
       return { x, k, name: (trf.acs.find((a) => a.key === x.ac) || {}).name || x.ac };
     }).filter((r) => r.k.length);
+    // AC minus the IVS combined solution in the same session: the AC-to-AC part of the scatter without
+    // the session-to-session variation that all ACs share
+    const ivs = new Map(), ivsX = trf.frame.find((x) => x.ac === trf.combined_ac);
+    if (ivsX) ivsX.i.forEach((i, j) => { if (Number.isFinite(ivsX.sc[j])) ivs.set(i, ivsX.sc[j]); });
+    const dif = (x, k) => k.filter((j) => ivs.has(x.i[j])).map((j) => ({ j, d: x.sc[j] - ivs.get(x.i[j]) }));
     fillTable("frame-summary", sel.map(({ x, k, name }) => {
       const med = median(k.map((j) => x.sc[j])), sd = rsd(k.map((j) => x.sc[j])), ssc = median(k.map((j) => x.ssc[j]));
+      const comb = x.ac === trf.combined_ac, dd = comb ? [] : dif(x, k).map((e) => e.d), sdd = dd.length >= 5 ? rsd(dd) : NaN;
       return {
-        ac: x.ac, combined: x.ac === trf.combined_ac, keys: [window.IvsStats.acKey(name), k.length, med, sd, ssc],
-        cells: [name, String(k.length), (med >= 0 ? "+" : "") + h.fmt(med, 2), h.fmt(sd, 2), h.fmt(ssc, 2)],
-        tips: [, , `robust scatter ${h.fmt(sd, 2)} ${UNIT}`],
+        ac: x.ac, combined: comb, keys: [window.IvsStats.acKey(name), k.length, med, sd, sdd, ssc],
+        cells: [name, String(k.length), (med >= 0 ? "+" : "") + h.fmt(med, 2), h.fmt(sd, 2), Number.isFinite(sdd) ? h.fmt(sdd, 2) : "–", h.fmt(ssc, 2)],
+        tips: [, , `robust scatter ${h.fmt(sd, 2)} ${UNIT}`, Number.isFinite(sdd) ? `robust scatter of AC − IVS combined, ${dd.length} sessions` : ""],
       };
     }));
     const all = sel.flatMap(({ x, k }) => k.map((j) => x.sc[j]));
@@ -528,6 +534,28 @@
       showlegend: true, legend: h.legendTop, margin: { l: 56, r: 16, t: 30, b: 36 },
       xaxis: { type: "date", gridcolor: h.css("--grid") },
       yaxis: { title: { text: `Scale [${UNIT}]` }, range: [m - 1.05 * half, m + 1.05 * half], gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") },
+    }), h.config);
+
+    // second plot: AC minus the IVS combined solution
+    const dsel = sel.filter(({ x }) => x.ac !== trf.combined_ac).map((r) => ({ ...r, e: dif(r.x, r.k) })).filter((r) => r.e.length);
+    const dall = dsel.flatMap((r) => r.e.map((e) => e.d));
+    if (!ivsX || !dall.length) { Plotly.purge("c-frame-diff"); $("c-frame-diff").textContent = "No AC solutions with an IVS combined solution in the same session."; return; }
+    const dm = median(dall), dh = Math.max(6 * rsd(dall), 1e-3);
+    const dtraces = dsel.map(({ x, name, e }) => {
+      const q = Math.max(0, trf.acs.findIndex((a) => a.key === x.ac));
+      return {
+        type: "scatter", mode: "markers", name, x: e.map(({ j }) => h.mjdToDate(S.mjd[x.i[j]])),
+        y: e.map(({ d }) => Math.min(dm + dh, Math.max(dm - dh, d))),
+        marker: { size: 5, color: h.palette(q).color, opacity: 0.7,
+          symbol: e.map(({ d }) => (d > dm + dh ? "triangle-up" : d < dm - dh ? "triangle-down" : h.palette(q).symbol)) },
+        customdata: e.map(({ j, d }) => [S.code[x.i[j]].toUpperCase(), d, x.sc[j]]),
+        hovertemplate: `<b>${name}</b> %{customdata[0]} %{x|%Y-%m-%d}<br>AC − IVS %{customdata[1]:.3f} ${UNIT} (AC scale %{customdata[2]:.3f})<extra></extra>`,
+      };
+    });
+    Plotly.react("c-frame-diff", dtraces, h.baseLayout({
+      showlegend: true, legend: h.legendTop, margin: { l: 56, r: 16, t: 30, b: 36 },
+      xaxis: { type: "date", gridcolor: h.css("--grid") },
+      yaxis: { title: { text: `AC − IVS combined [${UNIT}]` }, range: [dm - 1.05 * dh, dm + 1.05 * dh], gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") },
     }), h.config);
   }
 
