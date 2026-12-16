@@ -1415,12 +1415,14 @@
     const activeAcs = acs.filter((a) => [...byAc.get(a.key)].some((i) => S.mjd[i] >= w.from)).length;
     const minDue = Math.max(2, Math.ceil(0.4 * activeAcs));
     const counts = {};
-    const rows = acs.map((ac) => {
+    const acoAc = eopi.acs.find((a) => a.key === eopi.check_ac && f.acs.includes(a.key));
+    const rows = [...acs, ...(acoAc ? [acoAc] : [])].map((ac) => {
+      const chk = ac.key === eopi.check_ac;  // ACo: no deliveries, only the UT1 comparisons
       const cells = [];
       // Delivery: sessions of the AC's usual programmes that at least 40 % of the active ACs
       // (and at least two) delivered, older than a week before the latest results: ACs deliver
       // Intensives in batches, a few days late is normal.
-      const mine = byAc.get(ac.key);
+      const mine = byAc.get(ac.key) || new Set();
       const due = [];
       for (let i = 0; i < S.code.length; i++) {
         if (S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now - INT_GRACE || !types.has(S.type[i]) || (nDel.get(i) || 0) < minDue) continue;
@@ -1432,7 +1434,8 @@
       }));
       const rec = due.filter((i) => S.mjd[i] >= w.from && usual.has(S.type[i])).sort((p, q) => S.mjd[q] - S.mjd[p]);
       const pri = due.filter((i) => S.mjd[i] < w.from && usual.has(S.type[i]));
-      if (!usual.size || !rec.length) cells.push({ status: "none", text: usual.size ? "–" : "n/a", why: [usual.size ? "no recent session of its programmes" : "delivers less than half of the sessions of the selected programmes"] });
+      if (chk) cells.push({ status: "none", na: true, span: hasLat ? 2 : 1, text: "ACo combination", why: ["a check combination of the AC solutions: nothing delivered, nothing counted"] });
+      else if (!usual.size || !rec.length) cells.push({ status: "none", text: usual.size ? "–" : "n/a", why: [usual.size ? "no recent session of its programmes" : "delivers less than half of the sessions of the selected programmes"] });
       else {
         let behind = 0;
         for (const i of rec) { if (mine.has(i)) break; behind++; }
@@ -1449,7 +1452,7 @@
           link: "#iops?",
         });
       }
-      if (hasLat) cells.push(intLatency(ac, w));
+      if (hasLat && !chk) cells.push(intLatency(ac, w));
       for (const [ref, , name] of INT_REFS) {
         const s = eopi.series.find((x) => x.ac === ac.key && x.ref === ref && x.param === "ut1");
         const pts = [];
@@ -1465,13 +1468,18 @@
       }
       const overall = worst(cells.map((c) => c.status));
       if (overall === "none") return null;
-      counts[overall] = (counts[overall] || 0) + 1;
+      if (!chk) counts[overall] = (counts[overall] || 0) + 1;
       const tr = document.createElement("tr");
+      if (chk) tr.className = "combined";
       const name = document.createElement("td"); name.textContent = ac.name; window.IvsStats.withRole(name, ac.key);
       const ov = document.createElement("td");
       cell(ov, { status: overall, text: LABEL[overall], why: cells.filter((c) => c.status === overall && overall !== "good").flatMap((c) => c.why.slice(0, 2)) });
       tr.append(name, ov);
-      for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
+      for (const c of cells) {
+        const td = document.createElement("td");
+        if (c.na) { td.colSpan = c.span; td.className = "st-na"; td.textContent = c.text; td.title = c.why[0]; } else cell(td, c);
+        tr.append(td);
+      }
       return { tr, rank: RANK[overall], name: ac.name };
     }).filter(Boolean).sort((p, q) => window.IvsStats.acCompare(p.name, q.name));
     table("idash-acs", [["AC"], ["Status"], ["Delivery", "Recent sessions of the AC's programmes that enough ACs delivered (40 % of the active ACs, at least two)"],
