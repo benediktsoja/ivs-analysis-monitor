@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 MIN_ACS = 4
 CLIP = 4.0
 OUTER = 2          # weight / error-model iterations
-STATION_CLIP = 5.0   # station left out of a session beyond this many robust σ of its own offsets
+STATION_CLIP = 5.0   # station left out of a session beyond this many robust σ of its own offsets (≈2 % of station-sessions)
 STATION_MIN = 20     # sessions needed for that screening
 FIT_VECTORS = 60   # leave-one-out vectors per (AC, type) for the likelihood fit
 K_GRID = np.geomspace(0.5, 8.0, 12)
@@ -309,10 +309,9 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
         if len(lst) < STATION_MIN:
             continue
         v = np.array([x for _, x, _ in lst])
-        sg = np.array([e for _, _, e in lst])
         med = np.median(v, axis=0)
         rsd = np.maximum(1.4826 * np.median(np.abs(v - med), axis=0), 1.0)
-        bad = (np.abs(v - med) > STATION_CLIP * rsd) & (np.abs(v - med) > 3.0 * sg)
+        bad = np.abs(v - med) > STATION_CLIP * rsd
         for (code, _, _), flag in zip(lst, bad.any(axis=1)):
             if flag:
                 flagged.setdefault(code, set()).add(c)
