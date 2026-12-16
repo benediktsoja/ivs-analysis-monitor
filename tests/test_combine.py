@@ -65,3 +65,37 @@ def test_vgos_sessions_and_payload():
     pay = eop.payload(rows + chk, cfg)
     assert pay["check_ac"] == cfg.check_ac and "chk" not in cfg.analysis_centres
     assert [a["name"] for a in pay["acs"]][-1] == "ACo" or [a["key"] for a in pay["acs"]][-2] == cfg.check_ac
+
+
+class _Ref:
+    """A reference series for the Intensives: UT1 = 1 ms/day linear in the MJD, error 5 µs."""
+
+    def __init__(self, offset=0.0):
+        self.offset = offset
+        self.values = {"ut1": None}
+
+    def interpolate(self, mjd, param):
+        return 1e-3 * (np.asarray(mjd, dtype=float) - 61000.0) + self.offset
+
+    def error(self, mjd, param):
+        return np.full(np.shape(mjd), 5e-6)
+
+
+def test_intensive_combination_and_residuals():
+    from ivsmon import intensives
+    from ivsmon.eop import EopRecord
+    cfg = config.load()
+    ref = _Ref()
+    rng = np.random.default_rng(3)
+    recs = []
+    for n in range(40):
+        mjd = 61000.0 + n
+        for a in ["bkg", "dgfi", "gsfc", "oso", "vie"]:
+            recs.append(EopRecord(a, f"i{n:05d}", mjd + rng.normal(0, 1e-3), {"ut1": ref.interpolate(mjd, "ut1")[()] + rng.normal(0, 8e-6)},
+                                  {"ut1": 5e-6}))
+    chk = combine.combine_intensives(recs, cfg, ref, {}, None)
+    assert len(chk) == 40 and all(r.ac == cfg.check_ac for r in chk)
+    rows = intensives.residuals(recs + chk, cfg, ref, {})
+    v = np.array([r.v for r in rows if r.ac == cfg.check_ac and r.ref == "C04"])
+    w = np.array([r.v for r in rows if r.ac == "bkg" and r.ref == "C04"])
+    assert 0 < v.std() < w.std()   # the combination scatters less than a single AC

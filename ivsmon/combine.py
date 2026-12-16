@@ -80,22 +80,12 @@ def _combine_session(x, f, models, prev_keep=None):
     return var, w, d, c
 
 
-def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
-    """ACo as Residual rows of the pseudo-AC ``cfg.check_ac``, for the references C04, FINALS and IVS."""
-    skip = (cfg.combined_ac, cfg.check_ac)
-    # session, param -> list of AC rows against C04
-    sess: dict[tuple[str, str], list[Residual]] = {}
-    for r in rows:
-        if r.ref == "C04" and r.ac not in skip and cfg.session_type(r.session) and np.isfinite(r.v) \
-                and np.isfinite(r.f) and r.f > 0:
-            sess.setdefault((r.session, r.param), []).append(r)
-    sess = {k: v for k, v in sess.items() if len(v) >= MIN_ACS}
-    if not sess:
-        return []
+def _solve(sess: dict[tuple, list[Residual]], type_of, min_acs: int) -> dict[tuple, tuple[float, float]]:
+    """Weighted means and independent-error σ_w per (session, parameter) with the fitted error model."""
     keys = list(sess)
     x = {k: np.array([r.v for r in sess[k]]) for k in keys}
     f = {k: np.array([r.f for r in sess[k]]) for k in keys}
-    groups = {k: [(r.ac, k[1], cfg.session_type(k[0])) for r in sess[k]] for k in keys}
+    groups = {k: [(r.ac, k[1], type_of(k[0])) for r in sess[k]] for k in keys}
 
     # start: all formal errors as given, outliers by the median of the session
     models: dict[tuple, tuple[float, float]] = {}
@@ -103,7 +93,7 @@ def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
     for k in keys:
         med = np.median(x[k])
         keep[k] = np.abs(x[k] - med) <= CLIP * max(_rstd(x[k] - med), float(np.median(f[k])))
-        if keep[k].sum() < MIN_ACS:
+        if keep[k].sum() < min_acs:
             keep[k] = np.ones(len(x[k]), bool)
     for _ in range(ITER):
         loo = {}
@@ -121,7 +111,7 @@ def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
             mod = [models[g] for g in groups[k]]
             var, _, d, c = _combine_session(x[k], f[k], mod, keep[k])
             kp = np.abs(d) <= CLIP * np.sqrt(var + c)
-            keep[k] = kp if kp.sum() >= MIN_ACS else np.ones(len(x[k]), bool)
+            keep[k] = kp if kp.sum() >= min_acs else np.ones(len(x[k]), bool)
 
     # combination
     res: dict[tuple, tuple[float, float]] = {}  # (session, param) -> (value, σ_w)
@@ -130,6 +120,23 @@ def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
         var, w, _, _ = _combine_session(x[k], f[k], mod, keep[k])
         wk = np.where(keep[k], w, 0.0)
         res[k] = (float((wk * x[k]).sum() / wk.sum()), float(1.0 / np.sqrt(wk.sum())))
+    return res
+
+
+def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
+    """ACo as Residual rows of the pseudo-AC ``cfg.check_ac``, for the references C04, FINALS and IVS."""
+    skip = (cfg.combined_ac, cfg.check_ac)
+    # session, param -> list of AC rows against C04
+    sess: dict[tuple[str, str], list[Residual]] = {}
+    for r in rows:
+        if r.ref == "C04" and r.ac not in skip and cfg.session_type(r.session) and np.isfinite(r.v) \
+                and np.isfinite(r.f) and r.f > 0:
+            sess.setdefault((r.session, r.param), []).append(r)
+    sess = {k: v for k, v in sess.items() if len(v) >= MIN_ACS}
+    if not sess:
+        return []
+    keys = list(sess)
+    res = _solve(sess, lambda s: cfg.session_type(s), MIN_ACS)
 
     # reference errors per session: from AC − ref rows (e² = f² + σ²_ref)
     ref_err: dict[tuple, float] = {}
@@ -188,4 +195,60 @@ def combine(rows: list[Residual], cfg: Config) -> list[Residual]:
         if iv is not None and np.isfinite(iv.v):
             out.append(Residual(cfg.check_ac, "IVS", param, session, mjd[k], m - iv.v,
                                 float(np.hypot(sig, iv.f if np.isfinite(iv.f) else 0.0)), sig))
+    return out
+
+
+MIN_ACS_INT = 3   # Intensives: fewer ACs per session
+
+
+def combine_intensives(records: list, cfg: Config, c04, refs: dict, pred=None) -> list:
+    """ACo of the Intensives: UT1 only. The AC values are taken relative to one reference series per
+    session (C04, else finals2000A, else finals with predictions: the one covering most AC epochs, as in
+    ``intensives.residuals``), combined with the same error model as the 24h sessions, and put back onto
+    the reference at the median epoch. Returns EopRecords of ``cfg.check_ac``."""
+    from .eop import EopRecord, TO_DISPLAY
+    series = [x for x in (c04, refs.get("FINALS"), pred) if x is not None]
+    recs = [r for r in records if r.ac != cfg.check_ac and "ut1" in r.values and np.isfinite(r.values["ut1"])
+            and np.isfinite(r.sigmas.get("ut1", np.nan)) and r.sigmas["ut1"] > 0]
+    if not recs or not series:
+        return []
+    epochs = np.array([r.mjd for r in recs])
+    ut1 = np.array([r.values["ut1"] for r in recs])
+    per_ref = [ut1 - s.interpolate(epochs, "ut1") for s in series]
+    by_session: dict[str, list[int]] = {}
+    for k, r in enumerate(recs):
+        by_session.setdefault(r.session, []).append(k)
+    sess, best, mjd = {}, {}, {}
+    for code, idx in by_session.items():
+        if len(idx) < MIN_ACS_INT:
+            continue
+        which = int(np.argmax([int(np.isfinite(d[idx]).sum()) for d in per_ref]))
+        ok = [k for k in idx if np.isfinite(per_ref[which][k])]
+        if len(ok) < MIN_ACS_INT:
+            continue
+        mjd[code] = float(np.median(epochs[ok]))
+        best[code] = which
+        sess[(code, "ut1")] = [Residual(recs[k].ac, "REF", "ut1", code, recs[k].mjd, per_ref[which][k] * TO_DISPLAY,
+                                        recs[k].sigmas["ut1"] * TO_DISPLAY, recs[k].sigmas["ut1"] * TO_DISPLAY) for k in ok]
+    if not sess:
+        return []
+    res = _solve(sess, cfg.intensive_type, MIN_ACS_INT)
+    # common part: against the reference, where it covers the session (C04 error at the median epoch)
+    by_t: dict[str, list] = {}
+    for (code, _), (m, sw) in res.items():
+        by_t.setdefault(cfg.intensive_type(code), []).append((code, m, sw))
+    gamma = {}
+    for typ, items in by_t.items():
+        ref_sig = [c04.error(np.array([mjd[c]]), "ut1")[0] * TO_DISPLAY if c04 is not None and best[c] == 0 else np.nan
+                   for c, _, _ in items]
+        use = [i for i, s in enumerate(ref_sig) if np.isfinite(s)]
+        kk = error_scale([items[i][1] for i in use], [items[i][2] for i in use],
+                         [np.hypot(items[i][2], ref_sig[i]) for i in use]) if use else np.nan
+        gamma[typ] = float(np.clip(kk, 1.0, K_MAX)) if np.isfinite(kk) and kk > 0 else 1.0
+    out = []
+    for (code, _), (m, sw) in res.items():
+        t = np.array([mjd[code]])
+        base = float(series[best[code]].interpolate(t, "ut1")[0])
+        out.append(EopRecord(cfg.check_ac, code, mjd[code], {"ut1": base + m / TO_DISPLAY},
+                             {"ut1": sw * gamma[cfg.intensive_type(code)] / TO_DISPLAY}))
     return out

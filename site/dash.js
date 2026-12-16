@@ -1222,7 +1222,7 @@
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     const end = latest(S, f);
     const w = windows(f, h, end, S);
-    const acs = eopi.acs.filter((a) => f.acs.includes(a.key));
+    const acs = eopi.acs.filter((a) => f.acs.includes(a.key) && a.key !== eopi.check_ac);  // ACo is a check, not an AC
     $("idash-window").textContent = `Recent: ${winText(w, d)} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
       `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
     const firstI = S.mjd.reduce((m, x) => Math.min(m, x), Infinity), haveI = Math.max(0, Math.round(w.from - firstI));
@@ -1288,6 +1288,20 @@
       const items = [
         { label: `UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
           value: rec.length >= MIN_RECENT ? `${fmt(rsd(rec), 1)} µs` : "–", sub: `median of the ACs, robust scatter · ${a.text}`, why: a.why, link: `#int?ref=${ref}&range=1095` }];
+      // ACo: the error-model weighted combination of the ACs (combine.py), judged like the median
+      if (eopi.check_ac && f.acs.includes(eopi.check_ac)) {
+        const sa = eopi.series.find((x) => x.ac === eopi.check_ac && x.ref === ref && x.param === "ut1");
+        const pa = [];
+        if (sa) for (let k = 0; k < sa.i.length; k++) {
+          const i = sa.i[k];
+          if (sa.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.lo || S.mjd[i] >= w.now) continue;
+          pa.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: sa.v[k], e: sa.e[k] });
+        }
+        const aa = assessBySystem(pa, w, "µs", 1, h, coverage(eopi, ref, "ut1", h));
+        const ra = pa.filter((q) => q.mjd >= w.from);
+        items.push({ label: `ACo UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: aa.status,
+          value: ra.length >= MIN_RECENT ? `${fmt(rsd(ra), 1)} µs` : "–", sub: `error-weighted combination of the ACs, robust scatter · ${aa.text}`, why: aa.why, link: `#int?ref=${ref}&range=1095` });
+      }
       const sp1 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.from && S.mjd[i] < w.now).map(spreadOf).filter(Number.isFinite));
       const sp0 = median(S.code.map((_, i) => i).filter((i) => types.has(S.type[i]) && S.mjd[i] >= w.priorFrom && S.mjd[i] < w.from).map(spreadOf).filter(Number.isFinite));
       const q = sp1 / sp0;

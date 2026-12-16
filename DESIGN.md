@@ -168,6 +168,12 @@ Stochastic model (the ACs' formal errors are far too small, so they are not used
    UT1 error is ~15 µs, its dX/dY is largely the IVS combination); for UT1 and dX/dY γ is the mean of the pole's γ of the
    same session type, assuming the same share of common error.
 
+Intensives (UT1 only, `combine_intensives`): the AC values relative to the session's best reference series (C04, else finals2000A,
+else finals with predictions) are combined with the same error model (at least 3 ACs, session types of the Intensive programmes) and put
+back on the reference at the median epoch; ACo is then an AC like the others in `intensives.residuals` (C04, finals, and for the newest sessions
+AC-relative rows; it is left out of the medians the ACs are compared with). Shown on the Intensive dashboard (tile "ACo UT1 vs ...") and
+the UT1 page. The station, baseline, scale and operations pages have no ACo: they need a SINEX combination (level 3) or delivery data.
+
 Checks (offline from the deployed eop.json, 2026): the error scale of ACo against C04 is 1.0 for the pole (R1 x pole median
 error 67 µas against the IVS combination's 34 µas × its own k of 1.7, which is the same). WRMS against C04 are close to the IVS
 combination's (R1 x pole 120 against 142 µas, UT1 14.8 against 15.4 µs); the offsets of the pole are larger.

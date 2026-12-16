@@ -172,6 +172,7 @@ def cmd_build(cfg, args) -> int:
     from . import intensives
     master = intensives.load_master(cfg, args.data / "ivscc_intensives")
     irecs = intensives.load(cfg, args.data / "eopi", start)
+    irecs += combine.combine_intensives(irecs, cfg, c04, refs, finals_pred)  # ACo
     irows = intensives.residuals(irecs, cfg, c04, refs, pred=finals_pred)
     ipay = intensives.payload(irows, cfg, intensives.master_payload(cfg, master, start))
     from . import latency

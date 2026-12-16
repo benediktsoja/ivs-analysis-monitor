@@ -107,7 +107,7 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
         for r, k in zip(recs, idx):
             delta[id(r)] = float(best[k])
         if pred_k is not None and which == pred_k:  # only the prediction-including series covers it
-            fin = [delta[id(r)] for r in recs if np.isfinite(delta[id(r)])]
+            fin = [delta[id(r)] for r in recs if r.ac != cfg.check_ac and np.isfinite(delta[id(r)])]
             if len(fin) >= 2:
                 c = float(np.median(fin))
                 for r in recs:
@@ -119,7 +119,7 @@ def residuals(records: list[eop.EopRecord], cfg: Config, c04: C04 | None, refs: 
         for r in recs:
             if not np.isfinite(delta[id(r)]):
                 continue
-            others = [delta[id(o)] for o in recs if o.ac != r.ac and np.isfinite(delta[id(o)])]
+            others = [delta[id(o)] for o in recs if o.ac != r.ac and o.ac != cfg.check_ac and np.isfinite(delta[id(o)])]
             if len(others) < MIN_OTHERS:
                 continue
             f = r.sigmas["ut1"]
