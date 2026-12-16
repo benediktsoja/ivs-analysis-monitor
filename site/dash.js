@@ -1174,6 +1174,52 @@
       items.push({ label: `Baselines at ${REP_L} km`, status: b.status, value: b.text.split(" ×")[0],
         sub: Number.isFinite(b.ratio) ? `×${b.ratio.toFixed(2)} the two years before` : "repeatability, fitted curve", why: b.why, link: b.link });
     }
+    // ACo (check combination of the AC series, combine.py) against the IVS combination: does the scatter of
+    // ACo − IVS change, per parameter (EOP) and for the scale of the SINEX solutions
+    if (data.check_ac && f.acs.includes(data.check_ac)) {
+      const cells = [];
+      for (const p of EOP_COLS.filter((k) => data.params[k])) {
+        const sr = data.series.find((x) => x.ac === data.check_ac && x.ref === "IVS" && x.param === p);
+        if (!sr) continue;
+        const pts = [];
+        for (let k = 0; k < sr.i.length; k++) {
+          const i = sr.i[k];
+          if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
+          pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: sr.v[k], e: sr.e[k] });
+        }
+        const a = assessBySystem(pts, w, data.params[p].unit, 1, h, coverage(data, "C04", p, h));
+        a.why.unshift(`${data.params[p].label}, ACo − IVS combined`);
+        cells.push({ p, a, rec: pts.filter((q) => q.mjd >= w.from).map((q) => q.v) });
+      }
+      const judged = cells.filter((c) => c.a.status !== "none");
+      if (judged.length) {
+        const top = judged.reduce((x, y) => (RANK[y.a.status] > RANK[x.a.status] || (y.a.status === x.a.status && (y.a.ratio || 0) > (x.a.ratio || 0)) ? y : x));
+        const rsd = (l) => { const m = median(l); return 1.4826 * median(l.map((x) => Math.abs(x - m))); };
+        const x = cells.find((c) => c.p === "xpol" && c.rec.length >= MIN_RECENT);
+        items.push({ label: "IVS vs ACo (EOP)", status: top.a.status,
+          value: x ? `${fmt(rsd(x.rec), 0)} ${data.params.xpol.unit}` : "–",
+          sub: `ACo − IVS, x pole robust scatter · worst: ${data.params[top.p].label} ${top.a.text}`,
+          sub2: top.a.reason || top.a.text, why: judged.flatMap((c) => c.a.why.slice(0, 3)), link: `#eop?param=xpol&ref=IVS&range=1095` });
+      }
+      // scale of the SINEX solutions: ACo − IVS (ppb)
+      if (trf && trf.frame) {
+        const fa = trf.frame.find((x) => x.ac === data.check_ac), fi = trf.frame.find((x) => x.ac === ivs);
+        if (fa && fi) {
+          const iv = new Map(fi.i.map((i, j) => [i, fi.sc[j]])), T = trf.sessions, pts = [];
+          fa.i.forEach((i, j) => {
+            const m = T.mjd[i];
+            if (fa.sc[j] === null || !Number.isFinite(iv.get(i)) || iv.get(i) === null || !types.has(T.type[i]) || m < wT.priorFrom || m >= wT.now) return;
+            pts.push({ mjd: m, code: T.code[i], type: T.type[i], v: fa.sc[j] - iv.get(i), e: 1 });
+          });
+          const a = assessBySystem(pts, wT, "ppb", 1, h);
+          const rec = pts.filter((q) => q.mjd >= wT.from).map((q) => q.v);
+          const m = median(rec), sd = 1.4826 * median(rec.map((x) => Math.abs(x - m)));
+          items.push({ label: "IVS vs ACo (scale)", status: a.status, value: rec.length >= MIN_RECENT ? `${fmt(m, 1)} ppb` : "–",
+            sub: `median ACo − IVS scale${Number.isFinite(sd) ? `, scatter ${fmt(sd, 1)} ppb` : ""}`, sub2: a.reason || a.text,
+            why: [`scale of the ACo combination minus the IVS combined SINEX, per session (${rec.length} recent)`, ...a.why], link: "#scale?range=1095" });
+        }
+      }
+    }
     kpis("ivs-tiles", items);
     $("ivs-plot-note").textContent = `IVS combined minus ${refName} in µas / µs, each point one session. Shading from the robust scatter σ ` +
       `(1.4826·MAD) of the sessions shown (the selected session types, pooled; only VGOS when only VGOS is selected) in the two years before the ` +
