@@ -169,10 +169,12 @@
     const V24 = "dash eop ops sta scale bl", VINT = "idash int iops";
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
-    const types = state.types ? state.types.split(",") : [...allTypes, ...intTypes];
-    for (const t of allTypes) chip($("f-types"), t, t, types.includes(t), "small", V24);
-    // Intensive programmes start with INT1 and INT2 only when no state says otherwise: the others are many and small.
-    for (const t of intTypes) chip($("f-types"), t, t, state.types ? types.includes(t) : t === "INT1" || t === "INT2", "small", VINT);
+    // A list names the types of the group(s) it mentions (24h types, or Intensive programmes); the other group
+    // starts as without a list (all 24h types; Intensive programmes INT1 and INT2: the others are many and small).
+    const types = state.types ? state.types.split(",") : [];
+    const named24 = types.some((t) => allTypes.includes(t)), namedInt = types.some((t) => intTypes.includes(t));
+    for (const t of allTypes) chip($("f-types"), t, t, named24 ? types.includes(t) : true, "small", V24);
+    for (const t of intTypes) chip($("f-types"), t, t, namedInt ? types.includes(t) : t === "INT1" || t === "INT2", "small", VINT);
 
     for (const src of [data, ops, eopi]) if (src) window.IvsStats.setRoles(src.acs);
     const allAcs = [...data.acs];
@@ -237,8 +239,8 @@
     if (state.param && data.params[state.param]) $("f-param").value = state.param;
     // The reference options differ per view: keep the wanted one until they are rebuilt.
     if (state.ref) wantRef = state.ref;
-    const wantRange = state.range || state.recent || "";
-    if (wantRange && ensureRangeOption(wantRange)) { ranges.all = wantRange; }
+    // The period is one setting for the whole site: a hash change within the page (tab, tile link, browser
+    // Back/Forward to an older hash) never changes it; only a URL opened from outside sets it (buildControls).
     set("f-from", state.from);
     set("f-to", state.to); set("f-comp", state.comp);
     if (itrfs.solutions.some((x) => x.id === state.itrf)) $("f-itrf").value = state.itrf;
@@ -597,7 +599,7 @@
       return;
     }
     if (view === "idash" || view === "iops") {
-      if (!eopi) { document.querySelector(`[data-view="${view}"]`).textContent = "Could not load data/eopi.json."; return; }
+      if (!eopi) { loadError(`div[data-view="${view}"]`); return; }
       if (view === "idash") window.IvsDash.renderInt(eopi, f, helpers, data, ops);
       else window.IvsIops.render(eopi, f, helpers, ops);
       return;
@@ -625,7 +627,7 @@
       return;
     }
     const D = view === "int" ? eopi : data;
-    if (!D) { document.querySelector('[data-view="eop int"]').textContent = "Could not load data/eopi.json."; return; }
+    if (!D) { loadError('div[data-view="eop int"]'); return; }
     if (view === "int") f.param = "ut1";
     const unit = D.params[f.param].unit;
     const rows = select(D, f);
@@ -635,14 +637,38 @@
   }
 
   const trfErrorBy = {};  // per ITRF solution
+  // a note at the top of the view, not over it (its controls and tables stay in place)
+  function loadError(sel) {
+    const box = document.querySelector(sel);
+    if (box && !box.querySelector(".load-error")) box.prepend(Object.assign(document.createElement("p"), { className: "note flag load-error", textContent: "Could not load data/eopi.json." }));
+  }
   function loadTrf(sol) {
     if (trfErrorBy[sol.id] && trfLoadingBy[sol.id] === null) return;  // failed before: not retried on every redraw
-    trfLoadingBy[sol.id] = trfLoadingBy[sol.id] || load("data/" + sol.trf).then((d) => { trfBy[sol.id] = d; delete trfErrorBy[sol.id]; render(); })
+    trfLoadingBy[sol.id] = trfLoadingBy[sol.id] || load("data/" + sol.trf).then((d) => { trfBy[sol.id] = d; delete trfErrorBy[sol.id]; addTrfAcs(d); render(); })
       .catch((e) => {
         // the dashboard renders without it; Stations/Scale/Baselines say so in their first card
         trfLoadingBy[sol.id] = null; trfErrorBy[sol.id] = "Could not load data/" + sol.trf + " (" + e.message + ").";
         render();
       });
+  }
+  // ACs with SINEX solutions (e.g. one with Intensives and SINEX only) also belong on the station pages: their chips
+  // get those views once the station data are known, and a chip is added for an AC that has nothing else.
+  function addTrfAcs(d) {
+    const box = $("f-acs"), SV = ["sta", "bl", "scale"];
+    let added = false;
+    for (const a of d.acs || []) {
+      let lab = [...box.querySelectorAll("label")].find((l) => l.querySelector("input").value === a.key);
+      if (!lab) { chip(box, a.key, a.name, true, "", ""); lab = box.lastElementChild; added = true; }
+      const v = new Set((lab.dataset.view || "").split(" ").filter(Boolean));
+      SV.forEach((x) => v.add(x));
+      lab.dataset.view = [...v].join(" ");
+    }
+    if (added) {  // keep the AC order (alphabetical, ACo, IVS) with the "all / none" button last
+      const labs = [...box.querySelectorAll("label")].sort((p, q) => window.IvsStats.acCompare(p.textContent.trim(), q.textContent.trim()));
+      const btn = box.querySelector("button");
+      labs.forEach((l) => box.insertBefore(l, btn));
+    }
+    showView();
   }
   function showTrfNote(text, isError) {
     const sec = document.querySelector(`div[data-view="${view}"] .card`);

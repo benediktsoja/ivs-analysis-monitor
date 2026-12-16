@@ -196,7 +196,7 @@ leaked alignment 1.2, IVS 2.3). For the combination the scale is estimated joint
 so the aligned ACs keep their own Helmert scale and ACo's scale is their weighted mean (4.7–5.0 for r11258).
 Station screening: the ACs share their observations, so bad data of one station in one session give *consistent* AC solutions that the
 AC-to-AC outlier tests cannot see (e.g. Sejong without logs). After the combination every station's offsets from the ITRF are compared with its own
-series (median ± 5 robust σ per component, at least 20 sessions; backtest on the IVS station series: 3σ flags 7 %, 4σ 3.7 %, 5σ 2.1 %, 6σ 1.5 % of station-sessions; an additional 3-formal-σ condition changed the rate by only 0.1 points and was dropped); a flagged station is left out of that session's
+series (residuals about a robust linear trend per component, so that a displacement since the ITRF does not flag all later sessions; median ± 5 robust σ, at least 20 sessions; backtest on the IVS station series: 3σ flags 7 %, 4σ 3.7 %, 5σ 2.1 %, 6σ 1.5 % of station-sessions; an additional 3-formal-σ condition changed the rate by only 0.1 points and was dropped); a flagged station is left out of that session's
 combination (`combine_sinex.STATION_CLIP`). The IVS combination and the ACs keep those values, so the difference is visible.
 Limits: the scale is the Helmert scale of the combined positions over the datum stations (not exactly the weighted mean of the AC scales when
 the station sets differ); γ is a single factor per type, not per baseline; not a combination of normal equations (option C: raw NEQs,

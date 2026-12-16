@@ -191,7 +191,7 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
         if len([s for s in sols]) >= MIN_ACS:
             data[code] = {"stations": stations, "x0": x0, "Rm": Rm, "sols": sols, "n": 3 * len(stations),
                           "mjd": float(np.median([d["epoch"] for d, _ in items])),
-                          "names": {c: next(d["names"].get(c, c) for d, _ in items if c in d["names"]) for c in stations},
+                          "names": {c: next((d["names"][c] for d, _ in items if c in d["names"]), c) for c in stations},
                           "domes": {c: next((d["domes"][c] for d, _ in items if d["domes"].get(c)), None) for c in stations}}
     stage1 = {k: v for k, v in stage1.items() if len(v) >= MIN_ACS}
     if not data:
@@ -283,7 +283,12 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
             worst.on = False
         b, N = _gls(sols, models, n)
         have = np.diag(N) > 0
-        st = [c for k, c in enumerate(dd["stations"]) if have[3 * k:3 * k + 3].all()]
+        # a station of ACo rests on at least MIN_ACS active ACs (after the AC and element outliers)
+        n_ac = np.zeros(n, int)
+        for s in sols:
+            if s.on:
+                n_ac[np.unique(s.idx)] += 1
+        st = [c for k, c in enumerate(dd["stations"]) if have[3 * k:3 * k + 3].all() and n_ac[3 * k:3 * k + 3].min() >= MIN_ACS]
         if len(st) < 3:
             return None
         el = np.concatenate([3 * dd["stations"].index(c) + np.arange(3) for c in st])
@@ -303,12 +308,15 @@ def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
     for code, res in done.items():
         if res:
             for a, c in enumerate(res[0]):
-                series.setdefault(c, []).append((code, res[1][3 * a:3 * a + 3], np.sqrt(np.diag(res[2])[3 * a:3 * a + 3])))
+                series.setdefault(c, []).append((code, res[1][3 * a:3 * a + 3], data[code]["mjd"]))
     flagged: dict[str, set] = {}
     for c, lst in series.items():
         if len(lst) < STATION_MIN:
             continue
-        v = np.array([x for _, x, _ in lst])
+        # about a robust linear trend per component: a displacement or velocity error since the ITRF
+        # (offsets growing in time) must not flag the station in all its later sessions
+        t = np.array([m for _, _, m in lst])
+        v = np.column_stack([trf._detrend(t, np.array([x[j] for _, x, _ in lst]), np.ones(len(lst))) for j in range(3)])
         med = np.median(v, axis=0)
         rsd = np.maximum(1.4826 * np.median(np.abs(v - med), axis=0), 1.0)
         bad = np.abs(v - med) > STATION_CLIP * rsd

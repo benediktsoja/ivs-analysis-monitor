@@ -298,6 +298,9 @@ def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
         if new.sum() < 3 or (new == use).all():
             break
         use = new
+    else:  # the last selection was not fitted yet
+        coef = np.linalg.lstsq(A[use] * np.sqrt(w[use])[:, None], v[use] * np.sqrt(w[use]), rcond=None)[0]
+        res = v - A @ coef
     return res
 
 

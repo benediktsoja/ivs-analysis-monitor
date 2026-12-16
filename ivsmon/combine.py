@@ -57,18 +57,27 @@ def fit_error_model(d, f, c) -> tuple[float, float]:
     d, f, c = d[ok], f[ok], c[ok]
     if d.size < 6:
         return 1.0, 0.0
-    keep = np.abs(d) <= 4 * max(_rstd(d), 1e-12)
-    d, f, c = d[keep], f[keep], c[keep]
     if d.size > MAX_FIT:  # a fixed subset: the likelihood grid needs memory and time in proportion
         sel = np.random.default_rng(0).choice(d.size, MAX_FIT, replace=False)
         d, f, c = d[sel], f[sel], c[sel]
+    # outliers on the normalised residual (formal errors can differ several-fold within a group): first
+    # with the formal errors as given, then with the fitted model
+    z = d / np.sqrt(f**2 + c)
+    keep = np.abs(z - np.median(z)) <= 4 * max(_rstd(z), 1e-12)
     ks = np.geomspace(K_MIN, K_MAX, 50)
-    mf = float(np.median(f))
-    ss = np.concatenate([[0.0], np.geomspace(0.02 * mf, 4 * max(float(np.std(d)), mf), 40)]) if d.size >= MIN_FIT else np.zeros(1)
-    var = (ks[:, None, None] * f[None, None, :]) ** 2 + ss[None, :, None] ** 2 + c[None, None, :]
-    nll = (np.log(var) + d[None, None, :] ** 2 / var).sum(axis=2)
-    a, b = np.unravel_index(np.argmin(nll), nll.shape)
-    return float(ks[a]), float(ss[b])
+    k, s = 1.0, 0.0
+    for _ in range(2):
+        dk, fk, ck = d[keep], f[keep], c[keep]
+        if dk.size < 6:
+            break
+        mf = float(np.median(fk))
+        ss = np.concatenate([[0.0], np.geomspace(0.02 * mf, 4 * max(float(np.std(dk)), mf), 40)]) if dk.size >= MIN_FIT else np.zeros(1)
+        var = (ks[:, None, None] * fk[None, None, :]) ** 2 + ss[None, :, None] ** 2 + ck[None, None, :]
+        nll = (np.log(var) + dk[None, None, :] ** 2 / var).sum(axis=2)
+        a, b = np.unravel_index(np.argmin(nll), nll.shape)
+        k, s = float(ks[a]), float(ss[b])
+        keep = np.abs(d) <= CLIP * np.sqrt((k * f) ** 2 + s**2 + c)
+    return k, s
 
 
 def _combine_session(x, f, models, prev_keep=None):

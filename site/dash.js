@@ -1187,7 +1187,7 @@
           if (sr.v[k] === null || !types.has(S.type[i]) || S.mjd[i] < w.priorFrom || S.mjd[i] >= w.now) continue;
           pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: sr.v[k], e: sr.e[k] });
         }
-        const a = assessBySystem(pts, w, data.params[p].unit, 1, h, coverage(data, "C04", p, h));
+        const a = assessBySystem(pts, w, data.params[p].unit, 1, h, coverage(data, "IVS", p, h));
         a.why.unshift(`${data.params[p].label}, ACo − IVS combined`);
         cells.push({ p, a, rec: pts.filter((q) => q.mjd >= w.from).map((q) => q.v) });
       }
@@ -1314,7 +1314,7 @@
         const s24 = data24.series.find((x) => x.ac === data24.combined_ac && x.ref === ref && x.param === "ut1"), S2 = data24.sessions;
         if (s24) for (let k = 0; k < s24.i.length; k++) {
           const i = s24.i[k];
-          if (s24.v[k] === null || S2.mjd[i] < w.priorFrom) continue;
+          if (s24.v[k] === null || S2.mjd[i] < Math.min(w.priorFrom, f.from)) continue;  // the reference tile uses the period
           pts24.push({ mjd: S2.mjd[i], code: S2.code[i], type: S2.type[i], v: s24.v[k], e: s24.e[k] });
         }
       }
@@ -1322,7 +1322,7 @@
       const rec = pts.filter((q) => q.mjd >= w.from);
       const rsd = (l) => { const m = median(l.map((q) => q.v)); return 1.4826 * median(l.map((q) => Math.abs(q.v - m))); };
             const w24 = { ...w, active: new Set(["legacy", "vgos"]) };
-      const a24 = assessBySystem(pts24, w24, "µs", 1, h0, w24.active);
+      const a24 = assessBySystem(pts24.filter((q) => q.mjd >= w.priorFrom), w24, "µs", 1, h0, w24.active);
       const rec24 = pts24.filter((q) => q.mjd >= w.from);
       const items = [
         { label: `Median UT1 vs ${ref === "C04" ? "C04" : "finals"}`, status: a.status,
@@ -1366,7 +1366,11 @@
       // Same selection and statistic as the IVS row of the EOP page (selected 24h types, the ribbon's period, WRMS),
       // so that the link leads to this number.
       const t24 = new Set(data24 ? data24.session_types : []);
-      const p24 = pts24.filter((q) => t24.has(q.type) && q.mjd >= f.from && q.mjd < f.to && q.e > 0);
+      let p24 = pts24.filter((q) => t24.has(q.type) && q.mjd >= f.from && q.mjd < f.to && q.e > 0);
+      if (f.clip && p24.length >= 5) {  // as the EOP page: 5 robust σ about the median
+        const m24 = median(p24.map((q) => q.v)), r24 = 1.4826 * median(p24.map((q) => Math.abs(q.v - m24)));
+        if (r24 > 0) p24 = p24.filter((q) => Math.abs(q.v - m24) <= 5 * r24);
+      }
       const st24 = summarize(p24.map((q) => q.v), p24.map((q) => q.e));
       items.push({ label: "For reference: IVS combined UT1 (24h)", status: "none", noIcon: true,
         value: st24 ? `${fmt(st24.wrms, 1)} µs` : "–", sub: `WRMS vs ${ref === "C04" ? "C04" : "finals"} of all 24h types (${[...t24].join("/") || "none"}), ${p24.length} sessions of the period`,

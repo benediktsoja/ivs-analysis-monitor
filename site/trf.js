@@ -516,7 +516,10 @@
       };
     }));
     const all = sel.flatMap(({ x, k }) => k.map((j) => x.sc[j]));
-    if (!all.length) { Plotly.purge("c-frame"); $("c-frame").textContent = "No solutions in this selection."; return; }
+    if (!all.length) {
+      for (const id of ["c-frame", "c-frame-diff"]) { Plotly.purge(id); $(id).textContent = "No solutions in this selection."; }
+      return;
+    }
     const m = median(all), half = Math.max(6 * rsd(all), 1e-3);
     const traces = sel.map(({ x, k, name }) => {
       const q = Math.max(0, trf.acs.findIndex((a) => a.key === x.ac));  // colour by AC, not by position in the selection

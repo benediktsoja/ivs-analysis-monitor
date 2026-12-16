@@ -24,7 +24,8 @@
     for (let i = 0; i < S.code.length; i++) {
       if (S.mjd[i] >= f.from && S.mjd[i] < f.to && types.has(S.type[i])) keep.add(i);
     }
-    const rows = ops.acs.filter((a) => acs.has(a.key)).map((a) => ({ ac: a, cells: [] }));
+    // AC order as everywhere (alphabetical, the combination last); ops.acs itself is indexed by the cells
+    const rows = ops.acs.filter((a) => acs.has(a.key)).sort((p, q) => window.IvsStats.acCompare(p.name, q.name)).map((a) => ({ ac: a, cells: [] }));
     const byIdx = new Map(rows.map((r) => [ops.acs.indexOf(r.ac), r]));
     for (let k = 0; k < C.i.length; k++) {
       const r = byIdx.get(C.a[k]);

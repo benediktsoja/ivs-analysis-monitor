@@ -184,3 +184,14 @@ def test_aco_baseline_errors_are_calibrated(ref):
         return 1.4826 * np.median(np.abs(z - np.median(z)))
     assert ratio("asi") > 1.4           # the AC's formal errors are optimistic
     assert ratio(cfg.check_ac) == pytest.approx(1.0, abs=0.25)
+
+
+def test_aco_without_station_names(ref):
+    """ACs that give no IVS 8-character names (free-text SITE/ID) must not break the combination."""
+    from ivsmon import combine, config
+    cfg = config.load()
+    s = sinex.read(DATA / "20260910-r41276_vie2025b.snx.gz")
+    rng = np.random.default_rng(2)
+    exts = [{**_fake_ac(s, ref, ac, rng), "names": {}} for ac in ["asi", "bkg", "dgfi", "gfz", "gsfc"]]
+    chk = combine.combine_extracts(cfg, exts, ref)
+    assert len(chk) == 1 and chk[0]["names"] == {c: c for c in chk[0]["codes"]}
