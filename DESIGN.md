@@ -172,7 +172,16 @@ Intensives (UT1 only, `combine_intensives`): the AC values relative to the sessi
 else finals with predictions) are combined with the same error model (at least 3 ACs, session types of the Intensive programmes) and put
 back on the reference at the median epoch; ACo is then an AC like the others in `intensives.residuals` (C04, finals, and for the newest sessions
 AC-relative rows; it is left out of the medians the ACs are compared with). Shown on the Intensive dashboard (tile "ACo UT1 vs ...") and
-the UT1 page. The station, baseline, scale and operations pages have no ACo: they need a SINEX combination (level 3) or delivery data.
+the UT1 page. The operations pages have no ACo (no deliveries).
+
+Stations, baselines, scale (`combine_extracts`, called by `trf.analyse` for every ITRF solution): per session each AC's SINEX solution
+is moved onto the ITRF (translation + rotation over its datum stations, `trf.prepare`; the scale stays the AC's), the east / north / up
+offsets of every station seen by at least 4 ACs are combined with the same error model (per AC, component and session type; 4σ clipping),
+and the result enters the normal analysis as the extract of an AC (method "combined", block-diagonal covariance). So ACo has station
+series, baseline repeatabilities and a Helmert scale per session like the ACs. Limits: no station-station correlations, so baseline formal
+errors are optimistic (the repeatability itself, a WRMS, is not affected); the scale is the Helmert scale of the combined positions over the
+datum stations, which with different station sets of the ACs is not exactly the weighted mean of the AC scales. Not a combination of normal
+equations (option C: raw NEQs, common a priori, variance-component estimation; not implemented).
 
 Checks (offline from the deployed eop.json, 2026): the error scale of ACo against C04 is 1.0 for the pole (R1 x pole median
 error 67 µas against the IVS combination's 34 µas × its own k of 1.7, which is the same). WRMS against C04 are close to the IVS

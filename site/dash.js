@@ -432,9 +432,7 @@
       // Delivery and combination columns do not apply to the combined solution itself, nor to ACo (EOP level only).
       const opc = ops && !comb && !chk ? opsCells(ops, ac, wO, f) : [];
       const cells = [...opc, ...eopCells(data, ac, w, f, h)];
-      if (chk) {
-        // no SINEX solution: the station columns do not apply
-      } else if (trf) {
+      if (trf) {
         // the combined row on the window of the IVS combined SINEX, as its KPI tiles
         const wS = comb ? wI : wT, cov = trfCoverage(trf, h);
         const sta = trf.pos.filter((s) => s.ac === ac.key).map((s) => ({
@@ -451,7 +449,7 @@
         } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u&range=1095"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?range=1095"));
       } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
       const overall = worst(cells.map((c) => c.status));
-      if (overall === "none" && (trf || chk)) { idle.push(ac.name); return null; }
+      if (overall === "none" && trf) { idle.push(ac.name); return null; }
       if (!chk) counts[overall] = (counts[overall] || 0) + 1;  // ACo is a check, not an AC to count
       const tr = document.createElement("tr");
       if (comb || chk) tr.className = "combined";
@@ -463,7 +461,7 @@
       tr.append(name, ov);
       if (ops && (comb || chk)) {
         const td = document.createElement("td");
-        td.colSpan = 4; td.className = "st-na"; td.textContent = chk ? "EOP combination (ACo)" : "combined solution";
+        td.colSpan = 4; td.className = "st-na"; td.textContent = chk ? "ACo combination" : "combined solution";
         tr.append(td);
       }
       // An AC that delivers nothing / stopped usually does so in several columns: adjacent cells with the same
@@ -477,11 +475,6 @@
         cell(td, cells[k]);
         tr.append(td);
         k += n;
-      }
-      if (chk && trf) {
-        const td = document.createElement("td");
-        td.colSpan = 2; td.className = "st-na"; td.textContent = "no SINEX";
-        tr.append(td);
       }
       return { tr, rank: RANK[overall], name: ac.name, comb: comb || chk };
     }).filter(Boolean);
@@ -563,7 +556,7 @@
       const blCell = blRep(trf, trf.bl.filter((b) => b.ac === ivs && b.bl.split("-").includes(s.st)), w, types, h, REP_T.sta, null);
       // Same station in the AC solutions: if most ACs flag it, it is the station, not an AC.
       const acFlags = [];
-      for (const p of trf.pos.filter((x) => x.st === s.st && x.ac !== ivs && f.acs.includes(x.ac))) {
+      for (const p of trf.pos.filter((x) => x.st === s.st && x.ac !== ivs && x.ac !== trf.check_ac && f.acs.includes(x.ac))) {
         const a = assessBySystem(trfPts(trf, p, "u", "su", w, types), w, "mm", 1, h);
         if (a.status !== "none") acFlags.push({ ac: p.ac, st: a.status });
       }

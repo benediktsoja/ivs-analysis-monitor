@@ -289,7 +289,41 @@ def _detrend(t: np.ndarray, v: np.ndarray, s: np.ndarray) -> np.ndarray:
     return res
 
 
+def prepare(d: dict, ref: ITRF):
+    """One solution on the ITRF: "invalid" (covariance with negative variances), or
+    (ok, r, datum, refx, aligned) with ok the usable stations, r their ITRF positions (None: not in the
+    ITRF), datum the datum stations kept, refx the reference positions and aligned = (positions, covariance)
+    after translation + rotation onto the ITRF, None when no consistent datum exists."""
+    x, C, codes = d["xyz"], d["cov"], d["codes"]
+    # A covariance with negative variances (an ill-conditioned solve) is not a solution.
+    try:
+        ev = np.linalg.eigvalsh(0.5 * (C + C.T)) if np.isfinite(C).all() else None
+    except np.linalg.LinAlgError:
+        ev = None
+    if ev is None or ev.min() < -1e-6 * max(ev.max(), 0):
+        return "invalid"
+    sig = np.sqrt(np.abs(np.diag(C))).reshape(-1, 3).max(axis=1)
+    ok = sig < SINGULAR * np.median(sig)  # stations without enough observations come out singular
+    r = [ref.at(c, d["epoch"], d["domes"].get(c)) if ok[i] else None for i, c in enumerate(codes)]
+    datum = [i for i, v in enumerate(r) if v is not None]
+    refx = np.array([v if v is not None else x[i] for i, v in enumerate(r)])
+    aligned = None
+    while len(datum) >= 3:
+        xa, Ca = align(x, C, refx, np.array(datum))
+        dev = np.linalg.norm(xa[datum] - refx[datum], axis=1)
+        med = np.median(dev)
+        limit = min(MAX_DATUM_DEV, max(0.02, med + 5 * 1.4826 * np.median(np.abs(dev - med))))
+        if dev.max() <= limit:
+            aligned = (xa, Ca)
+            break
+        datum.pop(int(np.argmax(dev)))  # drop the worst datum station and align again
+    return ok, r, datum, refx, aligned
+
+
 def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5, label: str = "ITRF") -> dict:
+    from . import combine
+    extracts = [d for d in extracts if d["ac"] != cfg.check_ac]
+    extracts = extracts + combine.combine_extracts(cfg, extracts, ref)  # ACo (station level)
     extracts = [d for d in extracts if cfg.session_type(d["session"]) and math.isfinite(d.get("epoch", float("nan")))]
     names: dict[str, str] = dict(ref.names)
     for d in extracts:
@@ -310,29 +344,12 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
     skipped = invalid = 0
     for d in extracts:
         x, C, codes = d["xyz"], d["cov"], d["codes"]
-        # A covariance with negative variances (an ill-conditioned solve) is not a solution.
-        try:
-            ev = np.linalg.eigvalsh(0.5 * (C + C.T)) if np.isfinite(C).all() else None
-        except np.linalg.LinAlgError:
-            ev = None
-        if ev is None or ev.min() < -1e-6 * max(ev.max(), 0):
-            invalid += 1
+        prep = prepare(d, ref)
+        if isinstance(prep, str):
+            if prep == "invalid":
+                invalid += 1
             continue
-        sig = np.sqrt(np.abs(np.diag(C))).reshape(-1, 3).max(axis=1)
-        ok = sig < SINGULAR * np.median(sig)  # stations without enough observations come out singular
-        r = [ref.at(c, d["epoch"], d["domes"].get(c)) if ok[i] else None for i, c in enumerate(codes)]
-        datum = [i for i, v in enumerate(r) if v is not None]
-        refx = np.array([v if v is not None else x[i] for i, v in enumerate(r)])
-        aligned = None
-        while len(datum) >= 3:
-            xa, Ca = align(x, C, refx, np.array(datum))
-            dev = np.linalg.norm(xa[datum] - refx[datum], axis=1)
-            med = np.median(dev)
-            limit = min(MAX_DATUM_DEV, max(0.02, med + 5 * 1.4826 * np.median(np.abs(dev - med))))
-            if dev.max() <= limit:
-                aligned = (xa, Ca)
-                break
-            datum.pop(int(np.argmax(dev)))  # drop the worst datum station and align again
+        ok, r, datum, refx, aligned = prep
         if aligned:
             xa, Ca = aligned
             if len(datum) >= MIN_HELMERT:
@@ -420,11 +437,13 @@ def analyse(cfg: Config, extracts: list[dict], ref: ITRF, min_sessions: int = 5,
                 X, Y, Z = x
                 llh[c] = [round(float(np.degrees(np.arctan2(Z, np.hypot(X, Y)))), 2), round(float(np.degrees(np.arctan2(Y, X))), 2),
                           names.get(c, c)]
-    acs = sorted({d["ac"] for d in extracts}, key=lambda a: (a == cfg.combined_ac, a))
+    acs = sorted({d["ac"] for d in extracts}, key=lambda a: (a == cfg.combined_ac, a == cfg.check_ac, a))
     return {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "acs": [{"key": a, "name": cfg.analysis_centres.get(a, a.upper()), "role": cfg.ac_roles.get(a, "")} for a in acs],
+        "acs": [{"key": a, "name": "ACo" if a == cfg.check_ac else cfg.analysis_centres.get(a, a.upper()),
+                 "role": "check" if a == cfg.check_ac else cfg.ac_roles.get(a, "")} for a in acs],
         "combined_ac": cfg.combined_ac,
+        "check_ac": cfg.check_ac,
         "reference": f"{label} (NNT/NNR)",
         "itrf": label,
         "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in scode)],

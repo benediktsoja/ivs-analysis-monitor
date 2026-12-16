@@ -194,8 +194,8 @@
     for (const a of allAcs) {
       let views = [in24.has(a.key) ? V24 : "", inInt.has(a.key) ? VINT : ""].join(" ").trim();
       if (a.key === data.combined_ac) views = views.replace(/\bops\b/, "").replace(/\s+/g, " ").trim();  // no operations cells for the combination
-      // ACo exists on the EOP pages and dashboards of the 24h sessions and the Intensives (EOP level only: no operations, SINEX or station pages)
-      chip($("f-acs"), a.key, a.name, acs.includes(a.key), a.key === data.check_ac ? "chip-chk" : "", a.key === data.check_ac ? ["dash eop", inInt.has(a.key) ? "idash int" : ""].join(" ").trim() : views);
+      // ACo exists on the EOP pages and dashboards of the 24h sessions and the Intensives (no operations pages)
+      chip($("f-acs"), a.key, a.name, acs.includes(a.key), a.key === data.check_ac ? "chip-chk" : "", a.key === data.check_ac ? ["dash eop sta bl scale", inInt.has(a.key) ? "idash int" : ""].join(" ").trim() : views);
     }
     // "all / none" toggles the chips visible in the current view only.
     const allNone = (container) => {

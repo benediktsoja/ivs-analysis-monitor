@@ -84,3 +84,32 @@ def test_itrf_files_found_by_name(tmp_path):
     hits = [n for n in ("ITRF2020-u2025_VLBI.SSC.txt", "ITRF2020-u2025-psd-vlbi.snx", "ITRF2020-u2025_DORIS.SSC.txt",
                         "ITRF2020-u2025-psd-gnss.snx", "ITRF2020-u2025_SLR.SSC.txt") if rx.search(n)]
     assert hits == ["ITRF2020-u2025_VLBI.SSC.txt", "ITRF2020-u2025-psd-vlbi.snx"]
+
+
+def _fake_ac(s, ref, ac, rng, scale_ppb=0.0, noise=0.003):
+    """An AC solution of the real VIE session: ITRF positions + noise, scaled by `scale_ppb`."""
+    xyz = np.array([ref.at(c, s.epoch_mjd, s.domes.get(c)) for c in s.codes])
+    xyz = xyz * (1 + scale_ppb * 1e-9) + rng.normal(0, noise, xyz.shape)
+    cov = np.diag(np.full(3 * len(s.codes), (noise * 1.5) ** 2))
+    return {"ac": ac, "session": "r41276", "date": "20260910", "version": "", "file": "", "method": "estimate",
+            "epoch": s.epoch_mjd, "codes": s.codes, "names": {c: c for c in s.codes}, "domes": s.domes,
+            "xyz": xyz, "apriori": xyz.copy(), "cov": cov, "stats": {}}
+
+
+def test_aco_station_combination_and_scale(ref):
+    from ivsmon import combine, config
+    cfg = config.load()
+    s = sinex.read(DATA / "20260910-r41276_vie2025b.snx.gz")
+    rng = np.random.default_rng(5)
+    exts = [_fake_ac(s, ref, ac, rng, scale_ppb=sc) for ac, sc in
+            zip(["asi", "bkg", "dgfi", "gfz", "gsfc", "usno"], [0, 1, -1, 0, 0.5, 60])]  # USNO: +60 ppb outlier
+    chk = combine.combine_extracts(cfg, exts, ref)
+    assert len(chk) == 1 and chk[0]["ac"] == cfg.check_ac and len(chk[0]["codes"]) == len(s.codes)
+    # the scale of the combination (Helmert over the datum stations) follows the six ACs, not the outlier
+    prep = trf.prepare(chk[0], ref)
+    ok, r, datum, refx, aligned = prep
+    hp, _ = trf.helmert(chk[0]["xyz"], chk[0]["cov"], refx, datum)
+    assert abs(hp[6]) < 10                     # ppb: the +60 ppb AC is clipped / outweighed
+    full = trf.analyse(cfg, exts, ref, min_sessions=1)
+    assert any(a["key"] == cfg.check_ac for a in full["acs"]) and full["check_ac"] == cfg.check_ac
+    assert any(f["ac"] == cfg.check_ac for f in full["frame"])

@@ -252,3 +252,79 @@ def combine_intensives(records: list, cfg: Config, c04, refs: dict, pred=None) -
         out.append(EopRecord(cfg.check_ac, code, mjd[code], {"ut1": base + m / TO_DISPLAY},
                              {"ut1": sw * gamma[cfg.intensive_type(code)] / TO_DISPLAY}))
     return out
+
+
+def combine_extracts(cfg: Config, extracts: list[dict], ref) -> list[dict]:
+    """ACo of the SINEX solutions (station level), as extracts of the pseudo-AC ``cfg.check_ac`` that the
+    station / baseline / scale analysis treats like any other AC.
+
+    Per session, each AC solution (minimum-datum NEQ solution or the AC's estimate) is moved onto the ITRF
+    with translation + rotation over its datum stations (``trf.prepare``; the scale stays the AC's). Per
+    station the east / north / up offsets from the ITRF position are combined like the EOP parameters
+    (same error model per AC, component and session type, 4σ clipping). Stations need at least ``MIN_ACS``
+    ACs. The covariance is block-diagonal (no station–station correlation), so baseline errors are formal
+    errors of independent stations; the scale of the combined positions is what the Helmert fit over the
+    datum stations sees, i.e. the error-model weighted scale of the ACs. Not combined: the IVS combination
+    and ACo itself."""
+    from . import trf
+    from .parsers.itrf import _enu_matrix
+    skip = (cfg.combined_ac, cfg.check_ac)
+    by_session: dict[str, list] = {}
+    for d in extracts:
+        if d["ac"] in skip or not cfg.session_type(d["session"]) or not np.isfinite(d.get("epoch", np.nan)):
+            continue
+        prep = trf.prepare(d, ref)
+        if isinstance(prep, str) or prep[4] is None:
+            continue
+        by_session.setdefault(d["session"], []).append((d, prep))
+    sess: dict[tuple, list[Residual]] = {}
+    meta: dict[str, dict] = {}
+    for code, items in by_session.items():
+        if len(items) < MIN_ACS:
+            continue
+        at: dict[str, list] = {}
+        for d, (ok, r, datum, refx, (xa, Ca)) in items:
+            for i, c in enumerate(d["codes"]):
+                if not ok[i] or r[i] is None or np.linalg.norm(xa[i] - refx[i]) > trf.MAX_DEV:
+                    continue
+                R = _enu_matrix(refx[i])
+                denu = R @ (xa[i] - refx[i]) * 1e3
+                senu = np.sqrt(np.abs(np.diag(R @ Ca[3 * i:3 * i + 3, 3 * i:3 * i + 3] @ R.T))) * 1e3
+                at.setdefault(c, []).append((d, refx[i], denu, senu))
+        mjd = float(np.median([d["epoch"] for d, _ in items]))
+        meta[code] = {"codes": {}, "mjd": mjd, "names": {}, "domes": {}, "n": len(items)}
+        for c, lst in at.items():
+            if len(lst) < MIN_ACS:
+                continue
+            meta[code]["codes"][c] = lst[0][1]
+            for d, _, _, _ in lst:
+                meta[code]["names"].update({c: d["names"].get(c, c)})
+                if d["domes"].get(c):
+                    meta[code]["domes"][c] = d["domes"][c]
+            for k, comp in enumerate("enu"):
+                sess[(f"{code}|{c}", comp)] = [
+                    Residual(d["ac"], "ITRF", comp, code, d["epoch"], float(denu[k]), float(senu[k]), float(senu[k]))
+                    for d, _, denu, senu in lst if np.isfinite(senu[k]) and senu[k] > 0]
+    sess = {k: v for k, v in sess.items() if len(v) >= MIN_ACS}
+    if not sess:
+        return []
+    res = _solve(sess, lambda s: cfg.session_type(s.split("|")[0]), MIN_ACS)
+    out = []
+    for code, m in meta.items():
+        codes = [c for c in m["codes"] if all((f"{code}|{c}", comp) in res for comp in "enu")]
+        if len(codes) < 3:
+            continue
+        xyz, cov = [], np.zeros((3 * len(codes), 3 * len(codes)))
+        for n, c in enumerate(codes):
+            x0 = m["codes"][c]
+            R = _enu_matrix(x0)
+            dv = np.array([res[(f"{code}|{c}", comp)][0] for comp in "enu"])
+            sg = np.array([res[(f"{code}|{c}", comp)][1] for comp in "enu"])
+            xyz.append(x0 + R.T @ (dv / 1e3))
+            cov[3 * n:3 * n + 3, 3 * n:3 * n + 3] = R.T @ np.diag((sg / 1e3) ** 2) @ R
+        xyz = np.array(xyz)
+        out.append({"ac": cfg.check_ac, "session": code, "date": "", "version": "", "file": "", "method": "combined",
+                    "epoch": m["mjd"], "codes": codes, "names": {c: m["names"][c] for c in codes},
+                    "domes": {c: m["domes"][c] for c in codes if c in m["domes"]},
+                    "xyz": xyz, "apriori": xyz.copy(), "cov": cov, "stats": {}})
+    return out

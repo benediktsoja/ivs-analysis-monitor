@@ -178,7 +178,7 @@
       const keys = [window.IvsStats.acKey(a.name), rs.length, rs.reduce((p, r) => p + r.u.n, 0),
         ...["e", "n", "u"].map((c) => median(rs.map((r) => r[c].wrms))), d3, k, fu, fu * k];
       return {
-        ac: a.key, combined: a.key === trf.combined_ac, keys,
+        ac: a.key, combined: a.key === trf.combined_ac || a.key === trf.check_ac, keys,
         cells: [a.name, String(keys[1]), String(keys[2]), ...keys.slice(3, 7).map((x) => h.fmt(x, 1)),
           h.fmt(k, 2), h.fmt(fu, 1), h.fmt(fu * k, 1)],
         tips: [, , , , , , , `E ×${h.fmt(kc.e, 2)} · N ×${h.fmt(kc.n, 2)} · U ×${h.fmt(kc.u, 2)}`],
@@ -317,7 +317,7 @@
         keys.push(rep, p.length);
         cells.push(h.fmt(rep, 1), String(p.length));
       }
-      return { ac: a.key, combined: a.key === trf.combined_ac, keys, cells, cls };
+      return { ac: a.key, combined: a.key === trf.combined_ac || a.key === trf.check_ac, keys, cells, cls };
     }));
 
     const count = (a) => systems.reduce((n, sys) => n + per.get(a.key)[sys.key].length, 0);
