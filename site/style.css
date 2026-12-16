@@ -185,6 +185,9 @@ footer { padding: 16px 24px 32px; color: var(--muted); font-size: 12px; }
   background: var(--surface); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
 .theme-btn:hover { color: var(--ink); }
 #generated.flag { color: var(--critical); font-weight: 600; }
+.health-banner { border-bottom: 2px solid var(--critical); font-weight: 400; }
+.health-banner b { font-weight: 600; }
+.health-banner ul { margin: 2px 0 0; padding-left: 18px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 6px 0 12px; }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
 .kpi.link { cursor: pointer; }

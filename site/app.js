@@ -749,25 +749,59 @@
     });
   }
 
+  // "Data fetched <date> (<n> h ago); built <date>" plus the problems found in data/health.json (written by
+  // the build) judged against the current time: last successful fetch run older than 2 days, a source that
+  // keeps failing, or one without new data for much longer than its own cadence. Returns the problems.
+  function showFreshness(gen, d, health) {
+    const stamp = (iso) => iso.slice(0, 16).replace("T", " ") + " UTC";
+    const ago = (iso) => {
+      const h = (Date.now() - Date.parse(iso)) / 3600e3;
+      return h < 72 ? `${Math.max(0, Math.round(h))} h ago` : `${Math.round(h / 24)} days ago`;
+    };
+    const f = health && health.fetch;
+    const fetched = (f && f.time) || (d.fetched && d.fetched.time);
+    const built = d.generated || (health && health.generated);
+    const failedNow = (f ? f.failed : d.fetched && d.fetched.failed) || [];
+    gen.textContent = fetched ? `data fetched ${stamp(fetched)} (${ago(fetched)}); built ${stamp(built)}` : `updated ${stamp(built)}`;
+    gen.title = "Click to fetch new data now" + (failedNow.length ? ` · not reached in the last fetch: ${failedNow.join(", ")}` : "");
+    const th = (health && health.thresholds) || { fetch_max_age_h: 48, fail_streak_warn: 3 };
+    const probs = [];
+    const lastOk = (f && f.last_ok) || fetched;
+    if (d.demo) { /* synthetic preview: nothing to monitor */ }
+    else if (!lastOk) probs.push("no record of a data fetch");
+    else if ((Date.now() - Date.parse(lastOk)) / 3600e3 > th.fetch_max_age_h)
+      probs.push(`last successful fetch run ${ago(lastOk)} (the daily update has not run or failed)`);
+    for (const [name, s] of d.demo ? [] : Object.entries((health && health.sources) || {})) {
+      if (s.fail_streak >= th.fail_streak_warn) probs.push(`${name}: not reachable in the last ${s.fail_streak} runs${s.error ? " (" + s.error + ")" : ""}`);
+      else if (s.stale_after_days && s.last_new && (Date.now() - Date.parse(s.last_new)) / 86400e3 > s.stale_after_days)
+        probs.push(`${name}: no new data since ${s.last_new.slice(0, 10)}, much longer than usual`);
+    }
+    const banner = $("health-banner");
+    banner.hidden = !probs.length;
+    if (probs.length) {
+      banner.replaceChildren();
+      const b = document.createElement("b");
+      b.textContent = "Data may be out of date. ";
+      banner.append(b, "The update pipeline reports:");
+      const ul = document.createElement("ul");
+      for (const t of probs) { const li = document.createElement("li"); li.textContent = t; ul.append(li); }
+      banner.append(ul);
+    }
+    gen.classList.toggle("flag", probs.length > 0 || failedNow.length > 0);
+    return probs;
+  }
+
   const load = (url) => fetch(url, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(url + ": " + r.status); return r.json(); });
 
   Promise.all([load("data/eop.json"), load("data/ops.json").catch(() => null), load("data/eopi.json").catch(() => null),
-               load("data/itrf.json").catch(() => null)])
-    .then(([d, o, i, t]) => {
+               load("data/itrf.json").catch(() => null), load("data/health.json").catch(() => null)])
+    .then(([d, o, i, t, health]) => {
       data = d; ops = o; eopi = i;
       if (t && t.solutions && t.solutions.length) itrfs = t;
-      // Time of the last data fetch (daily runs); the build time only when no fetch record exists.
-      const stamp = (iso) => iso.slice(0, 16).replace("T", " ") + " UTC";
-      const fetched = d.fetched && d.fetched.time;
+      // Freshness line (every page) and, when the pipeline looks stale or broken, a warning banner.
       const gen = $("generated");
-      gen.textContent = fetched ? "data fetched " + stamp(fetched) : "updated " + stamp(d.generated);
-      gen.title = `Click to fetch new data now · site built ${stamp(d.generated)}` + (d.fetched && d.fetched.failed.length ? ` · sources not reached: ${d.fetched.failed.join(", ")}` : "");
+      showFreshness(gen, d, health);
       initSync(gen);
-      const ageH = fetched ? (Date.now() - Date.parse(fetched)) / 3600e3 : 0;
-      if (ageH > 36 || (d.fetched && d.fetched.failed.length)) {
-        gen.classList.add("flag");
-        gen.textContent += ageH > 36 ? ` (! ${Math.round(ageH / 24)} days ago)` : " (! some sources not reached)";
-      }
       $("demo-banner").hidden = !d.demo;
       buildControls(readHash());
       render();

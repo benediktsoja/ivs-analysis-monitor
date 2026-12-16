@@ -256,3 +256,14 @@ of a type) use `countStatus`: check when k of n would occur in fewer than 2.5 % 
 earlier rate (binomial tail), problem below 0.5 %. The backtest scripts are not part of the
 repository; rerun them after changing a rule (load the site with truncated data, count the
 `st-*` classes per table column).
+
+## Pipeline health
+
+`ivsmon fetch` records per source (data/raw/fetched.json, kept in the Actions cache) the last success, the last time
+new data arrived, the failure streak and the dates of recent new-data events; `build` turns this into
+`site/data/health.json` (`ivsmon/health.py`). The page shows "data fetched … (n h ago); built …" on every view and a
+warning banner when the last successful fetch run is older than 48 h, a source failed in 3 runs in a row, or a source
+has had no new data for much longer than its own cadence (max of 7 days, 6x the median gap and 2x the largest gap of its
+last 30 events; needs 5 events; `itrf*` and `ivscc_stations` are exempt; `stale_days: N` in a source overrides, 0 disables).
+The `notify` job of the workflow keeps one issue "Pipeline failure" (needs `issues: write`, which the job requests) open
+while a scheduled/manual run fails, partly fails or the health check warns, and closes it after the next clean run.

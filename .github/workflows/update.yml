@@ -19,6 +19,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 190
+    outputs:  # read by the `notify` job
+      fetch: ${{ steps.fetch.outcome }}
+      health: ${{ steps.health.outputs.status }}
+      problems: ${{ steps.health.outputs.problems }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,6 +55,10 @@ jobs:
           key: raw-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Build site data
         run: python -m ivsmon build
+      - name: Pipeline health summary
+        id: health
+        if: always()
+        run: python -m ivsmon health-summary
       - name: Version the static assets
         # browsers cache JS/CSS; tag the URLs with the commit so a deploy never mixes old and new files
         run: sed -i -E 's/(src|href)="([a-z]+\.(js|css))"/\1="\2?v=${{ github.sha }}"/g' site/index.html
@@ -70,3 +78,48 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # One GitHub issue "Pipeline failure": opened (or its text updated) while a scheduled/manual run
+  # fails, partly fails or the health check finds a stale source; closed again by the next clean run.
+  notify:
+    needs: [build, deploy]
+    if: always() && github.event_name != 'push' && needs.build.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FETCH: ${{ needs.build.outputs.fetch }}
+      HEALTH: ${{ needs.build.outputs.health }}
+      PROBLEMS: ${{ needs.build.outputs.problems }}
+      BUILD: ${{ needs.build.result }}
+      DEPLOY: ${{ needs.deploy.result }}
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          set -eu
+          number=$(gh api --paginate "repos/$REPO/issues?state=open&per_page=100" \
+            --jq '.[] | select(.title == "Pipeline failure" and (.pull_request | not)) | .number' | head -n1)
+          if [ "$FETCH" = success ] && [ "$HEALTH" = ok ] && [ "$BUILD" = success ] && [ "$DEPLOY" = success ]; then
+            if [ -n "$number" ]; then
+              gh api -X POST "repos/$REPO/issues/$number/comments" -f body="Resolved: the run $RUN_URL completed without problems."
+              gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed -f state_reason=completed
+            fi
+            exit 0
+          fi
+          body="Latest run: $RUN_URL
+
+          - fetch step: ${FETCH:-n/a}
+          - build job: $BUILD, deploy job: $DEPLOY
+          - health check: ${HEALTH:-n/a}
+          - details: ${PROBLEMS:-see the run log}
+
+          The issue closes itself after the next clean run."
+          body=$(printf '%s\n' "$body" | sed 's/^ *//')
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$number" -f body="$body"
+          else
+            gh api -X POST "repos/$REPO/issues" -f title="Pipeline failure" -f body="$body"
+          fi

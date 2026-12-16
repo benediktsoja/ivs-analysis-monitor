@@ -1,8 +1,9 @@
-"""Command line: `python -m ivsmon {fetch,build,demo}`."""
+"""Command line: `python -m ivsmon {fetch,build,demo,health-summary}`."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import re
 import sys
@@ -17,14 +18,16 @@ from .config import ROOT
 def cmd_fetch(cfg, args) -> int:
     from .fetch import mirror
 
-    failed = []
+    failed, results = [], {}
     for name, src in cfg.sources.items():
         try:
             changed = mirror(name, src, args.data)
             logging.info("%s: %d new/changed files", name, len(changed))
+            results[name] = (len(changed), None)
         except Exception as exc:  # keep going: one unreachable source must not stop the rest
             logging.error("%s: %s", name, exc)
             failed.append(name)
+            results[name] = (0, str(exc)[:200])
     try:  # analysis reports of the 24h sessions (needs the ivscc_24h master pages above)
         from . import reports
         reports.fetch(cfg, args.data, float(cfg.reports.get("budget_minutes", 20)), float(cfg.reports.get("delay", 0.5)))
@@ -44,11 +47,15 @@ def cmd_fetch(cfg, args) -> int:
             logging.error("trf: %s", exc)
             failed.append("sinex")
     # When the mirror was last refreshed (shown on the site, so a missed update is visible).
-    import json
-    from datetime import datetime, timezone
     args.data.mkdir(parents=True, exist_ok=True)
-    (args.data / "fetched.json").write_text(json.dumps(
-        {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "failed": failed}))
+    from . import health
+    path = args.data / "fetched.json"
+    try:
+        prev = json.loads(path.read_text())
+    except (OSError, ValueError):
+        prev = None
+    extra = [f for f in failed if f not in cfg.sources]
+    path.write_text(json.dumps(health.record(prev, results, extra), indent=1))
     sources_failed = [f for f in failed if f in cfg.sources]
     return 1 if cfg.sources and len(sources_failed) >= len(cfg.sources) else 0
 
@@ -165,8 +172,8 @@ def cmd_build(cfg, args) -> int:
     data = eop.payload(rows, cfg)
     fetched = args.data / "fetched.json"
     if fetched.exists():
-        import json
-        data["fetched"] = json.loads(fetched.read_text())
+        f = json.loads(fetched.read_text())
+        data["fetched"] = {"time": f.get("time"), "failed": f.get("failed", [])}
     path = eop.write_json(data, args.out, "eop.json")
     logging.info("wrote %s (%d records from %d files, %d residuals)", path, len(records), len(files), len(rows))
 
@@ -202,6 +209,17 @@ def cmd_build(cfg, args) -> int:
         path = eop.write_json(evo, args.out, sol["evolution"])
         logging.info("wrote %s (%d windows from %s)", path, len(evo.get("ends", [])), evo.get("ends", ["–"])[0])
     _write_itrf_manifest(solutions, args.out)
+
+    from . import health  # health of the pipeline (freshness banner of the site)
+    try:
+        fetched_state = json.loads(fetched.read_text()) if fetched.exists() else None
+    except (OSError, ValueError):
+        fetched_state = None
+    info = {"eop_records": len(records), "eop_residuals": len(rows), "eopi_solutions": len(irecs), "eoxy_files": len(files),
+            "eop_latest_mjd": max((float(r.mjd) for r in records), default=None)}
+    info["eopi_latest_mjd"] = max((float(r.mjd) for r in irecs if getattr(r, "mjd", None) is not None), default=None)
+    path = health.write(health.build(fetched_state, cfg.sources, data_info=info), args.out)
+    logging.info("wrote %s", path)
     return 0
 
 
@@ -295,6 +313,18 @@ def cmd_demo(cfg, args) -> int:
     return 0
 
 
+def cmd_health_summary(cfg, args) -> int:
+    """Print the health of the last run for the workflow (written to $GITHUB_OUTPUT when set)."""
+    from . import health
+    status, problems = health.summary(args.out / "health.json")
+    print(f"status={status}\nproblems={problems}")
+    import os
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"status={status}\nproblems={problems}\n")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="ivsmon")
     parser.add_argument("--config", type=Path, default=config_mod.DEFAULT_CONFIG)
@@ -303,11 +333,11 @@ def main(argv=None) -> int:
     parser.add_argument("--skip-trf", action="store_true", help="fetch: skip the SINEX files")
     parser.add_argument("--trf-since", help="fetch: only SINEX files from this date (YYYY-MM-DD)")
     parser.add_argument("--trf-budget", type=float, help="fetch: SINEX time budget in seconds")
-    parser.add_argument("command", choices=["fetch", "build", "demo"])
+    parser.add_argument("command", choices=["fetch", "build", "demo", "health-summary"])
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     cfg = config_mod.load(args.config)
-    return {"fetch": cmd_fetch, "build": cmd_build, "demo": cmd_demo}[args.command](cfg, args)
+    return {"fetch": cmd_fetch, "build": cmd_build, "demo": cmd_demo, "health-summary": cmd_health_summary}[args.command](cfg, args)
 
 
 if __name__ == "__main__":
