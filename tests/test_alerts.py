@@ -20,3 +20,14 @@ def test_merge_replaces_same_date_and_sorts(tmp_path):
     assert h["snapshots"][1]["bad"] == {}
     alerts.save(h, tmp_path / "h.json")
     assert alerts.load(tmp_path / "h.json") == h
+
+
+def test_stopped_ac_stays_a_problem():
+    cells = [
+        {"table": "dash-acs", "row": "OPA", "column": "Delivery", "status": "none", "text": "none"},
+        {"table": "dash-acs", "row": "OPA", "column": "x pole", "status": "none", "text": "stopped 2025-12"},
+        {"table": "dash-acs", "row": "OPA", "column": "Stations Up", "status": "good", "text": "14.6 mm ×1.13"},
+        {"table": "dash-sta", "row": "X", "column": "Up", "status": "none", "text": "none"},  # not an AC table
+        {"table": "dash-acs", "row": "ACo", "column": "Delivery", "status": "none", "text": "–"},
+    ]
+    assert alerts.problems(cells) == {"dash-acs|OPA": ["Delivery: none", "x pole: stopped 2025-12"]}

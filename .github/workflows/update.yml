@@ -79,6 +79,8 @@ jobs:
         run: |
           mkdir -p data/alerts
           H=data/alerts/alerts-history.json
+          # a backfill recomputes the history from scratch with the current rules
+          if [ "$BACKFILL" = "true" ]; then rm -f $H; fi
           [ -s $H ] || curl -fsS -o $H https://benediktsoja.github.io/ivs-analysis-monitor/data/alerts-history.json || rm -f $H
           if [ "${{ github.event_name }}" != "push" ]; then
             (cd tools && npm install --no-audit --no-fund && npx playwright install --with-deps chromium)

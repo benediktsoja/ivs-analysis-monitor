@@ -273,7 +273,9 @@ while a scheduled/manual run fails, partly fails or the health check warns, and 
 `tools/backtest.js` loads the real site headless (Playwright) with the clock set and `data/*.json` cut at a date (with the
 lags of the calibration above) and reads every dashboard status cell, so the browser code stays the only place where the
 rules live (see `tools/README.md`). The daily workflow runs it on the current data and `ivsmon/alerts.py` appends the
-rows with a problem cell (`st-bad`; analysis centres, stations, session types, Intensive programmes; not single sessions)
+rows with a problem cell (`st-bad`; analysis centres, stations, session types, Intensive programmes; not single sessions);
+an AC that has stopped delivering (cells "none" / "stopped …", which the dashboard no longer grades once its earlier deliveries are
+less than half of the two years before) stays an alert while it is silent
 to `alerts-history.json`. The Alerts tab (`site/alerts.js`) lists a row as an alert once it has had a problem in every
 snapshot for 7 days, younger ones as pending, plus recently resolved alerts and a 26-week timeline. The tab is the only
 delivery channel. The history of the last half year is a weekly backtest (about 4 minutes), started once with the

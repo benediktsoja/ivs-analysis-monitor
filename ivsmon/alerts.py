@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,13 +21,23 @@ EXCLUDED_TABLES = {"dash-ses", "idash-ses"}
 VERSION = 1
 
 
+# AC tables: an AC that stopped delivering shows "none" / "stopped ..." (status none, not problem) once the dashboard
+# no longer compares it with its earlier deliveries; it stays an alert for as long as it is silent.
+AC_TABLES = {"dash-acs", "idash-acs"}
+STOPPED = re.compile(r"(stopped|none)\b")
+
+
 def problems(cells: list[dict]) -> dict[str, list[str]]:
-    """{"table|row": ["column: text", ...]} for the rows with at least one problem cell."""
+    """{"table|row": ["column: text", ...]} for the rows with at least one problem cell (st-bad), or, in the
+    AC tables, a "stopped" / "none" cell."""
     out: dict[str, list[str]] = {}
     for c in cells:
-        if c.get("status") != "bad" or c["table"] in EXCLUDED_TABLES:
+        if c["table"] in EXCLUDED_TABLES:
             continue
-        out.setdefault(f"{c['table']}|{c['row']}", []).append(f"{c['column']}: {c['text']}")
+        bad = c.get("status") == "bad"
+        stopped = c.get("status") == "none" and c["table"] in AC_TABLES and bool(STOPPED.match(c.get("text") or ""))
+        if bad or stopped:
+            out.setdefault(f"{c['table']}|{c['row']}", []).append(f"{c['column']}: {c['text']}")
     return out
 
 
