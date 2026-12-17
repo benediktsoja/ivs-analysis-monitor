@@ -147,7 +147,12 @@
       const role = window.IvsStats.roleOf(value);
       if (role) inp.setAttribute("aria-label", `${label}, ${role} IVS Analysis Center`);
     }
-    if (container.id === "f-acs" && value === (data && data.combined_ac)) lab.classList.add("chip-ivs");
+    if (container.id === "f-acs" && value === (data && data.combined_ac)) {
+      lab.classList.add("chip-ivs");
+      lab.title = "IVS combination: the official combined solution of the Analysis Centers, produced by the IVS Combination Center";
+    }
+    if (container.id === "f-acs" && value === (data && data.check_ac))
+      lab.title = "ACo: independent check combination of the Analysis Center solutions, computed on this site (not an IVS product)";
     container.append(lab);
   }
 
