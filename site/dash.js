@@ -111,7 +111,7 @@
         const day = h.mjdToDate(x.a.stale).toISOString().slice(0, 10);
         // Stopped within ~4 months before the window: flag; stopped long ago: just say so.
         x.a = x.a.stale >= w.from - 120
-          ? { status: "warn", ratio: Infinity, text: `none since ${day.slice(8)}.${day.slice(5, 7)}.`,
+          ? { status: "warn", ratio: Infinity, since: x.a.stale, text: `none since ${day.slice(8)}.${day.slice(5, 7)}.`,
               why: [`no recent ${x.sys.name} session, last one ${day}, while other ACs delivered`] }
           : { status: "none", text: `stopped ${day.slice(0, 7)}`, why: [`no ${x.sys.name} session since ${day}`] };
       }
@@ -121,7 +121,7 @@
     const top = judged.reduce((p, q) => (RANK[q.a.status] > RANK[p.a.status] || (q.a.status === p.a.status && (q.a.ratio || 0) > (p.a.ratio || 0)) ? q : p));
     const short = (sys) => (sys.key === "vgos" ? "VGOS" : "S/X");
     return {
-      status: top.a.status, ratio: top.a.ratio, lastZ: top.a.lastZ, wrms: top.a.wrms,
+      status: top.a.status, ratio: top.a.ratio, since: top.a.since, lastZ: top.a.lastZ, wrms: top.a.wrms,
       text: top.a.text, parts, top: top.a,
       reason: top.a.reason ? `${parts.length > 1 ? short(top.sys) + ": " : ""}${top.a.reason}` : top.a.text,
       why: parts.flatMap((x) => [`${x.sys.name}:`, ...x.a.why.map((l) => "  " + l)]),
@@ -464,11 +464,18 @@
       if (!comb && Number.isFinite(lastAc) && lastAc < wS.from && lastAll > lastAc + 3) {
         const day = h.mjdToDate(lastAc).toISOString().slice(0, 10);
         const st = lastAc >= wS.from - 120 ? "warn" : "none";
-        const c = { status: st, text: st === "warn" ? `none since ${day.slice(8)}.${day.slice(5, 7)}.` : `stopped ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
+        const c = { status: st, since: lastAc, text: st === "warn" ? `none since ${day.slice(8)}.${day.slice(5, 7)}.` : `stopped ${day.slice(0, 7)}`, why: [`no SINEX solution since ${day}, while other ACs delivered`] };
         cells.push(c, { ...c });
         detail.stopped = day;
       } else cells.push(trfCell(sta, "stations (Up)", "#sta?comp=u"), blRep(trf, blSeries, wS, types, h, REP_T.ac, "#bl?"));
     } else cells.push({ status: "none", text: "…", why: ["loading station data"] }, { status: "none", text: "…", why: ["loading station data"] });
+    // One "none since" date for the whole row: the AC's last delivery in any of its series (the columns differ by days only
+    // because each series has its own last session)
+    const late = cells.filter((c) => c.status === "warn" && Number.isFinite(c.since));
+    if (late.length > 1) {
+      const m = Math.max(...late.map((c) => c.since)), day = h.mjdToDate(m).toISOString().slice(0, 10);
+      for (const c of late) { c.text = `none since ${day.slice(8)}.${day.slice(5, 7)}.`; c.since = m; }
+    }
     return { cells, detail };
   }
 
