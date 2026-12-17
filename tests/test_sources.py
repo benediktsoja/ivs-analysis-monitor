@@ -197,7 +197,7 @@ def test_consensus_clips_outliers_and_weights_by_error():
     v = np.array([1.0, 1.1, 0.9, 1.05, 30.0])
     s = np.array([0.2, 0.2, 0.2, 0.2, 0.2])
     val, err, n = sources.consensus(v, s)
-    assert n == 4 and val == pytest.approx(1.05, abs=0.06) and err < 0.2
+    assert n == 4 and val == pytest.approx(1.05, abs=0.06) and 0.19 < err < 0.3  # formal 0.18 plus the AC scatter
     # a loosely constrained AC (formal error 5 mas) does not move the consensus
     v2 = np.array([1.0, 1.0, 1.0, 3.0])
     s2 = np.array([0.2, 0.2, 0.2, 5.0])

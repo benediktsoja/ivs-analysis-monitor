@@ -113,7 +113,7 @@ def consensus(vals: np.ndarray, sig: np.ndarray) -> tuple[float, float, int] | N
     """Consensus of the AC values of one source, session and component: robust clipping (values further than
     CONSENSUS_CLIP robust sigmas from the median are left out), then the weighted median with weights
     1/(sigma^2 + floor^2); the floor keeps ACs with very small or very large formal errors in proportion.
-    Returns (value, formal error of the weighted mean of the kept values, number of ACs) or None (< 3 ACs)."""
+    Returns (value, error: formal error of the weighted mean and the scatter of the kept AC values in quadrature, number of ACs) or None (< 3 ACs)."""
     if len(vals) < CONSENSUS_MIN_ACS:
         return None
     m = float(np.median(vals))
@@ -123,7 +123,11 @@ def consensus(vals: np.ndarray, sig: np.ndarray) -> tuple[float, float, int] | N
         return None
     v, sg = vals[keep], sig[keep]
     w = 1 / (sg**2 + CONSENSUS_FLOOR**2)
-    return _wmedian(v, w), float(1 / math.sqrt(w.sum())), int(keep.sum())
+    # error: formal error of the weighted mean and, in quadrature, the robust scatter of the AC values themselves (not divided by
+    # sqrt(N): the ACs analyse the same observations, so their average is not better than one AC by the usual 1/sqrt(N)); the formal
+    # error alone is 1.6 times too small against the scatter of the consensus series, with the scatter term it is about right
+    s_kept = max(1.4826 * float(np.median(np.abs(v - np.median(v)))), CONSENSUS_SCALE_MIN)
+    return _wmedian(v, w), float(math.hypot(1 / math.sqrt(w.sum()), s_kept)), int(keep.sum())
 
 
 def analyse(cfg: Config, extracts: list[dict], min_sessions: int = 10, ac_order: list[str] | None = None,

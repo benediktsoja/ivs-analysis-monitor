@@ -294,4 +294,4 @@ Extraction is part of `trf.extract` (same download, extract in `sinex_extracts/s
 so files extracted for stations only are downloaded again after the new files (newest first, sources only) within the same budget; a source
 problem never blocks the station extract. Output `sources.json` (offsets in 0.01 mas as integers, sources not ITRF dependent). Consensus ("ACo" of
 the sources, not the EOP/SINEX ACo): per source and session, values beyond 4 robust σ of the AC median are dropped, weighted median with weights
-1/(σ² + 0.3²) mas² (at least 3 ACs). The tab compares every AC with it (rms of AC − ACo, outliers beyond 5 robust σ).
+1/(σ² + 0.3²) mas² (at least 3 ACs). Its error is the formal error of the weighted mean and the robust scatter of the kept AC values in quadrature: the weighted-mean error alone was 1.6× too small against the scatter of the consensus series (median over 218 source series), with the scatter term the ratio is 0.9. The tab compares every AC with it (rms of AC − ACo, outliers beyond 5 robust σ).

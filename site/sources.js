@@ -139,7 +139,7 @@
       ["Scatter RA·cosδ", "Median over the AC's sources of the rms of the source's offset series about its median [mas]"], ["Scatter Dec"],
       ["Scatter 2D", "Median over sources of √((RA·cosδ scatter)² + (Dec scatter)²) [mas]: the combined scatter on the sky"],
       ["Formal err. RA·cosδ", "Median formal error, median over the AC's sources [mas]"], ["Formal err. Dec"],
-      ["Error scale", "Scatter (2D) / formal error (2D): above 1 the formal errors are too small. For ACo the formal error leaves out the common error of the ACs, so it is a lower limit"],
+      ["Error scale", "Scatter (2D) / formal error (2D): above 1 the formal errors are too small. For ACo the error includes the disagreement between the ACs, so it is realistic by construction (about 1)"],
       ["Outliers", "Solutions beyond 5 robust σ of the source's series, share of all solutions"]];
     head("src-summary", cols);
     const rows = acs.map((a) => {
