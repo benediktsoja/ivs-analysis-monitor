@@ -137,7 +137,7 @@
   function renderSummary(d, acs, stats, f, h) {
     const cols = [["AC"], ["Sources", "Sources with at least 5 solutions in the selection"], ["Solutions"],
       ["Scatter RA·cosδ", "Median over the AC's sources of the rms of the source's offset series about its median [mas]"], ["Scatter Dec"],
-      ["Scatter 2D", "Median over sources of √(RA² + Dec²) of the scatter [mas]"],
+      ["Scatter 2D", "Median over sources of √((RA·cosδ scatter)² + (Dec scatter)²) [mas]: the combined scatter on the sky"],
       ["Formal err. RA·cosδ", "Median formal error, median over the AC's sources [mas]"], ["Formal err. Dec"],
       ["Error scale", "Scatter (2D) / formal error (2D): above 1 the formal errors are too small. For ACo the formal error leaves out the common error of the ACs, so it is a lower limit"],
       ["Outliers", "Solutions beyond 5 robust σ of the source's series, share of all solutions"]];
@@ -221,9 +221,15 @@
             X.push(d.sources[name][1]); Y.push(st[ck][kind]); C.push([name, d.sources[name][2] || "", st[ck].n, st[ck].sd]);
           }
           all.push(...Y);
-          traces.push({ type: "scatter", mode: "markers", name: "ACo (sources)", legendgroup: "aco", showlegend: c === 0, xaxis: "x" + ax, yaxis: "y" + ax, x: X, y: Y, customdata: C,
-            marker: { size: 6, symbol: "star", color: h.css("--aco"), opacity: 0.55, line: { width: 0 } },
+          traces.push({ type: "scatter", mode: "markers", name: "ACo, single sources", legendgroup: "acos", showlegend: c === 0, xaxis: "x" + ax, yaxis: "y" + ax, x: X, y: Y, customdata: C,
+            marker: { size: 5, symbol: "star", color: h.css("--aco"), opacity: 0.3, line: { width: 0 } },
             hovertemplate: `<b>%{customdata[0]}</b> %{customdata[1]}<br>ACo, δ %{x:.0f}°<br>${kind === "med" ? "median offset" : "scatter"} %{y:.2f} mas<br>${kind === "med" ? "scatter %{customdata[3]:.2f} mas · " : ""}N %{customdata[2]}<extra></extra>` });
+        }
+        if (cser) {
+          const bn = binned(cser, ck, kind);
+          traces.push({ type: "scatter", mode: "lines+markers", name: "ACo", legendgroup: "aco", showlegend: c === 0, xaxis: "x" + ax, yaxis: "y" + ax, x: bn.X, y: bn.Y, customdata: bn.N.map((n) => [n]),
+            line: { width: 3, color: h.css("--aco") }, marker: { size: 9, color: h.css("--aco"), symbol: "star" },
+            hovertemplate: `<b>ACo</b> δ %{x:.0f}° (${BIN}° bin)<br>${kind === "med" ? "median offset" : "median scatter"} %{y:.2f} mas<br>%{customdata[0]} sources<extra></extra>` });
         }
         for (const a of real) {
           const q = d.acByKey.get(a.key).q, bn = binned(a, ck, kind);
@@ -258,17 +264,24 @@
     if (cs) for (const [name, m] of d.bySrc) {
       const st = stats.get(d.check_ac + "|" + name) || (() => { const s = m.get(d.check_ac); if (!s) return null; const t = acStat(d, s, f); return t.n >= MIN_N ? t : null; })();
       if (!st || !st.A || !st.D) continue;
-      X.push(d.sources[name][0]); Y.push(d.sources[name][1]); Z.push(Math.hypot(st.A.med, st.D.med)); C.push([name, d.sources[name][2] || "", st.A.med, st.D.med, st.n]);
+      X.push(d.sources[name][0]); Y.push(d.sources[name][1]); Z.push(Math.hypot(st.A.med, st.D.med)); C.push([name, d.sources[name][2] || "", st.A.med, st.D.med, st.n, d.sources[name][0]]);
     }
     const zmax = Math.max(0.3, [...Z].sort((p, q) => p - q)[Math.floor(0.95 * (Z.length - 1))] || 0.3);
-    Plotly.react("c-src-sky", [{
-      type: "scatter", mode: "markers", x: X, y: Y, customdata: C,
-      marker: { size: 8, color: Z, cmin: 0, cmax: zmax, colorscale: "Viridis", reversescale: true, line: { width: 0 }, colorbar: { title: { text: "mas" }, thickness: 12, len: 0.9 } },
-      hovertemplate: "<b>%{customdata[0]}</b> %{customdata[1]}<br>α %{x:.1f}° δ %{y:.1f}°<br>dRA·cosδ %{customdata[2]:+.2f}, dDec %{customdata[3]:+.2f} mas<br>N %{customdata[4]}<extra></extra>",
+    // Aitoff projection as in the CRF plots: RA increases to the left, centre at RA 12 h
+    const lon = (ra) => 180 - ra, grid = h.css("--grid"), ink = h.css("--ink-2") || h.css("--ink");
+    const lab = { type: "scattergeo", mode: "text", hoverinfo: "skip", showlegend: false, textfont: { size: 10, color: ink },
+      lon: [], lat: [], text: [] };
+    for (let hh = 2; hh <= 22; hh += 2) { lab.lon.push(lon(hh * 15)); lab.lat.push(-4); lab.text.push(hh + "h"); }
+    for (const dd of [-60, -30, 30, 60]) { lab.lon.push(-176); lab.lat.push(dd); lab.text.push(dd + "°"); }
+    Plotly.react("c-src-sky", [lab, {
+      type: "scattergeo", mode: "markers", lon: X.map(lon), lat: Y, customdata: C,
+      marker: { size: 8, color: Z, cmin: 0, cmax: zmax, colorscale: "Viridis", reversescale: true, line: { width: 0 }, colorbar: { title: { text: "mas" }, thickness: 12, len: 0.8 } },
+      hovertemplate: "<b>%{customdata[0]}</b> %{customdata[1]}<br>α %{customdata[5]:.1f}° δ %{lat:.1f}°<br>dRA·cosδ %{customdata[2]:+.2f}, dDec %{customdata[3]:+.2f} mas<br>N %{customdata[4]}<extra></extra>",
     }], h.baseLayout({
-      showlegend: false, height: 380, margin: { l: 56, r: 16, t: 16, b: 44 },
-      xaxis: { title: { text: "Right ascension [°]" }, range: [370, -10], gridcolor: h.css("--grid") },
-      yaxis: { title: { text: "Declination [°]" }, range: [-95, 95], gridcolor: h.css("--grid") },
+      showlegend: false, height: 460, margin: { l: 8, r: 8, t: 8, b: 8 },
+      geo: { projection: { type: "aitoff" }, showland: false, showcoastlines: false, showcountries: false, showocean: false, showlakes: false, showrivers: false,
+        bgcolor: "rgba(0,0,0,0)", showframe: true, framecolor: h.css("--axis"),
+        lonaxis: { range: [-180, 180], showgrid: true, dtick: 30, gridcolor: grid }, lataxis: { range: [-90, 90], showgrid: true, dtick: 30, gridcolor: grid } },
     }), h.config);
     bindClick("c-src-sky");
   }
