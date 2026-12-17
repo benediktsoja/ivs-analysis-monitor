@@ -31,10 +31,19 @@
   let firstDate = "";
   const dateText = (iso) => (iso === firstDate ? "≤ " : "") + iso;  // already running at the start of the history
 
+  // The Status column repeats the problem; the EOP columns that only repeat the Delivery column's "none since / stopped" are dropped
+  function tidy(detail) {
+    const split = (d) => { const k = d.indexOf(": "); return k < 0 ? ["", d] : [d.slice(0, k), d.slice(k + 2)]; };
+    const rest = detail.filter((d) => split(d)[0] !== "Status");
+    const stop = (t) => (/^(stopped|none)\b/.test(t) ? (t.match(/\d{4}-\d{2}(-\d{2})?|\d{2}\.\d{2}\./) || [""])[0] : null);  // the date of a stop
+    const gone = new Set(rest.map(split).filter(([c, t]) => c === "Delivery" && stop(t)).map(([, t]) => stop(t)));
+    const out = rest.filter((d) => { const [c, t] = split(d); return c === "Delivery" || !gone.has(stop(t)); });
+    return out.length ? out : detail;
+  }
   function rowHtml(a, extra) {
     const { row, info } = name(a.key);
     return `<tr><td>${esc(info[0])}</td><td>${esc(info[1])}</td><td><a href="${info[2]}"><b>${esc(row)}</b></a></td>` +
-      `<td>${a.detail.map((d) => esc(d)).join("<br>")}</td>${extra}</tr>`;
+      `<td>${tidy(a.detail).map((d) => esc(d)).join("<br>")}</td>${extra}</tr>`;
   }
   const table = (cols, rows, empty) => rows.length
     ? `<div class="table-wrap"><table class="alert-table"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`

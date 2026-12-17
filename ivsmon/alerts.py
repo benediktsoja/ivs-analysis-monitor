@@ -27,6 +27,12 @@ AC_TABLES = {"dash-acs", "idash-acs"}
 STOPPED = re.compile(r"(stopped|none)\b")
 
 
+def _stop(text: str) -> str:
+    """The date of a 'stopped 2025-12' / 'none since 2025-12' text ('' for any other text)."""
+    m = STOPPED.match(text or "") and re.search(r"\d{4}-\d{2}(-\d{2})?|\d{2}\.\d{2}\.", text)
+    return m.group(0) if m else ""
+
+
 def problems(cells: list[dict]) -> dict[str, list[str]]:
     """{"table|row": ["column: text", ...]} for the rows with at least one problem cell (st-bad), or, in the
     AC tables, a "stopped" / "none" cell."""
@@ -38,6 +44,11 @@ def problems(cells: list[dict]) -> dict[str, list[str]]:
         stopped = c.get("status") == "none" and c["table"] in AC_TABLES and bool(STOPPED.match(c.get("text") or ""))
         if bad or stopped:
             out.setdefault(f"{c['table']}|{c['row']}", []).append(f"{c['column']}: {c['text']}")
+    for k, items in out.items():  # the Status column repeats the problem; columns repeating the Delivery column's stop are dropped
+        rest = [i for i in items if not i.startswith("Status: ")]
+        gone = {_stop(i[10:]) for i in rest if i.startswith("Delivery: ") and _stop(i[10:])}
+        kept = [i for i in rest if i.startswith("Delivery: ") or _stop(i.split(": ", 1)[-1]) not in gone or not gone]
+        out[k] = kept or items
     return out
 
 

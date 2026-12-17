@@ -8,7 +8,7 @@ def cell(table, row, column, status, text="x"):
 def test_problems_only_bad_and_no_session_tables():
     cells = [cell("dash-acs", "AUS", "Status", "bad", "problem"), cell("dash-acs", "AUS", "Delivery", "bad", "0/26"),
              cell("dash-acs", "ASI", "Status", "warn"), cell("dash-ses", "R1", "Status", "bad")]
-    assert alerts.problems(cells) == {"dash-acs|AUS": ["Status: problem", "Delivery: 0/26"]}
+    assert alerts.problems(cells) == {"dash-acs|AUS": ["Delivery: 0/26"]}
 
 
 def test_merge_replaces_same_date_and_sorts(tmp_path):
@@ -31,3 +31,10 @@ def test_stopped_ac_stays_a_problem():
         {"table": "dash-acs", "row": "ACo", "column": "Delivery", "status": "none", "text": "–"},
     ]
     assert alerts.problems(cells) == {"dash-acs|OPA": ["Delivery: none", "x pole: stopped 2025-12"]}
+
+
+def test_problem_detail_drops_status_and_repeated_stops():
+    cells = [cell("dash-acs", "OPA", "Status", "none", "none"), cell("dash-acs", "OPA", "Delivery", "none", "none since 2025-12"),
+             cell("dash-acs", "OPA", "UT1 vs C04", "none", "stopped 2025-12"), cell("dash-acs", "OPA", "x pole vs C04", "none", "none since 2025-12"),
+             cell("dash-acs", "OPA", "Baselines", "bad", "x2.1")]
+    assert alerts.problems(cells) == {"dash-acs|OPA": ["Delivery: none since 2025-12", "Baselines: x2.1"]}
