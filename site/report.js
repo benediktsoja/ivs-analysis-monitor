@@ -155,9 +155,9 @@
           `<td title="${esc(q.lastCode.toUpperCase() + " " + d(q.lastMjd))}">${sgn(q.zl)}×</td></tr>`);
       }
     });
-    const worst = Math.max(...R.bl.map((b) => (Number.isFinite(b.ratio) ? b.ratio : -1)));
+    const RT = R.thresholds.REP;
     for (const b of R.bl) {
-      const st = R.blCell && b.ratio === worst ? R.blCell.status : "none";
+      const st = !Number.isFinite(b.ratio) ? "none" : b.ratio >= RT[1] ? "bad" : b.ratio >= RT[0] ? "warn" : "good";
       rows.push(`<tr><th scope="row" title="Baseline length repeatability at ${R.REP_L} km, fitted over the baselines with at least 3 recent sessions">Baselines, ${R.REP_L} km [mm]</th><td>${b.sys.key === "vgos" ? "VGOS" : "S/X"}</td>${stCell({ status: st, text: "" })}` +
         `<td>${fmt(b.prior)}</td><td>${fmt(b.recent)}</td><td title="Recent over earlier repeatability">${Number.isFinite(b.ratio) ? "×" + fmt(b.ratio, 2) : "–"}</td><td>–</td><td>–</td></tr>`);
     }
@@ -371,7 +371,7 @@
     plots(R, ctx, h);
     $("rep-plots-note").textContent = `${ac.name} minus ${ref} per session in the period (colours: S/X and VGOS); the shaded band is the earlier WRMS about the earlier offset; ringed points are sessions at least ${R.thresholds.LAST[0]}× the earlier WRMS off.`;
     $("rep-eop-table").innerHTML = eopTable(R, ctx);
-    $("rep-tbl-note").textContent = `Earlier: the two years before the recent window. Baseline rows: length repeatability at ${R.REP_L} km, recent against earlier (ratio in the Spread column); status is the worse of the two systems.`;
+    $("rep-tbl-note").textContent = `Earlier: the two years before the recent window. Baseline rows: length repeatability at ${R.REP_L} km, recent against earlier (ratio in the Spread column); the status of each row is graded on its own ratio (the dashboard uses the worse system).`;
     $("rep-del").innerHTML = deliveryTable(ops, ac, R, f, d) || `<p class="note">${R.comb || R.chk ? "Not applicable: this is not a contributing analysis centre." : "No delivery data for this AC in the combination protocols."}</p>`;
     const fs = flaggedSessions(R, ops, ac, f, d, R.thresholds);
     $("rep-ses").innerHTML = fs.length
