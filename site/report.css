@@ -28,7 +28,6 @@
 .rep-plot { min-width: 0; height: 190px; }
 .rep-pimg { display: none; }
 .rep-plot.rep-empty { height: auto; color: var(--muted); font-size: 13px; padding: 8px; }
-.rep-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 16px; }
 .rep-table td, .rep-table th { text-align: right; }
 .rep-table th:first-child, .rep-table td:first-child, .rep-table td.wrap { text-align: left; }
 .rep-left td, .rep-left th { text-align: left; }
@@ -44,7 +43,8 @@
   body.is-report .rep-page { max-width: none; font-size: 11px; }
   body.is-report .card { border: 0; border-bottom: 1px solid #ccc; border-radius: 0; padding: 6px 0; margin: 0; break-inside: avoid; }
   body.is-report .card.rep-eop { break-inside: auto; }
-  body.is-report .rep-plots { break-inside: avoid; }
+  body.is-report .rep-pblock { break-inside: avoid; }
+  body.is-report h4 { break-after: avoid; }
   body.is-report .rep-sec h3 { break-after: avoid; }
   body.is-report .rep-sec ul, body.is-report .rep-sec p { font-size: 11px; line-height: 1.35; }
   body.is-report table { font-size: 10px; }
@@ -53,7 +53,6 @@
   body.is-report .rep-plot.has-img { display: none; }
   body.is-report .rep-pimg.ready { display: block; width: 100%; height: auto; break-inside: avoid; }
   body.is-report .rep-plot:not(.has-img) { height: 190px; }
-  body.is-report .rep-two { grid-template-columns: 1fr 1fr; gap: 0 10px; }
   body.is-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 body.is-report .bar { display: none; }  /* the Report has no filters except its own AC selector */

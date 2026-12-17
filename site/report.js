@@ -147,39 +147,23 @@
     R.eop.forEach((c, k) => {
       const p = R.EOP_COLS.filter((x) => data.params[x])[k], u = data.params[p].unit;
       const parts = (c.parts || []).filter((x) => x.a.det);
-      if (!parts.length) { rows.push(`<tr><th scope="row">${esc(data.params[p].label)}</th><td></td>${stCell(c)}<td colspan="5" class="rep-na">${esc((c.why || []).slice(1, 2).join(" ") || "no residuals in the period")}</td></tr>`); return; }
+      if (!parts.length) { rows.push(`<tr><th scope="row">${esc(data.params[p].label)}${u ? ` [${esc(u)}]` : ""}</th><td></td>${stCell(c)}<td colspan="5" class="rep-na">${esc((c.why || []).slice(1, 2).join(" ") || "no residuals in the period")}</td></tr>`); return; }
       for (const { sys, a } of parts) {
         const q = a.det;
-        rows.push(`<tr><th scope="row">${esc(data.params[p].label)}</th><td>${sys.key === "vgos" ? "VGOS" : "S/X"}</td>${stCell(a, "")}` +
+        rows.push(`<tr><th scope="row">${esc(data.params[p].label)}${u ? ` [${esc(u)}]` : ""}</th><td>${sys.key === "vgos" ? "VGOS" : "S/X"}</td>${stCell(a, "")}` +
           `<td>${fmt(q.priorWrms)}</td><td>${q.few ? "–" : fmt(q.recentWrms)}</td><td>${q.few ? "–" : "×" + fmt(q.spread, 2)}</td><td>${q.few ? "–" : sgn(q.shift) + "×"}</td>` +
           `<td title="${esc(q.lastCode.toUpperCase() + " " + d(q.lastMjd))}">${sgn(q.zl)}×</td></tr>`);
       }
     });
+    const worst = Math.max(...R.bl.map((b) => (Number.isFinite(b.ratio) ? b.ratio : -1)));
+    for (const b of R.bl) {
+      const st = R.blCell && b.ratio === worst ? R.blCell.status : "none";
+      rows.push(`<tr><th scope="row" title="Baseline length repeatability at ${R.REP_L} km, fitted over the baselines with at least 3 recent sessions">Baselines, ${R.REP_L} km [mm]</th><td>${b.sys.key === "vgos" ? "VGOS" : "S/X"}</td>${stCell({ status: st, text: "" })}` +
+        `<td>${fmt(b.prior)}</td><td>${fmt(b.recent)}</td><td title="Recent over earlier repeatability">${Number.isFinite(b.ratio) ? "×" + fmt(b.ratio, 2) : "–"}</td><td>–</td><td>–</td></tr>`);
+    }
     return `<div class="table-wrap"><table class="compact rep-table"><thead><tr><th>Parameter</th><th>System</th><th>Status</th><th title="WRMS of the AC − reference residuals in the two years before the recent window">Earlier WRMS</th>` +
       `<th title="WRMS of the recent residuals">Recent WRMS</th><th title="Robust spread of the recent residuals in units of the earlier WRMS">Spread</th>` +
       `<th title="Median recent residual in units of the earlier WRMS">Offset change</th><th title="Residual of the latest session in units of the earlier WRMS">Latest session</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-  }
-
-  function stationTable(R) {
-    const judged = R.sta.filter((x) => x.a.status !== "none" && x.a.top && x.a.top.det);
-    if (!judged.length) return "";
-    judged.sort((p, q) => (RANK[q.a.status] - RANK[p.a.status]) || ((q.a.ratio || 0) - (p.a.ratio || 0)) || (q.a.top.det.recentWrms - p.a.top.det.recentWrms));
-    const rows = judged.slice(0, 8).map((x) => {
-      const q = x.a.top.det;
-      return `<tr><th scope="row">${esc(x.name)}</th>${stCell({ status: x.a.status, text: "" })}<td>${fmt(q.priorWrms)}</td><td>${q.few ? "–" : fmt(q.recentWrms)}</td>` +
-        `<td>${q.few ? "–" : "×" + fmt(q.spread, 2)}</td><td>${q.few ? "–" : sgn(q.shift) + "×"}</td><td>${sgn(q.zl)}×</td><td>${q.n}</td></tr>`;
-    });
-    return `<div class="table-wrap"><table class="compact rep-table"><thead><tr><th>Station</th><th>Status</th><th>Earlier WRMS [mm]</th><th>Recent WRMS [mm]</th>` +
-      `<th title="Robust spread of the recent Up residuals in units of the earlier WRMS">Spread</th><th>Offset change</th><th>Latest session</th><th>Sessions</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>` +
-      `<p class="note">The ${Math.min(8, judged.length)} stations with the worst Up status of ${judged.length} judged (earlier: the two years before the recent window; Up component of the AC's session solutions on the selected ITRF).</p>`;
-  }
-
-  function baselineTable(R) {
-    if (!R.bl.length) return "";
-    const rows = R.bl.map((b) => `<tr><th scope="row">${b.sys.key === "vgos" ? "VGOS" : "Legacy S/X"}</th><td>${fmt(b.recent)}</td><td>${b.nRecent}</td><td>${fmt(b.prior)}</td><td>${b.nPrior}</td>` +
-      `<td>${Number.isFinite(b.ratio) ? "×" + fmt(b.ratio, 2) : "–"}</td></tr>`);
-    return `<div class="table-wrap"><table class="compact rep-table"><thead><tr><th>System</th><th>Recent [mm]</th><th>Baselines</th><th>Earlier [mm]</th><th>Baselines</th><th>Ratio</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>` +
-      `<p class="note">Baseline length repeatability at ${R.REP_L} km (fitted √(a² + (b·L)²) over the baselines with at least ${3} recent sessions), recent window against the two years before.</p>`;
   }
 
   // The AC's latest sessions in the combination protocols.
@@ -324,11 +308,7 @@
           <p class="rep-meta" id="rep-meta"></p>
         </header>
         <section class="card rep-sec"><h3>Summary</h3><div id="rep-tiles" class="rep-areas"></div><div id="rep-text"></div></section>
-        <section class="card rep-sec rep-eop"><h3 id="rep-plots-title">EOP residuals</h3><div class="rep-legend" id="rep-legend"></div><div class="rep-plots" id="rep-plots"></div><p class="note" id="rep-plots-note"></p><div id="rep-eop-table"></div></section>
-        <div class="rep-two">
-          <section class="card rep-sec"><h3>Stations</h3><div id="rep-sta"></div></section>
-          <section class="card rep-sec"><h3>Baselines</h3><div id="rep-bl"></div></section>
-        </div>
+        <section class="card rep-sec rep-eop"><h3>EOP residuals and baseline repeatability</h3><div id="rep-eop-table"></div><p class="note" id="rep-tbl-note"></p><div class="rep-pblock"><h4 id="rep-plots-title">EOP residuals</h4><div class="rep-legend" id="rep-legend"></div><div class="rep-plots" id="rep-plots"></div><p class="note" id="rep-plots-note"></p></div></section>
         <section class="card rep-sec"><h3>Delivery and combination</h3><div id="rep-del"></div></section>
         <section class="card rep-sec"><h3>Sessions to look at</h3><div id="rep-ses"></div></section>
         <p class="note rep-foot" id="rep-foot"></p>
@@ -391,8 +371,7 @@
     plots(R, ctx, h);
     $("rep-plots-note").textContent = `${ac.name} minus ${ref} per session in the period (colours: S/X and VGOS); the shaded band is the earlier WRMS about the earlier offset; ringed points are sessions at least ${R.thresholds.LAST[0]}× the earlier WRMS off.`;
     $("rep-eop-table").innerHTML = eopTable(R, ctx);
-    $("rep-sta").innerHTML = stationTable(R) || `<p class="note">${esc(R.staCell && R.staCell.why ? R.staCell.why[0] : "No station data.")}</p>`;
-    $("rep-bl").innerHTML = baselineTable(R) || `<p class="note">${esc(R.blCell && R.blCell.why ? R.blCell.why[0] : "No baseline data.")}</p>`;
+    $("rep-tbl-note").textContent = `Earlier: the two years before the recent window. Baseline rows: length repeatability at ${R.REP_L} km, recent against earlier (ratio in the Spread column); status is the worse of the two systems.`;
     $("rep-del").innerHTML = deliveryTable(ops, ac, R, f, d) || `<p class="note">${R.comb || R.chk ? "Not applicable: this is not a contributing analysis centre." : "No delivery data for this AC in the combination protocols."}</p>`;
     const fs = flaggedSessions(R, ops, ac, f, d, R.thresholds);
     $("rep-ses").innerHTML = fs.length
