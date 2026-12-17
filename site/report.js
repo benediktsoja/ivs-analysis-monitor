@@ -150,7 +150,7 @@
       if (!parts.length) { rows.push(`<tr><th scope="row">${esc(data.params[p].label)}${u ? ` [${esc(u)}]` : ""}</th><td></td>${stCell(c)}<td colspan="5" class="rep-na">${esc((c.why || []).slice(1, 2).join(" ") || "no residuals in the period")}</td></tr>`); return; }
       for (const { sys, a } of parts) {
         const q = a.det;
-        rows.push(`<tr><th scope="row">${esc(data.params[p].label)}${u ? ` [${esc(u)}]` : ""}</th><td>${sys.key === "vgos" ? "VGOS" : "S/X"}</td>${stCell(a, "")}` +
+        rows.push(`<tr><th scope="row">${esc(data.params[p].label)}${u ? ` [${esc(u)}]` : ""}</th><td>${sys.key === "vgos" ? "VGOS" : "S/X"}</td>${stCell({ status: a.status, text: "" })}` +
           `<td>${fmt(q.priorWrms)}</td><td>${q.few ? "–" : fmt(q.recentWrms)}</td><td>${q.few ? "–" : "×" + fmt(q.spread, 2)}</td><td>${q.few ? "–" : sgn(q.shift) + "×"}</td>` +
           `<td title="${esc(q.lastCode.toUpperCase() + " " + d(q.lastMjd))}">${sgn(q.zl)}×</td></tr>`);
       }
