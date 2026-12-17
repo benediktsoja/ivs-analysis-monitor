@@ -344,7 +344,7 @@
     $("rep-meta").innerHTML = `${esc(kind)} · session types ${esc(f.types.join(", "))} · recent window ${d(w.from)} to ${d(w.now - 1)} (${w.days} days), compared with the two years before` +
       (w.clamped ? ` (the period chosen is longer: statuses judge the last year, the plots show the whole period since ${d(w.periodFrom)})` : "") +
       ` · latest results: EOP ${Number.isFinite(w.end) ? d(w.end) : "–"}${ops ? ", protocols " + (Number.isFinite(R.wO.end) ? d(R.wO.end) : "–") : ""}${trf ? ", SINEX " + (Number.isFinite(R.wT.end) ? d(R.wT.end) : "–") : ""}` +
-      ` · generated ${new Date().toISOString().slice(0, 10)} from the IVS Analysis Monitor`;
+      ` · generated ${new Date().toISOString().slice(0, 10)} from the <a class="rep-src" href="https://benediktsoja.github.io/ivs-analysis-monitor/">IVS Analysis Monitor</a>`;
 
     // summary
     const T = buildText(R, ctx);
