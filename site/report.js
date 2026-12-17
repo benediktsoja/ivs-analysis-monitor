@@ -196,8 +196,8 @@
     const num = (v, dd) => (Number.isFinite(v) ? fmt(v, dd) : "–");
     const range = (o) => (Number.isFinite(o.vf) ? `${fmt(o.vf, 2)} (${fmt(o.vf10, 2)} – ${fmt(o.vf90, 2)})` : "–");
     return `<div class="table-wrap"><table class="compact rep-table rep-left"><thead><tr><th>Combination, ${esc(ac.name)}</th><th>Recent (${d(wO.from)} – ${d(wO.now - 1)})</th><th>The two years before</th></tr></thead><tbody>` +
-      row("Delivered", "Recent: sessions that most ACs already delivered and this AC did too; before: all sessions of the usual types", pc(r.deliv, r.due), pc(e.deliv, e.due)) +
-      row("Combined", "Solutions that arrived in time and went into the combination", pc(r.comb, r.inTime), pc(e.comb, e.inTime)) +
+      row("Delivered, of sessions due", "Sessions that most ACs already delivered (recent) or all sessions (before), of the session types this AC usually delivers; the AC delivered x of y", pc(r.deliv, r.due), pc(e.deliv, e.due)) +
+      row("Combined, of solutions in time", "A different base from the row above: of all solutions of this AC that arrived in time (any session type, including sessions few ACs delivered), those that went into the combination", pc(r.comb, r.inTime), pc(e.comb, e.inTime)) +
       row("Latency [d]", "Median (90th percentile) days from session start to arrival of the SINEX", `${num(r.lat, 1)} (${num(r.lat90, 1)})`, `${num(e.lat, 1)} (${num(e.lat90, 1)})`) +
       row("Variance factor", "Median (10th – 90th percentile) of the variance factor in the combination", range(r), range(e)) +
       row("Weighting factor", "Median weighting factor in the combination", num(r.wf, 2), num(e.wf, 2)) +
