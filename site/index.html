@@ -380,8 +380,8 @@
           <table id="src-summary"><thead></thead><tbody></tbody></table>
         </div>
         <p class="note">Source positions estimated in the AC session solutions (SINEX <code>SOLUTION/ESTIMATE</code>, RS_RA / RS_DE; 14 ACs;
-          the IVS combination and normal-equation-only files have none), as offsets from one common reference position per source
-          (the ICRF3 S/X position; median of the ACs' a priori positions for sources not in ICRF3) in mas on the sky: dRA·cos δ and dDec. They are estimated freely in every session
+          the IVS combination and normal-equation-only files have none), as offsets from the ICRF3 S/X position of each source
+          (the median a priori position of the ACs for the few sources not in ICRF3) in mas on the sky: dRA·cos δ and dDec. They are estimated freely in every session
           (formal errors 0.2 to a few mas); IAA fixes about half of its sources (not shown), GSFC, IGE and NMA have a loose prior of
           about 5 mas that dominates their formal errors. <b>ACo</b> here is a consensus of the ACs per source and session: values beyond 4 robust σ
           from the median of the ACs are left out, then the weighted median with weights 1/(σ² + 0.3²) mas² (at least 3 ACs); its error
@@ -389,9 +389,9 @@
           5 robust σ are not used. Sources with at least 5 solutions of the AC in the selection.</p>
       </section>
       <section class="card">
-        <h2>Offset from the reference position against declination</h2>
+        <h2>Offset from ICRF3 against declination</h2>
         <div id="c-src-off"></div>
-        <p class="note">Offset from the reference position (ICRF3 S/X): median over the period, in dRA·cosδ and dDec. Lines: per AC (ACo in teal, thick) the median of its sources in
+        <p class="note">Offset from the ICRF3 position: median over the period, in dRA·cosδ and dDec. Lines: per AC (ACo in teal, thick) the median of its sources in
           20° declination bins (at least 3 sources); faint stars: the single ACo sources. A trend with declination shows a systematic
           difference between an AC's solution and ICRF3. Click a point to show that source's time series below.</p>
       </section>
@@ -404,16 +404,16 @@
       </section>
       <section class="card">
         <div class="sky-two">
-          <div><h2>Sky map: consensus offset (ACo)</h2><div id="c-src-sky"></div></div>
-          <div><h2>Sky map: consensus scatter (ACo)</h2><div id="c-src-sky2"></div></div>
+          <div><h2>Sky map: ACo offset from ICRF3</h2><div id="c-src-sky"></div></div>
+          <div><h2>Sky map: ACo scatter (offsets from ICRF3)</h2><div id="c-src-sky2"></div></div>
         </div>
-        <p class="note">Left: size of the median ACo offset from the reference position, √(dRA·cosδ² + dDec²) [mas]. Right: 2D scatter of the ACo series,
+        <p class="note">Left: size of the median ACo offset from the ICRF3 position, √(dRA·cosδ² + dDec²) [mas]. Right: 2D scatter of the ACo series,
           √((RA·cosδ scatter)² + (Dec scatter)²) [mas]. Colour scale up to the 95th percentile.</p>
       </section>
       <section class="card">
         <h2 id="src-detail-title">Source time series</h2>
         <div class="pick"><label>Source <select id="src-pick-key"></select></label>
-          <label>Plot <select id="src-pick-mode"><option value="val">Offset from the reference position</option><option value="diff">AC − ACo</option></select></label></div>
+          <label>Plot <select id="src-pick-mode"><option value="val">Offset from ICRF3</option><option value="diff">AC − ACo</option></select></label></div>
         <div id="c-src-detail"></div>
       </section>
     </div>

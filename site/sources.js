@@ -298,7 +298,7 @@
     if (!pick || !d.bySrc.has(pick)) { title.textContent = "Source time series"; Plotly.purge("c-src-detail"); return; }
     const info = d.sources[pick];
     title.textContent = `${pick}${info[2] ? " (" + info[2] + ")" : ""} · α ${info[0].toFixed(2)}° δ ${info[1].toFixed(2)}° · ` +
-      (mode === "diff" ? "AC − ACo" : "offset from the reference position");
+      (mode === "diff" ? "AC − ACo" : "offset from ICRF3");
     const S = d.sessions, per = d.bySrc.get(pick);
     const comps = [["a", "ra", "sa", "RA·cosδ"], ["d", "rd", "sd", "Dec"]];
     const traces = [], annotations = [], ranges = [];
