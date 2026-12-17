@@ -83,17 +83,17 @@
       `<span class="tile st-warn"><span class="tile-n">${pending.length}</span><span class="tile-l"><span class="st-icon">!</span> pending (new)</span></span>` +
       `<span class="tile"><span class="tile-n">${resolved.length}</span><span class="tile-l">resolved in ${RESOLVED_DAYS} days</span></span></div>` +
       `<p class="note">An alert is a row of a dashboard table (analysis centre, station, session type, Intensive programme) that has a problem
-        (<span class="st-icon">✕</span>) cell and has had it in every snapshot for at least ${MIN_DAYS} days. Younger problems are listed as pending.
-        Checks (<span class="st-icon">!</span>) and single sessions are not tracked. Snapshots are computed from the dashboard rules with the data as available at the
+        <span class="nw">(<span class="st-icon">✕</span>)</span> cell and has had it in every snapshot for at least ${MIN_DAYS} days. Younger problems are listed as pending.
+        Checks <span class="nw">(<span class="st-icon">!</span>)</span> and single sessions are not tracked. Snapshots are computed from the dashboard rules with the data as available at the
         time (the history before the first daily run is a backtest, with the publication lags of the products).</p></section>` +
-      `<section class="card"><h2>Active alerts</h2>${table(["Page", "Kind", "Item", "Problem cells now", "Since", "Days"],
-        active.map((a) => rowHtml(a, `<td>${dateText(a.from)}</td><td>${dur(a)}</td>`)), "No alert is active.")}</section>` +
+      `<section class="card"><h2>Timeline, last ${TIMELINE_WEEKS} weeks</h2>${timeline(snaps, [...done, ...cur], last)}
+        <p class="note">One column per week; ✕ = problem in at least one snapshot of that week. Rows: alerts of the period (lasting at least ${MIN_DAYS} days) and pending ones.</p></section>` +
       `<section class="card"><h2>New this week (pending)</h2>${table(["Page", "Kind", "Item", "Problem cells now", "First seen", "Days"],
         pending.map((a) => rowHtml(a, `<td>${dateText(a.from)}</td><td>${dur(a)}</td>`)), "No new problems.")}</section>` +
+      `<section class="card"><h2>Active alerts</h2>${table(["Page", "Kind", "Item", "Problem cells now", "Since", "Days"],
+        active.map((a) => rowHtml(a, `<td>${dateText(a.from)}</td><td>${dur(a)}</td>`)), "No alert is active.")}</section>` +
       `<section class="card"><h2>Resolved recently</h2>${table(["Page", "Kind", "Item", "Problem cells (last seen)", "Since", "Resolved", "Days"],
-        resolved.map((a) => rowHtml(a, `<td>${dateText(a.from)}</td><td>${dateText(a.resolved)}</td><td>${dur(a)}</td>`)), `Nothing resolved in the last ${RESOLVED_DAYS} days.`)}</section>` +
-      `<section class="card"><h2>Timeline, last ${TIMELINE_WEEKS} weeks</h2>${timeline(snaps, [...done, ...cur], last)}
-        <p class="note">One column per week; ✕ = problem in at least one snapshot of that week. Rows: alerts of the period (lasting at least ${MIN_DAYS} days) and pending ones.</p></section>`;
+        resolved.map((a) => rowHtml(a, `<td>${dateText(a.from)}</td><td>${dateText(a.resolved)}</td><td>${dur(a)}</td>`)), `Nothing resolved in the last ${RESOLVED_DAYS} days.`)}</section>`;
   }
 
   function render() {

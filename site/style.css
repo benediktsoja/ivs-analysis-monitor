@@ -171,7 +171,8 @@ td.st-bad .st-icon, .tile.st-bad .st-icon { color: var(--bad); }
 .tiles { display: flex; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
 .tile { display: flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); }
 .tile-n { font-size: 26px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
-.tile-l { font-size: 13px; color: var(--ink-2); }
+.nw { white-space: nowrap; }
+.tile-l { white-space: nowrap; font-size: 13px; color: var(--ink-2); }
 .tile.st-bad { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .tile.st-warn { background: color-mix(in srgb, var(--warn) 16%, transparent); }
 .tile.st-good { background: color-mix(in srgb, var(--good) 8%, transparent); }
