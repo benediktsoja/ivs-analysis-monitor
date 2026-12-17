@@ -46,9 +46,13 @@ def problems(cells: list[dict]) -> dict[str, list[str]]:
             out.setdefault(f"{c['table']}|{c['row']}", []).append(f"{c['column']}: {c['text']}")
     for k, items in out.items():  # the Status column repeats the problem; columns repeating the Delivery column's stop are dropped
         rest = [i for i in items if not i.startswith("Status: ")]
-        gone = {_stop(i[10:]) for i in rest if i.startswith("Delivery: ") and _stop(i[10:])}
-        kept = [i for i in rest if i.startswith("Delivery: ") or _stop(i.split(": ", 1)[-1]) not in gone or not gone]
-        out[k] = kept or items
+        dl = next((i[10:] for i in rest if i.startswith("Delivery: ") and STOPPED.match(i[10:])), None)
+        if dl is None:
+            out[k] = rest or items
+            continue
+        date = _stop(dl) or next((_stop(i.split(": ", 1)[-1]) for i in rest if _stop(i.split(": ", 1)[-1])), "")
+        kept = [i for i in rest if not i.startswith("Delivery: ") and not STOPPED.match(i.split(": ", 1)[-1])]
+        out[k] = [f"Delivery: none since {date}" if date and not _stop(dl) else f"Delivery: {dl}"] + kept
     return out
 
 

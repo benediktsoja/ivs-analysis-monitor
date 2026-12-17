@@ -35,9 +35,13 @@
   function tidy(detail) {
     const split = (d) => { const k = d.indexOf(": "); return k < 0 ? ["", d] : [d.slice(0, k), d.slice(k + 2)]; };
     const rest = detail.filter((d) => split(d)[0] !== "Status");
-    const stop = (t) => (/^(stopped|none)\b/.test(t) ? (t.match(/\d{4}-\d{2}(-\d{2})?|\d{2}\.\d{2}\./) || [""])[0] : null);  // the date of a stop
-    const gone = new Set(rest.map(split).filter(([c, t]) => c === "Delivery" && stop(t)).map(([, t]) => stop(t)));
-    const out = rest.filter((d) => { const [c, t] = split(d); return c === "Delivery" || !gone.has(stop(t)); });
+    const stop = (t) => (/^(stopped|none)\b/.test(t) ? (t.match(/\d{4}-\d{2}(-\d{2})?|\d{2}\.\d{2}\./) || [""])[0] : null);  // the date of a stop ("" without one)
+    const parts = rest.map(split), del = parts.find(([c, t]) => c === "Delivery" && stop(t) !== null);
+    if (!del) return rest.length ? rest : detail;
+    // one line for a stopped AC: Delivery with the date of the stop, the other columns that only repeat it are dropped
+    const date = stop(del[1]) || (parts.map(([, t]) => stop(t)).find((x) => x) || "");
+    const out = parts.filter(([c, t]) => c !== "Delivery" && stop(t) === null).map(([c, t]) => `${c}: ${t}`);
+    out.unshift(date && !stop(del[1]) ? `Delivery: none since ${date}` : `Delivery: ${del[1]}`);
     return out.length ? out : detail;
   }
   function rowHtml(a, extra) {

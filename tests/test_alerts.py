@@ -30,11 +30,11 @@ def test_stopped_ac_stays_a_problem():
         {"table": "dash-sta", "row": "X", "column": "Up", "status": "none", "text": "none"},  # not an AC table
         {"table": "dash-acs", "row": "ACo", "column": "Delivery", "status": "none", "text": "–"},
     ]
-    assert alerts.problems(cells) == {"dash-acs|OPA": ["Delivery: none", "x pole: stopped 2025-12"]}
+    assert alerts.problems(cells) == {"dash-acs|OPA": ["Delivery: none since 2025-12"]}
 
 
 def test_problem_detail_drops_status_and_repeated_stops():
-    cells = [cell("dash-acs", "OPA", "Status", "none", "none"), cell("dash-acs", "OPA", "Delivery", "none", "none since 2025-12"),
+    cells = [cell("dash-acs", "OPA", "Status", "none", "none"), cell("dash-acs", "OPA", "Delivery", "none", "none"),
              cell("dash-acs", "OPA", "UT1 vs C04", "none", "stopped 2025-12"), cell("dash-acs", "OPA", "x pole vs C04", "none", "none since 2025-12"),
              cell("dash-acs", "OPA", "Baselines", "bad", "x2.1")]
     assert alerts.problems(cells) == {"dash-acs|OPA": ["Delivery: none since 2025-12", "Baselines: x2.1"]}
