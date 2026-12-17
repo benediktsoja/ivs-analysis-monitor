@@ -79,7 +79,7 @@
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
     </section>
-    <fieldset id="f-acs" class="chips"><legend>Analysis centres</legend></fieldset>
+    <fieldset id="f-acs" class="chips"><legend>Analysis Centers</legend></fieldset>
     </div>
   </div>
   <dialog id="sync-dlg">
@@ -119,7 +119,7 @@
       </section>
       <section class="card">
         <div class="card-head">
-          <h2>Analysis centres</h2>
+          <h2>Analysis Centers</h2>
           <span class="note" id="dash-window"></span>
         </div>
         <div class="tiles" id="dash-ac-tiles"></div>
@@ -127,7 +127,7 @@
           <table id="dash-acs" class="dash compact"><thead></thead><tbody></tbody></table>
         </div>
         <p class="note"><span class="ac-op">Underlined</span>: operational, others associate IVS analysis
-          centres (<a href="https://ivscc.gsfc.nasa.gov/about/org/components/ac-list.html" target="_blank" rel="noopener">IVS list</a>).</p>
+          centers (<a href="https://ivscc.gsfc.nasa.gov/about/org/components/ac-list.html" target="_blank" rel="noopener">IVS list</a>).</p>
         <p class="note" id="dash-acs-idle"></p>
         <p class="note">Each cell compares the recent window with the same series in the two years before it, so it
           flags changes, not ACs that are simply less precise than others. Hover a cell for the numbers, click it for
@@ -202,7 +202,7 @@
         <div class="evo-grid">
           <div class="evo-col">
             <h3 id="evo-ivs-title">IVS combined (vs C04)</h3><div class="table-wrap"><table id="evo-ivs" class="evo"></table></div>
-            <h3>Analysis centres (S/X, vs IVS combined)</h3><div class="table-wrap"><table id="evo-acs" class="evo"></table></div>
+            <h3>Analysis Centers (S/X, vs IVS combined)</h3><div class="table-wrap"><table id="evo-acs" class="evo"></table></div>
           </div>
           <div class="evo-col"><h3>Stations (IVS combined, S/X)</h3><div class="table-wrap"><table id="evo-sta" class="evo"></table></div></div>
         </div>
@@ -253,7 +253,7 @@
         same models), estimated against C04. UT1 and dX/dY cannot be judged by C04 at that level (its own errors explain the scatter; for dX/dY it
         is largely the IVS combination), so for them the factor of the pole is used. ACo is a validation of the official IVS combination,
         not an IVS product. Stations, baselines and scale: per session the AC solutions are combined with their full covariances (station-station correlations kept) and a fitted error model per AC (covariance scale and white noise floor); the common error of the ACs is calibrated from ACo's own baseline repeatability. Against C04 its dX/dY residuals are not comparable with the IVS row.
-        For VO the reference is the IVS VGOS combination. USNO finals2000A: IERS Rapid Service / Prediction Centre, rapid values (no predictions).
+        For VO the reference is the IVS VGOS combination. USNO finals2000A: IERS Rapid Service / Prediction Center, rapid values (no predictions).
         VO results come from ccivs as differences only; VO − finals2000A is rebuilt as (AC − C04) + (C04 − finals2000A)
         with the C04 used here, exact if ccivs uses the same C04 (it does for R1/R4). AC − C04: R1/R4 computed here against IERS 20u24 C04;
         VO taken from the ccivs VGOS residuals, which use the C04 that ccivs uses.</p>
@@ -297,10 +297,10 @@
           </table>
         </div>
         <p class="note">From the ccivs combination protocols (2023 onwards; earlier R1/R4 sessions from the
-          individual series), the ccivs timeliness table (arrival of the SINEX at the data centre, R1/R4 only)
+          individual series), the ccivs timeliness table (arrival of the SINEX at the data center, R1/R4 only)
           and the per-AC scale w.r.t. the a priori TRF. Delivered: sessions with a solution from the AC (combined, late, not combined or without protocol);
           participation: delivered as a share of all sessions in the selection. Weight: final weighting factor in the combination.
-          Arrived late: the SINEX reached the data centre after the combination was run (protocol creation date).</p>
+          Arrived late: the SINEX reached the data center after the combination was run (protocol creation date).</p>
       </section>
       <section class="card">
         <h2>Observation efficiency</h2>
@@ -496,7 +496,7 @@
       </section>
       <section class="card">
         <div class="card-head">
-          <h2>Analysis centres (Intensives)</h2>
+          <h2>Analysis Centers (Intensives)</h2>
           <span class="note" id="idash-window"></span>
         </div>
         <div class="tiles" id="idash-ac-tiles"></div>
@@ -554,9 +554,9 @@
         <div class="table-wrap"><table id="iops-lat" class="compact"><thead></thead><tbody></tbody></table></div>
         <div id="c-iops-lat" class="chart"></div>
         <p class="note" id="iops-lat-note">Hours from the end of the session (master schedule start + duration) until the file
-          appeared at the OPAR data centre: the session database (ivsdata/vgosdb) and the AC's Intensive SINEX
+          appeared at the OPAR data center: the session database (ivsdata/vgosdb) and the AC's Intensive SINEX
           (ivsproducts/int_sinex, the ACs that submit one: BKG, DGFI, GSFC, USNO). Times are the modification times in the
-          OPAR directory listings, so they include the mirroring from the primary data centre (usually within hours).
+          OPAR directory listings, so they include the mirroring from the primary data center (usually within hours).
           A re-uploaded file gets a new time: times shared by many files of one listing and times more than 60 days after
           the session are not used; for several series versions the first submission counts. ACs that only update their
           eopi series have no per-session times. GSFC uploads its SINEX together with the databases it makes, hence the same times.</p>
@@ -584,26 +584,26 @@
   </main>
 
   <footer>Data:
-    <a href="https://ccivs.bkg.bund.de/" target="_blank" rel="noopener">IVS Combination Centre</a> (BKG/DGFI-TUM: combined and AC EOP, combination protocols, timeliness) ·
-    <a href="https://ivsopar.obspm.fr/vlbi/ivsproducts/" target="_blank" rel="noopener">IVS data centre OPAR</a> (AC session SINEX, AC Intensive series) ·
+    <a href="https://ccivs.bkg.bund.de/" target="_blank" rel="noopener">IVS Combination Center</a> (BKG/DGFI-TUM: combined and AC EOP, combination protocols, timeliness) ·
+    <a href="https://ivsopar.obspm.fr/vlbi/ivsproducts/" target="_blank" rel="noopener">IVS data center OPAR</a> (AC session SINEX, AC Intensive series) ·
     <a href="https://ivscc.gsfc.nasa.gov/sessions/intensive/" target="_blank" rel="noopener">IVS Coordinating Center</a> (Intensive master schedule) ·
-    <a href="https://hpiers.obspm.fr/eoppc/eop/eopc04/" target="_blank" rel="noopener">IERS EOP Product Centre</a> (IERS 20u24 C04) ·
-    <a href="https://maia.usno.navy.mil/" target="_blank" rel="noopener">IERS Rapid Service/Prediction Centre</a> (USNO finals2000A),
-    both via the <a href="https://datacenter.iers.org/" target="_blank" rel="noopener">IERS data centre</a> ·
+    <a href="https://hpiers.obspm.fr/eoppc/eop/eopc04/" target="_blank" rel="noopener">IERS EOP Product Center</a> (IERS 20u24 C04) ·
+    <a href="https://maia.usno.navy.mil/" target="_blank" rel="noopener">IERS Rapid Service/Prediction Center</a> (USNO finals2000A),
+    both via the <a href="https://datacenter.iers.org/" target="_blank" rel="noopener">IERS data center</a> ·
     <a href="https://itrf.ign.fr/" target="_blank" rel="noopener">IGN</a> (ITRF2020-u2024 / -u2025 with post-seismic models).
     Source: <a href="https://github.com/benediktsoja/ivs-analysis-monitor">ivs-analysis-monitor</a>
     (<a href="https://github.com/benediktsoja/ivs-analysis-monitor/blob/main/LICENSE">Apache-2.0</a>) ·
     © 2026 Benedikt Soja
     <p class="ack"><b>Acknowledgements:</b> This site makes use of products provided by the International VLBI Service for
       Geodesy and Astrometry (IVS). We thank everyone who contributes to these data sets: the IVS network stations,
-      correlators, operation centres, data centres (OPAR, BKG, CDDIS) and the IVS Coordinating Center, and in particular
-      each analysis centre and the IVS Combination Centre (BKG / DGFI-TUM). The analysis centres are CGS Matera (ASI),
+      correlators, operation centers, data centers (OPAR, BKG, CDDIS) and the IVS Coordinating Center, and in particular
+      each Analysis Center and the IVS Combination Center (BKG / DGFI-TUM). The Analysis Centers are CGS Matera (ASI),
       Geoscience Australia (AUS), BKG, DGFI-TUM, GFZ Potsdam, NASA GSFC, Geospatial Information Authority of Japan (GSI),
       Institute of Applied Astronomy (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de Paris (OPA),
       Onsala Space Observatory (OSO), Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and TU Wien (VIE). We also
-      thank the IERS and the IERS Rapid Service/Prediction Centre (USNO) for the EOP series, and IGN for the ITRF.</p>
-    <p class="ack"><b>ACo:</b> ACo is a check combination computed here from the individual analysis-centre solutions. It is not an
-      IVS product and does not replace the official IVS combination of the Combination Centre; it is shown next to it to
+      thank the IERS and the IERS Rapid Service/Prediction Center (USNO) for the EOP series, and IGN for the ITRF.</p>
+    <p class="ack"><b>ACo:</b> ACo is a check combination computed here from the individual analysis-center solutions. It is not an
+      IVS product and does not replace the official IVS combination of the Combination Center; it is shown next to it to
       validate it. For each session the AC values are combined by weighted least squares, but the ACs' formal errors are not
       used as given: per AC and session type a scale factor and a noise floor are estimated from how well each AC agrees with
       the combination of the others, and solutions that deviate beyond 4 σ are left out. Because the ACs analyse the same

@@ -1,6 +1,6 @@
 # IVS Analysis Monitor — Design
 
-Monitoring of the operations of the IVS analysis centres (ACs): delivery and timeliness, consistency of their
+Monitoring of the operations of the IVS Analysis Centers (ACs): delivery and timeliness, consistency of their
 results with each other, with the combination and with reference solutions, and the stability of their station,
 baseline and scale results. For 24h sessions and Intensives; for the IVS Analysis Coordinator.
 
@@ -17,7 +17,7 @@ Checked against the live servers on 2026-10-08.
 
 | Source | Content | Used for | Status |
 |---|---|---|---|
-| ccivs `index.php?uri=results/rapid` → `data/RAPID/COMBI/ivs2025a.eoxy`, `data/RAPID/INDIVIDUAL/<ac>25r1X.eoxy` | combined and per-AC rapid EOP series (R1/R4 since 2002). The per-AC series are computed by the Combination Centre from the AC normal equations, on common a priori values and epochs | AC − IVS and AC − C04 for R1/R4 | **done** |
+| ccivs `index.php?uri=results/rapid` → `data/RAPID/COMBI/ivs2025a.eoxy`, `data/RAPID/INDIVIDUAL/<ac>25r1X.eoxy` | combined and per-AC rapid EOP series (R1/R4 since 2002). The per-AC series are computed by the Combination Center from the AC normal equations, on common a priori values and epochs | AC − IVS and AC − C04 for R1/R4 | **done** |
 | IERS 20u24 C04 `datacenter.iers.org/data/latestVersion/EOP_20u24_C04_one_file_1962-now.txt` (= hpiers `eopc04/eopc04.1962-now` v4, the fallback) | reference EOP | AC − C04 | **done** |
 | USNO finals2000A (IERS RS/PC) `datacenter.iers.org/data/latestVersion/finals.all.iau2000.txt` | reference EOP (rapid values only) | AC − USNO finals2000A (R1/R4, VO via C04, Intensives) | **done** |
 | AC Intensive series `ivsopar.obspm.fr/vlbi/ivsproducts/eopi/` (newest version per AC) | Intensive UT1 | Intensives page | **done** |
@@ -42,7 +42,7 @@ residuals and sigmas (`plotly_BKG.c04.xpol`) are reproduced to 0.02 µas.
 
 Known quirks of the published data, shown as published: protocols sometimes give a weighting
 factor to an AC marked "no contribution"; protocols before ~Nov 2025 have no weighting
-section; the formal errors in the ccivs per-AC eoxy series are the Combination Centre's
+section; the formal errors in the ccivs per-AC eoxy series are the Combination Center's
 (e.g. UAV x-pole ≈ 1.2 mas).
 
 ## Metrics (computed per session × AC unless noted)
@@ -134,7 +134,7 @@ GitHub Actions (cron, daily)
 
 ## Open points
 
-- The formal errors in the ccivs per-AC series come from the Combination Centre's
+- The formal errors in the ccivs per-AC series come from the Combination Center's
   re-solution of each AC's normal equations, not from the AC's own files (e.g. UAV x-pole
   median ≈ 1.2 mas). The formal-error metric should also use the AC-submitted eoxy (OPAR).
 - Station discontinuities file for the trend fits (ITRF2020 / VTRF discontinuity list).
@@ -273,7 +273,7 @@ while a scheduled/manual run fails, partly fails or the health check warns, and 
 `tools/backtest.js` loads the real site headless (Playwright) with the clock set and `data/*.json` cut at a date (with the
 lags of the calibration above) and reads every dashboard status cell, so the browser code stays the only place where the
 rules live (see `tools/README.md`). The daily workflow runs it on the current data and `ivsmon/alerts.py` appends the
-rows with a problem cell (`st-bad`; analysis centres, stations, session types, Intensive programmes; not single sessions);
+rows with a problem cell (`st-bad`; Analysis Centers, stations, session types, Intensive programmes; not single sessions);
 an AC that has stopped delivering (cells "none" / "stopped …", which the dashboard no longer grades once its earlier deliveries are
 less than half of the two years before) stays an alert while it is silent
 to `alerts-history.json`. The Alerts tab (`site/alerts.js`) lists a row as an alert once it has had a problem in every

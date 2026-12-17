@@ -135,7 +135,7 @@ table.evo .d { font-size: 10px; color: var(--ink-2); }
 .ac-role.op { background: var(--ink-2); }
 .ac-role.as { border: 1.5px solid var(--ink-2); }
 .chip .ac-role { margin-left: 2px; }
-/* operational IVS analysis centres are underlined (chips, tables) */
+/* operational IVS Analysis Centers are underlined (chips, tables) */
 /* the IVS combined solution in the AC selection */
 .chip.chip-chk { border: 1.5px dashed var(--muted); padding: 2px 9.5px; }  /* ACo: dashed grey, clearly not the solid black IVS frame */
 .chip.chip-ivs { border: 2px solid var(--ink); font-weight: 700; color: var(--ink); padding: 2px 9px; }

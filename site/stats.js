@@ -137,11 +137,11 @@
   // name: ● operational, ○ associate. Not a statistic.
   const roles = {};
   function setRoles(acs) { for (const a of acs || []) if (a.role) roles[a.key] = a.role; }
-  // Operational IVS analysis centres are underlined (class ac-op), associate ones are not.
+  // Operational IVS Analysis Centers are underlined (class ac-op), associate ones are not.
   function roleOf(key) { return roles[key] || ""; }
   function withRole(el, key) {
-    if (roles[key] === "operational") { el.classList.add("ac-op"); el.title = el.title || "operational IVS analysis centre"; }
-    else if (roles[key] === "associate") el.title = el.title || "associate IVS analysis centre";
+    if (roles[key] === "operational") { el.classList.add("ac-op"); el.title = el.title || "operational IVS Analysis Center"; }
+    else if (roles[key] === "associate") el.title = el.title || "associate IVS Analysis Center";
     return el;
   }
 

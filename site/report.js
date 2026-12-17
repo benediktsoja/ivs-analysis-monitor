@@ -1,4 +1,4 @@
-// IVS Analysis Monitor: Report tab. A one-page report on one analysis centre (the IVS Analysis Coordinator sends it to
+// IVS Analysis Monitor: Report tab. A one-page report on one Analysis Center (the IVS Analysis Coordinator sends it to
 // the AC): a text summary built from templates out of the numbers of the Dashboard (IvsDash.reportInputs: same windows,
 // same status rules, nothing is recomputed here), the EOP residual series of the AC, and the station, baseline,
 // delivery and flagged-session tables. The text is deterministic (no model call): every sentence is a template filled
@@ -298,9 +298,9 @@
   function build(root, h) {
     root.innerHTML = `
       <div class="rep-toolbar card">
-        <label>Analysis centre <select id="rep-ac"></select></label>
+        <label>Analysis Center <select id="rep-ac"></select></label>
         <button type="button" id="rep-print" class="rep-btn" title="Print the report or save it as PDF">Print / save as PDF</button>
-        <span class="note">One page per analysis centre for the IVS Analysis Coordinator. Fixed: the last 90 days, all session types, the default ITRF; EOP compared with the IVS combination (IVS and ACo: with USNO finals2000A).</span>
+        <span class="note">One page per Analysis Center for the IVS Analysis Coordinator. Fixed: the last 90 days, all session types, the default ITRF; EOP compared with the IVS combination (IVS and ACo: with USNO finals2000A).</span>
       </div>
       <article class="rep-page" id="rep-page">
         <header class="rep-head">
@@ -338,8 +338,8 @@
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     const R = window.IvsDash.reportInputs(data, ops, trf, f, h, ac);
     const ctx = { data, ac, f, d, th: R.thresholds };
-    const kind = R.comb ? "IVS combined solution" : R.chk ? "ACo check combination" : "analysis centre";
-    $("rep-title").textContent = `IVS ${R.comb || R.chk ? "product" : "analysis centre"} report: ${ac.name}`;
+    const kind = R.comb ? "IVS combined solution" : R.chk ? "ACo check combination" : "Analysis Center";
+    $("rep-title").textContent = `IVS ${R.comb || R.chk ? "product" : "Analysis Center"} report: ${ac.name}`;
     const w = R.w;
     $("rep-meta").innerHTML = `${esc(kind)} · session types ${esc(f.types.join(", "))} · recent window ${d(w.from)} to ${d(w.now - 1)} (${w.days} days), compared with the two years before` +
       (w.clamped ? ` (the period chosen is longer: statuses judge the last year, the plots show the whole period since ${d(w.periodFrom)})` : "") +
@@ -372,7 +372,7 @@
     $("rep-plots-note").textContent = `${ac.name} minus ${ref} per session in the period (colours: S/X and VGOS); the shaded band is the earlier WRMS about the earlier offset; ringed points are sessions at least ${R.thresholds.LAST[0]}× the earlier WRMS off.`;
     $("rep-eop-table").innerHTML = eopTable(R, ctx);
     $("rep-tbl-note").textContent = `Earlier: the two years before the recent window. Baseline rows: length repeatability at ${R.REP_L} km, recent against earlier (ratio in the Spread column); the status of each row is graded on its own ratio (the dashboard uses the worse system).`;
-    $("rep-del").innerHTML = deliveryTable(ops, ac, R, f, d) || `<p class="note">${R.comb || R.chk ? "Not applicable: this is not a contributing analysis centre." : "No delivery data for this AC in the combination protocols."}</p>`;
+    $("rep-del").innerHTML = deliveryTable(ops, ac, R, f, d) || `<p class="note">${R.comb || R.chk ? "Not applicable: this is not a contributing Analysis Center." : "No delivery data for this AC in the combination protocols."}</p>`;
     const fs = flaggedSessions(R, ops, ac, f, d, R.thresholds);
     $("rep-ses").innerHTML = fs.length
       ? `<div class="table-wrap"><table class="compact rep-table rep-left"><thead><tr><th>Session</th><th>Type</th><th>Date</th><th>Why</th></tr></thead><tbody>${fs.slice(0, 15).map((x) =>

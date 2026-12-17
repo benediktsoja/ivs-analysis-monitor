@@ -1352,7 +1352,7 @@
         if (v.length >= 2) pts.push({ mjd: S.mjd[i], code: S.code[i], type: S.type[i], v: median(v), e: 1 });
       }
       // The official IVS UT1 product: the combination of the 24h sessions (there is no IVS
-      // combination of Intensives at ccivs or the data centres).
+      // combination of Intensives at ccivs or the data centers).
       const pts24 = [];
       if (data24) {
         const s24 = data24.series.find((x) => x.ac === data24.combined_ac && x.ref === ref && x.param === "ut1"), S2 = data24.sessions;

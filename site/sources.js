@@ -271,7 +271,7 @@
     skyMap("c-src-sky", O, h);
     skyMap("c-src-sky2", S2, h);
   }
-  // Aitoff projection as in the CRF plots: RA increases to the left, centre at RA 12 h; colour up to the 95th percentile
+  // Aitoff projection as in the CRF plots: RA increases to the left, center at RA 12 h; colour up to the 95th percentile
   function skyMap(id, P, h) {
     const zmax = Math.max(0.3, [...P.Z].sort((p, q) => p - q)[Math.floor(0.95 * (P.Z.length - 1))] || 0.3);
     const lon = (ra) => 180 - ra, grid = h.css("--grid"), ink = h.css("--ink-2") || h.css("--ink");

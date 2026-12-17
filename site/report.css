@@ -1,4 +1,4 @@
-/* Report tab: one analysis centre on one page; prints to PDF */
+/* Report tab: one Analysis Center on one page; prints to PDF */
 .rep-toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
 .rep-btn { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
 .rep-page { max-width: 1100px; margin: 0 auto; }

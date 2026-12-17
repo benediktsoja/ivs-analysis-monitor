@@ -50,7 +50,7 @@ intensive_types:
   USNO-P: '^p(\d{5}|\d{7})$'
   USNO-Z: '^nz\d{7}$'
 
-# Display names of the analysis centres; file prefixes are matched case-insensitively.
+# Display names of the Analysis Centers; file prefixes are matched case-insensitively.
 analysis_centres:
   asi: ASI
   aus: AUS
@@ -114,7 +114,7 @@ ccivs_residual_url: 'https://ccivs.bkg.bund.de/index.php?uri={series}/{page}/{pa
 # Remote sources mirrored incrementally into data/raw/<name>/ (see ivsmon/fetch.py).
 # ccivs resets connections when requests come too fast, hence `delay` (seconds).
 sources:
-  # Combination Centre rapid series: combined + individual AC solutions (R1/R4) on common
+  # Combination Center rapid series: combined + individual AC solutions (R1/R4) on common
   # a priori values and epochs. The results page links every current file.
   ccivs_rapid:
     index: https://ccivs.bkg.bund.de/index.php?uri=results/rapid

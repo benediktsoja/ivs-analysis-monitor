@@ -5,8 +5,8 @@
   "use strict";
   const MIN_DAYS = 7, RESOLVED_DAYS = 60, TIMELINE_WEEKS = 26;
   const TABLES = {
-    "dash-acs": ["24h", "Analysis centre", "#dash"], "dash-sta": ["24h", "Station", "#dash"], "dash-types": ["24h", "Session type", "#dash"],
-    "idash-acs": ["Intensives", "Analysis centre", "#idash"], "idash-sta": ["Intensives", "Station", "#idash"], "idash-prog": ["Intensives", "Programme", "#idash"],
+    "dash-acs": ["24h", "Analysis Center", "#dash"], "dash-sta": ["24h", "Station", "#dash"], "dash-types": ["24h", "Session type", "#dash"],
+    "idash-acs": ["Intensives", "Analysis Center", "#idash"], "idash-sta": ["Intensives", "Station", "#idash"], "idash-prog": ["Intensives", "Programme", "#idash"],
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const day = (iso) => Date.parse(iso + "T00:00:00Z") / 86400e3;
@@ -82,7 +82,7 @@
       `<div class="tiles"><span class="tile st-bad"><span class="tile-n">${active.length}</span><span class="tile-l"><span class="st-icon">✕</span> active</span></span>` +
       `<span class="tile st-warn"><span class="tile-n">${pending.length}</span><span class="tile-l"><span class="st-icon">!</span> pending (new)</span></span>` +
       `<span class="tile"><span class="tile-n">${resolved.length}</span><span class="tile-l">resolved in ${RESOLVED_DAYS} days</span></span></div>` +
-      `<p class="note">An alert is a row of a dashboard table (analysis centre, station, session type, Intensive programme) that has a problem
+      `<p class="note">An alert is a row of a dashboard table (Analysis Center, station, session type, Intensive programme) that has a problem
         <span class="nw">(<span class="st-icon">✕</span>)</span> cell and has had it in every snapshot for at least ${MIN_DAYS} days. Younger problems are listed as pending.
         Checks <span class="nw">(<span class="st-icon">!</span>)</span> and single sessions are not tracked. Snapshots are computed from the dashboard rules with the data as available at the
         time (the history before the first daily run is a backtest, with the publication lags of the products).</p></section>` +

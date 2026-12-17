@@ -2,7 +2,7 @@
 
 Site: [benediktsoja.github.io/ivs-analysis-monitor](https://benediktsoja.github.io/ivs-analysis-monitor/)
 
-Monitoring of operations of the IVS analysis centres (ACs), for 24h sessions and Intensives: how and when the
+Monitoring of operations of the IVS Analysis Centers (ACs), for 24h sessions and Intensives: how and when the
 ACs deliver, how their results compare with each other, with the combined solution and with reference
 solutions, and how stable their station, baseline and scale results are. It is a private tool of Benedikt Soja, IVS Analysis Coordinator, and not an IVS tool
 (see [Data and acknowledgements](#data-and-acknowledgements)).
@@ -56,14 +56,14 @@ Service for Geodesy and Astrometry (IVS) and others; they remain subject to the 
 
 - IVS products and data (analysis-centre solutions, master schedules and session analysis reports at the data
   centres OPAR and the IVS Coordinating Center).
-- IVS Combination Centre (BKG / DGFI-TUM): combined EOP series, residuals, combination protocols, timeliness.
+- IVS Combination Center (BKG / DGFI-TUM): combined EOP series, residuals, combination protocols, timeliness.
 - IERS and USNO: EOP 20 C04 and finals2000A.
 - IGN: ITRF2020 (u2024, u2025).
 
 **Acknowledgements:** This site makes use of products provided by the International VLBI Service for Geodesy
 and Astrometry (IVS). We thank everyone who contributes to these data sets: the IVS network stations,
 correlators, operation centres, data centres (OPAR, BKG, CDDIS) and the IVS Coordinating Center, and in particular
-each analysis centre and the IVS Combination Centre (BKG / DGFI-TUM). The analysis centres are CGS Matera (ASI),
+each Analysis Center and the IVS Combination Center (BKG / DGFI-TUM). The Analysis Centers are CGS Matera (ASI),
 Geoscience Australia (AUS), BKG, DGFI-TUM, GFZ Potsdam, NASA GSFC, Geospatial Information Authority of Japan (GSI),
 Institute of Applied Astronomy (IAA), IGN Spain (IGE), Norwegian Mapping Authority (NMA), Observatoire de Paris
 (OPA), Onsala Space Observatory (OSO), Universidad de Alicante (UAV), U.S. Naval Observatory (USNO) and TU Wien

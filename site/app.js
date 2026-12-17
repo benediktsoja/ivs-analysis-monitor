@@ -145,7 +145,7 @@
     if (container.id === "f-acs") {
       window.IvsStats.withRole(lab, value);  // operational ACs are underlined
       const role = window.IvsStats.roleOf(value);
-      if (role) inp.setAttribute("aria-label", `${label}, ${role} IVS analysis centre`);
+      if (role) inp.setAttribute("aria-label", `${label}, ${role} IVS Analysis Center`);
     }
     if (container.id === "f-acs" && value === (data && data.combined_ac)) lab.classList.add("chip-ivs");
     container.append(lab);
