@@ -276,7 +276,7 @@ rules live (see `tools/README.md`). The daily workflow runs it on the current da
 rows with a problem cell (`st-bad`; analysis centres, stations, session types, Intensive programmes; not single sessions)
 to `alerts-history.json`. The Alerts tab (`site/alerts.js`) lists a row as an alert once it has had a problem in every
 snapshot for 7 days, younger ones as pending, plus recently resolved alerts and a 26-week timeline. The tab is the only
-delivery channel. The history of the first two years is a weekly backtest (about 7 minutes), started once with the
+delivery channel. The history of the last half year is a weekly backtest (about 4 minutes), started once with the
 workflow input `backfill_alerts`.
 
 ## Sources (radio source positions)

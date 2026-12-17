@@ -52,3 +52,4 @@
   body.is-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 body.is-report .bar { display: none; }  /* the Report has no filters except its own AC selector */
+body.is-alerts .bar { display: none; }  /* the Alerts tab has no filters */

@@ -15,7 +15,7 @@ works, e.g. `NODE_PATH=$(npm root -g)`). The site data must exist (`python -m iv
 ```
 node tools/backtest.js --today --out snap.json                         # the data as they are
 node tools/backtest.js --dates 2025-06-01,2025-09-01 --out bt.json      # chosen past dates
-node tools/backtest.js --from 2024-12-18 --to 2026-12-16 --step 7 --out bt.json   # weekly series
+node tools/backtest.js --from 2026-06-17 --to 2026-12-16 --step 7 --out bt.json   # weekly series
 ```
 
 Options: `--site site`, `--data site/data`, `--range 90` (recent window in days), the publication lags
@@ -53,10 +53,10 @@ Cells of the session tables (`dash-ses`, `idash-ses`) are listed but depend on w
 `python -m ivsmon.alerts add --history data/alerts/alerts-history.json --snapshot snap.json` merges the problem cells
 (`status: bad`, session tables excluded) of the snapshots into the history file, which the Alerts tab reads
 (`site/data/alerts-history.json`). The daily workflow does this after the build with `--today` and persists the file in the
-Actions cache (`data/alerts`), falling back to the copy on the deployed site. One-off backfill of two years at weekly
+Actions cache (`data/alerts`), falling back to the copy on the deployed site. One-off backfill of half a year at weekly
 steps: start the workflow manually with "backfill_alerts", or locally
 
 ```
-node tools/backtest.js --from 2024-12-18 --to 2026-12-16 --step 7 --out data/alerts/backfill.json
+node tools/backtest.js --from 2026-06-17 --to 2026-12-16 --step 7 --out data/alerts/backfill.json
 python -m ivsmon.alerts add --history data/alerts/alerts-history.json --snapshot data/alerts/backfill.json --copy-to site/data/alerts-history.json
 ```

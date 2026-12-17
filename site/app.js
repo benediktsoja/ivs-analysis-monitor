@@ -78,6 +78,7 @@
     });
     $("f-acs").hidden = $("f-types").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
     document.body.classList.toggle("is-report", view === "report");
+    document.body.classList.toggle("is-alerts", view === "alerts");
     fitSticky();
   }
   // The pinned header only stays pinned while it leaves room for the page (the Intensives ribbon with many

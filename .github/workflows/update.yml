@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill_alerts:
-        description: "Recompute the alert history for the past two years (weekly backtest, ~10 min)"
+        description: "Recompute the alert history for the past half year (weekly backtest, ~4 min)"
         type: boolean
         default: false
   push:
@@ -83,7 +83,7 @@ jobs:
           if [ "${{ github.event_name }}" != "push" ]; then
             (cd tools && npm install --no-audit --no-fund && npx playwright install --with-deps chromium)
             if [ "$BACKFILL" = "true" ]; then
-              node tools/backtest.js --from "$(date -u -d '728 days ago' +%F)" --to "$(date -u +%F)" --step 7 --out data/alerts/backfill.json
+              node tools/backtest.js --from "$(date -u -d '183 days ago' +%F)" --to "$(date -u +%F)" --step 7 --out data/alerts/backfill.json
               python -m ivsmon.alerts add --history $H --snapshot data/alerts/backfill.json
             fi
             node tools/backtest.js --today --out data/alerts/today.json
