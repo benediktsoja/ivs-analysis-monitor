@@ -184,20 +184,40 @@
 
   // The AC's latest sessions in the combination protocols.
   function deliveryTable(ops, ac, R, f, d) {
-    if (!ops || R.comb || R.chk) return "";
     const a = ops.acs.findIndex((x) => x.key === ac.key);
     if (a < 0) return "";
-    const S = ops.sessions, C = ops.cells, types = new Set(f.types);
-    const by = new Map();
-    for (let k = 0; k < C.i.length; k++) if (C.a[k] === a && types.has(S.type[C.i[k]])) by.set(C.i[k], k);
-    const rows = [...by.entries()].sort((p, q) => S.mjd[q[0]] - S.mjd[p[0]]).slice(0, 12).map(([i, k]) => {
-      const st = C.st[k], bad = st !== 1;
-      return `<tr><th scope="row">${esc(S.code[i].toUpperCase())}</th><td>${esc(S.type[i])}</td><td>${d(S.mjd[i])}</td>` +
-        `<td class="${bad ? "rep-flag" : ""}">${esc(ops.status[st] || st)}</td><td>${C.lat[k] === null || C.lat[k] === undefined ? "–" : fmt(C.lat[k], 1)}</td>` +
-        `<td>${C.vf[k] === null || C.vf[k] === undefined ? "–" : fmt(C.vf[k], 2)}</td><td>${C.w[k] === null || C.w[k] === undefined ? "–" : fmt(C.w[k], 2)}</td></tr>`;
-    });
-    if (!rows.length) return "";
-    return `<div class="table-wrap"><table class="compact rep-table rep-left"><thead><tr><th>Session</th><th>Type</th><th>Date</th><th>Status in the combination</th><th title="Days from session start to arrival of the SINEX">Latency [d]</th><th>Variance factor</th><th>Weighting factor</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+    const S = ops.sessions, C = ops.cells, types = new Set(f.types), nAc = ops.acs.length, wO = R.wO;
+    // per session: how many ACs delivered, and this AC's cell
+    const cnt = new Map(), mine = new Map();
+    for (let k = 0; k < C.i.length; k++) { if (C.st[k] > 0) cnt.set(C.i[k], (cnt.get(C.i[k]) || 0) + 1); if (C.a[k] === a) mine.set(C.i[k], k); }
+    // the same definitions as the dashboard cells (dash.js opsCells): delivery against the sessions that most ACs delivered,
+    // for the session types this AC usually delivers; combined = share of the solutions that arrived in time
+    const recs = (lo, hi) => { const o = []; for (const [i, k] of mine) if (types.has(S.type[i]) && S.mjd[i] >= lo && S.mjd[i] < hi) o.push({ i, st: C.st[k], lat: C.lat[k], vf: C.vf[k], w: C.w[k], type: S.type[i] }); return o; };
+    const prior = recs(wO.priorFrom, wO.from), recent = recs(wO.from, wO.now);
+    const usual = new Set(types);
+    for (const t of types) { const q = prior.filter((c) => c.type === t); if (!q.length || q.filter((c) => c.st > 0).length / q.length < 0.5) usual.delete(t); }
+    const fin = (v) => (v !== null && v !== undefined && Number.isFinite(v));
+    const q = (v, pp) => { if (!v.length) return NaN; const t = [...v].sort((x, y) => x - y); return t[Math.min(t.length - 1, Math.floor(pp * (t.length - 1) + 0.5))]; };
+    const stats = (cs, isRecent) => {
+      const due = isRecent ? cs.filter((c) => usual.has(c.type) && (cnt.get(c.i) || 0) >= Math.max(3, 0.4 * nAc)) : cs.filter((c) => usual.has(c.type));
+      const inTime = cs.filter((c) => c.st === 1 || c.st === 3), comb = cs.filter((c) => c.st === 1);
+      const lat = cs.map((c) => c.lat).filter(fin), vf = comb.map((c) => c.vf).filter(fin), wf = comb.map((c) => c.w).filter(fin);
+      return { due: due.length, deliv: due.filter((c) => c.st > 0).length, inTime: inTime.length, comb: comb.length, lat: q(lat, 0.5), lat90: q(lat, 0.9),
+        vf: q(vf, 0.5), vf10: q(vf, 0.1), vf90: q(vf, 0.9), wf: q(wf, 0.5) };
+    };
+    const r = stats(recent, true), e = stats(prior, false);
+    if (!r.due && !r.inTime && !e.due && !e.inTime) return "";
+    const pc = (x, y) => (y ? `${x} of ${y} (${fmt((100 * x) / y, 0)} %)` : "–");
+    const row = (name, tip, f1, f2) => `<tr><th scope="row" title="${esc(tip)}">${esc(name)}</th><td>${f1}</td><td>${f2}</td></tr>`;
+    const num = (v, dd) => (Number.isFinite(v) ? fmt(v, dd) : "–");
+    const range = (o) => (Number.isFinite(o.vf) ? `${fmt(o.vf, 2)} (${fmt(o.vf10, 2)} – ${fmt(o.vf90, 2)})` : "–");
+    return `<div class="table-wrap"><table class="compact rep-table rep-left"><thead><tr><th>Combination, ${esc(ac.name)}</th><th>Recent (${d(wO.from)} – ${d(wO.now - 1)})</th><th>The two years before</th></tr></thead><tbody>` +
+      row("Delivered", "Recent: sessions that most ACs already delivered and this AC did too; before: all sessions of the usual types", pc(r.deliv, r.due), pc(e.deliv, e.due)) +
+      row("Combined", "Solutions that arrived in time and went into the combination", pc(r.comb, r.inTime), pc(e.comb, e.inTime)) +
+      row("Latency [d]", "Median (90th percentile) days from session start to arrival of the SINEX", `${num(r.lat, 1)} (${num(r.lat90, 1)})`, `${num(e.lat, 1)} (${num(e.lat90, 1)})`) +
+      row("Variance factor", "Median (10th – 90th percentile) of the variance factor in the combination", range(r), range(e)) +
+      row("Weighting factor", "Median weighting factor in the combination", num(r.wf, 2), num(e.wf, 2)) +
+      `</tbody></table></div>`;
   }
 
   // Sessions to look at: large EOP residuals (check level of the latest-session rule) and deliveries that were missing or not combined.
@@ -241,6 +261,12 @@
       for (const { a } of (cell && cell.parts) || []) if (a.det) for (const z of a.det.zs) if (Math.abs(z.z) >= R.thresholds.LAST[0]) flagged.add(z.code + "|" + z.type);
       const traces = [], shapes = [];
       const unit = data.params[p].unit;
+      if (k === 0) {
+        const lg = $("rep-legend");
+        lg.innerHTML = sysList.map((sys) => `<span class="rep-lg"><i class="rep-dot" style="background:${sys.color}"></i>${esc(sys.name)}</span>`).join("") +
+          sysList.map((sys) => `<span class="rep-lg"><i class="rep-band" style="background:${sys.soft};border-color:${sys.color}"></i>earlier offset ± WRMS (${esc(sys.name)})</span>`).join("") +
+          `<span class="rep-lg"><i class="rep-dot rep-ring"></i>≥ ${R.thresholds.LAST[0]}× the earlier WRMS off</span>`;
+      }
       for (const sys of sysList) {
         const x = [], y = [], e = [], t = [], big = [];
         if (s) for (let j = 0; j < s.i.length; j++) {
@@ -298,12 +324,12 @@
           <p class="rep-meta" id="rep-meta"></p>
         </header>
         <section class="card rep-sec"><h3>Summary</h3><div id="rep-tiles" class="rep-areas"></div><div id="rep-text"></div></section>
-        <section class="card rep-sec rep-eop"><h3 id="rep-plots-title">EOP residuals</h3><div class="rep-plots" id="rep-plots"></div><p class="note" id="rep-plots-note"></p><div id="rep-eop-table"></div></section>
+        <section class="card rep-sec rep-eop"><h3 id="rep-plots-title">EOP residuals</h3><div class="rep-legend" id="rep-legend"></div><div class="rep-plots" id="rep-plots"></div><p class="note" id="rep-plots-note"></p><div id="rep-eop-table"></div></section>
         <div class="rep-two">
           <section class="card rep-sec"><h3>Stations</h3><div id="rep-sta"></div></section>
           <section class="card rep-sec"><h3>Baselines</h3><div id="rep-bl"></div></section>
         </div>
-        <section class="card rep-sec"><h3>Delivery in the combination</h3><div id="rep-del"></div></section>
+        <section class="card rep-sec"><h3>Delivery and combination</h3><div id="rep-del"></div></section>
         <section class="card rep-sec"><h3>Sessions to look at</h3><div id="rep-ses"></div></section>
         <p class="note rep-foot" id="rep-foot"></p>
       </article>`;
