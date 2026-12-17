@@ -121,7 +121,7 @@
       }
       status(failed || "Loading source positions …", !!failed);
       for (const id of ["src-summary"]) $(id).querySelector("tbody").replaceChildren();
-      for (const id of ["c-src-detail", "c-src-off", "c-src-sc", "c-src-sky"]) Plotly.purge(id);
+      for (const id of ["c-src-detail", "c-src-off", "c-src-sc", "c-src-sky", "c-src-sky2"]) Plotly.purge(id);
       return;
     }
     status("");
@@ -258,32 +258,38 @@
       Plotly.react(id, traces, layout, h.config);
       bindClick(id);
     }
-    // sky map: size of the consensus offset
+    // sky maps of the consensus (ACo): size of the median offset, and 2D scatter
     const cs = d.acs.find((a) => a.key === d.check_ac);
-    const X = [], Y = [], Z = [], C = [];
+    const O = { X: [], Y: [], Z: [], C: [] }, S2 = { X: [], Y: [], Z: [], C: [] };
     if (cs) for (const [name, m] of d.bySrc) {
       const st = stats.get(d.check_ac + "|" + name) || (() => { const s = m.get(d.check_ac); if (!s) return null; const t = acStat(d, s, f); return t.n >= MIN_N ? t : null; })();
       if (!st || !st.A || !st.D) continue;
-      X.push(d.sources[name][0]); Y.push(d.sources[name][1]); Z.push(Math.hypot(st.A.med, st.D.med)); C.push([name, d.sources[name][2] || "", st.A.med, st.D.med, st.n, d.sources[name][0]]);
+      const info = d.sources[name], c = [name, info[2] || "", st.A.med, st.D.med, st.n, info[0], st.sd2];
+      O.X.push(info[0]); O.Y.push(info[1]); O.Z.push(Math.hypot(st.A.med, st.D.med)); O.C.push(c);
+      if (Number.isFinite(st.sd2)) { S2.X.push(info[0]); S2.Y.push(info[1]); S2.Z.push(st.sd2); S2.C.push(c); }
     }
-    const zmax = Math.max(0.3, [...Z].sort((p, q) => p - q)[Math.floor(0.95 * (Z.length - 1))] || 0.3);
-    // Aitoff projection as in the CRF plots: RA increases to the left, centre at RA 12 h
+    skyMap("c-src-sky", O, h);
+    skyMap("c-src-sky2", S2, h);
+  }
+  // Aitoff projection as in the CRF plots: RA increases to the left, centre at RA 12 h; colour up to the 95th percentile
+  function skyMap(id, P, h) {
+    const zmax = Math.max(0.3, [...P.Z].sort((p, q) => p - q)[Math.floor(0.95 * (P.Z.length - 1))] || 0.3);
     const lon = (ra) => 180 - ra, grid = h.css("--grid"), ink = h.css("--ink-2") || h.css("--ink");
     const lab = { type: "scattergeo", mode: "text", hoverinfo: "skip", showlegend: false, textfont: { size: 10, color: ink },
       lon: [], lat: [], text: [] };
     for (let hh = 2; hh <= 22; hh += 2) { lab.lon.push(lon(hh * 15)); lab.lat.push(-4); lab.text.push(hh + "h"); }
     for (const dd of [-60, -30, 30, 60]) { lab.lon.push(-176); lab.lat.push(dd); lab.text.push(dd + "°"); }
-    Plotly.react("c-src-sky", [lab, {
-      type: "scattergeo", mode: "markers", lon: X.map(lon), lat: Y, customdata: C,
-      marker: { size: 8, color: Z, cmin: 0, cmax: zmax, colorscale: "Viridis", reversescale: true, line: { width: 0 }, colorbar: { title: { text: "mas" }, thickness: 12, len: 0.8 } },
-      hovertemplate: "<b>%{customdata[0]}</b> %{customdata[1]}<br>α %{customdata[5]:.1f}° δ %{lat:.1f}°<br>dRA·cosδ %{customdata[2]:+.2f}, dDec %{customdata[3]:+.2f} mas<br>N %{customdata[4]}<extra></extra>",
+    Plotly.react(id, [lab, {
+      type: "scattergeo", mode: "markers", lon: P.X.map(lon), lat: P.Y, customdata: P.C,
+      marker: { size: 7, color: P.Z, cmin: 0, cmax: zmax, colorscale: "Viridis", reversescale: true, line: { width: 0 }, colorbar: { title: { text: "mas" }, thickness: 12, len: 0.8 } },
+      hovertemplate: "<b>%{customdata[0]}</b> %{customdata[1]}<br>α %{customdata[5]:.1f}° δ %{lat:.1f}°<br>dRA·cosδ %{customdata[2]:+.2f}, dDec %{customdata[3]:+.2f} mas<br>2D scatter %{customdata[6]:.2f} mas · N %{customdata[4]}<extra></extra>",
     }], h.baseLayout({
-      showlegend: false, height: 460, margin: { l: 8, r: 8, t: 8, b: 8 },
+      showlegend: false, height: 340, margin: { l: 4, r: 4, t: 4, b: 4 },
       geo: { projection: { type: "aitoff" }, showland: false, showcoastlines: false, showcountries: false, showocean: false, showlakes: false, showrivers: false,
         bgcolor: "rgba(0,0,0,0)", showframe: true, framecolor: h.css("--axis"),
         lonaxis: { range: [-180, 180], showgrid: true, dtick: 30, gridcolor: grid }, lataxis: { range: [-90, 90], showgrid: true, dtick: 30, gridcolor: grid } },
     }), h.config);
-    bindClick("c-src-sky");
+    bindClick(id);
   }
   const aco0 = (t) => (t.aco ? 1 : 0);
 
