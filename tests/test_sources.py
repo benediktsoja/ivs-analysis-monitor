@@ -216,3 +216,17 @@ def test_cos_dec_and_fixed_components_in_series():
     assert by["iaa"]["a"][0] is None and by["iaa"]["d"][0] == 300
     assert by["chk"]["a"][0] == 100 and by["chk"]["n"][0] == 3  # IAA has no RA: it joins the Dec consensus only
     assert out["sources"]["0100+600"][1] == pytest.approx(60.0, abs=1e-3)
+
+
+def test_icrf3_is_the_reference_where_available(tmp_path):
+    from ivsmon.parsers import icrf3
+    f = tmp_path / "icrf3sx.txt"
+    f.write_text("ICRF J000020.3-322101    2357-326       00 00 20.39997606    -32 21 01.2337415     0.00000804     0.0002624 -0.0602   56559.8  52306.7  57776.0     4    237      0\n"
+                 "ICRF J000108.6+191433    2358+189   D   00 01 08.62156616     19 14 33.8017136     0.00000260     0.0000472 -0.0314   55771.9  50085.5  58205.8   168   3584      0\n")
+    cat = icrf3.read(f)
+    ra, de = cat["2357-326"]
+    assert abs(math.degrees(ra) - 0.0849999) < 1e-6 and de < 0 and abs(math.degrees(de) + 32.35034) < 1e-4
+    assert cat["2358+189"] == cat["J000108.6+191433"]
+    ex = [_ex(ac, f"r1{k:04d}", 61000 + k, [["2357-326", ra + 0.1 / MAS, de, 0.0, 0.0, 0.3, 0.3]]) for ac in ("asi", "bkg", "gfz") for k in range(6)]
+    out = sources.analyse(config.load(), ex, min_sessions=5, ac_order=["asi", "bkg", "gfz", "ivs"], icrf3=cat)
+    assert {s["ac"]: s["a"][0] for s in out["series"]}["asi"] == round(0.1 * math.cos(de) * 100)

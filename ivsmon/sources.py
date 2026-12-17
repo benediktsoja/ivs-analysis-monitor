@@ -7,8 +7,8 @@ were already extracted for stations: ``trf.extract`` records, per file, which ve
 (``done[".src"][name]``, see ``flag``). Files whose flag is older are downloaded again and only the sources are read
 (newest first, after the files that are new altogether), within the same time budget as everything else.
 
-Analysis (``build``): offsets from one common reference position per source (the median of the a priori values of
-all files, so the ACs' different a priori catalogues do not look like AC differences), in mas on the sky:
+Analysis (``build``): offsets from one common reference position per source (the ICRF3 S/X position, data/icrf3/icrf3sx.txt;
+the median of the a priori values of all files for sources not in ICRF3, so the ACs' different a priori catalogues do not look like AC differences), in mas on the sky:
 dRA*cos(dec) and dDec; a consensus series ("ACo" of the sources) per session: weighted median over the ACs.
 """
 
@@ -86,8 +86,9 @@ def _wrap(x):
     return (np.asarray(x) + math.pi) % (2 * math.pi) - math.pi
 
 
-def _reference(extracts: list[dict]) -> dict[str, tuple[float, float]]:
-    """name -> (RA, dec) [rad]: median of the a priori values of all files (RA about the first value, for the wrap at 0)."""
+def _reference(extracts: list[dict], icrf3: dict | None = None) -> dict[str, tuple[float, float]]:
+    """name -> (RA, dec) [rad]: the ICRF3 position where the catalogue has the source, else the median of the a priori values
+    of all files (RA about the first value, for the wrap at 0)."""
     ra, de = defaultdict(list), defaultdict(list)
     for d in extracts:
         for n, a, b, *_ in d["rows"]:
@@ -97,6 +98,8 @@ def _reference(extracts: list[dict]) -> dict[str, tuple[float, float]]:
     for n in ra:
         a0 = ra[n][0]
         out[n] = (a0 + float(np.median(_wrap(np.array(ra[n]) - a0))), float(np.median(de[n])))
+        if icrf3 and n in icrf3:
+            out[n] = icrf3[n]
     return out
 
 
@@ -123,10 +126,11 @@ def consensus(vals: np.ndarray, sig: np.ndarray) -> tuple[float, float, int] | N
     return _wmedian(v, w), float(1 / math.sqrt(w.sum())), int(keep.sum())
 
 
-def analyse(cfg: Config, extracts: list[dict], min_sessions: int = 10, ac_order: list[str] | None = None) -> dict:
+def analyse(cfg: Config, extracts: list[dict], min_sessions: int = 10, ac_order: list[str] | None = None,
+            icrf3: dict | None = None) -> dict:
     """The site's sources.json from the source extracts (see module docstring)."""
     extracts = [d for d in extracts if cfg.session_type(d["session"]) and d.get("epoch") is not None]
-    ref = _reference(extracts)
+    ref = _reference(extracts, icrf3)
     sessions = sorted({(d["session"], d["epoch"]) for d in extracts}, key=lambda s: s[1])
     sindex, scode, smjd = {}, [], []
     for code, mjd in sessions:
@@ -190,7 +194,7 @@ def analyse(cfg: Config, extracts: list[dict], min_sessions: int = 10, ac_order:
         "acs": [{"key": a, "name": "ACo" if a == cfg.check_ac else cfg.analysis_centres.get(a, a.upper()),
                  "role": "check" if a == cfg.check_ac else cfg.ac_roles.get(a, ""), "has": a in present} for a in order],
         "combined_ac": cfg.combined_ac, "check_ac": cfg.check_ac, "unit": UNIT,
-        "reference": "median a priori position of the AC files",
+        "reference": "ICRF3 S/X position (median a priori of the AC files for sources not in ICRF3)" if icrf3 else "median a priori position of the AC files",
         "session_types": [t for t in cfg.session_types if any(cfg.session_type(c) == t for c in scode)],
         "sessions": {"code": scode, "type": [cfg.session_type(c) for c in scode], "mjd": smjd},
         "sources": {n: [round(math.degrees(ref[n][0]) % 360, 3), round(math.degrees(ref[n][1]), 3), icrf.get(n, "")]
@@ -199,7 +203,7 @@ def analyse(cfg: Config, extracts: list[dict], min_sessions: int = 10, ac_order:
     }
 
 
-def build(cfg: Config, folder: Path, out_dir: Path, ac_order: list[str] | None = None) -> Path | None:
+def build(cfg: Config, folder: Path, out_dir: Path, ac_order: list[str] | None = None, data_dir: Path | None = None) -> Path | None:
     """data/sources.json from <folder>/src; None (and no file) without extracts."""
     from . import eop
 
@@ -207,7 +211,17 @@ def build(cfg: Config, folder: Path, out_dir: Path, ac_order: list[str] | None =
     if not ex:
         log.info("sources: no source extracts yet, sources.json not written")
         return None
-    data = analyse(cfg, ex, int(cfg.trf.get("source_min_sessions", 10)), ac_order)
+    icrf3 = None
+    path = (data_dir or folder.parent / "icrf3") / "icrf3sx.txt"
+    if path.exists():
+        try:
+            from .parsers import icrf3 as icrf3_mod
+            icrf3 = icrf3_mod.read(path) or None
+        except Exception as exc:
+            log.warning("sources: ICRF3 catalogue %s: %s", path, exc)
+    if icrf3 is None:
+        log.warning("sources: no ICRF3 catalogue, the reference is the median a priori position")
+    data = analyse(cfg, ex, int(cfg.trf.get("source_min_sessions", 10)), ac_order, icrf3)
     path = eop.write_json(data, out_dir, "sources.json")
     log.info("wrote %s (%d sources, %d series from %d files)", path, len(data["sources"]), len(data["series"]), len(ex))
     return path

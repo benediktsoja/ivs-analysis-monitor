@@ -203,7 +203,7 @@ def cmd_build(cfg, args) -> int:
     try:  # radio source positions (Sources tab); sources are not ITRF dependent
         from . import sources
         folder = args.data / "sinex_extracts"
-        sources.build(cfg, folder, args.out, sources.station_acs(folder))
+        sources.build(cfg, folder, args.out, sources.station_acs(folder), args.data / "icrf3")
     except Exception as exc:
         logging.error("build: sources: %s", exc)
 

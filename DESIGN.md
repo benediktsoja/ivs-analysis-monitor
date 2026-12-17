@@ -289,7 +289,7 @@ normal-equation-only files) carry per-session source parameters `RS_RA` / `RS_DE
 per-file index into `SOURCE/ID` (second column = IERS name = the key between ACs). Estimated freely each session: formal errors 0.2 to a few mas,
 offsets of the size of the formal errors (median |d|/σ 1 to 2.4); exceptions: IAA fixes about half of its sources (σ = 0, skipped), GSFC, IGE, NMA
 have a loose prior of about 5 mas (σ ≈ 5.4 / 4.5 mas for every source) that dominates their formal errors. The ACs' a priori catalogues differ by up to
-0.2 mas, so offsets are taken from a common reference per source (median a priori of all files), not from each file's own a priori.
+0.2 mas, so offsets are taken from a common reference per source, not from each file's own a priori: the ICRF3 S/X position (`icrf3` source in `config/monitor.yaml`, parsed by `ivsmon/parsers/icrf3.py`), and the median a priori of all files for sources that are not in ICRF3.
 Extraction is part of `trf.extract` (same download, extract in `sinex_extracts/src/`); `done[".src"][name]` holds file version + `SRC_VERSION`,
 so files extracted for stations only are downloaded again after the new files (newest first, sources only) within the same budget; a source
 problem never blocks the station extract. Output `sources.json` (offsets in 0.01 mas as integers, sources not ITRF dependent). Consensus ("ACo" of

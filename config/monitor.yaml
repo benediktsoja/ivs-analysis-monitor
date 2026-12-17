@@ -150,6 +150,11 @@ sources:
     files:
       - https://datacenter.iers.org/data/latestVersion/finals.all.iau2000.txt
     delay: 1
+  # ICRF3 S/X positions: the reference of the Sources tab.
+  icrf3:
+    files:
+      - https://iers.obspm.fr/icrs-pc/icrf/icrf3sx.txt
+    delay: 1
   # IVS master schedule of the 24h sessions, one page per year (stations scheduled / removed,
   # processing state); the analysis reports per session are fetched by ivsmon.reports.
   ivscc_24h:
