@@ -383,14 +383,29 @@
           (formal errors 0.2 to a few mas); IAA fixes about half of its sources (not shown), GSFC, IGE and NMA have a loose prior of
           about 5 mas that dominates their formal errors. <b>ACo</b> here is a consensus of the ACs per source and session: values beyond 4 robust σ
           from the median of the ACs are left out, then the weighted median with weights 1/(σ² + 0.3²) mas² (at least 3 ACs); its error
-          is the formal error of the weighted mean, without the common error of the ACs. Scatter: rms of AC − ACo about its median
-          (the consensus contains the AC itself, so the AC scatter is somewhat underestimated); with outlier rejection on, differences beyond
+          is the formal error of the weighted mean, without the common error of the ACs. Scatter: rms of a source's offset series about its median (the same for every row, ACo included); with outlier rejection on, values beyond
           5 robust σ are not used. Sources with at least 5 solutions of the AC in the selection.</p>
       </section>
       <section class="card">
-        <h2>Sources by scatter between the ACs</h2>
-        <div class="table-wrap" style="max-height: 460px; overflow-y: auto"><table id="src-table" class="compact"><thead></thead><tbody></tbody></table></div>
-        <p class="note">One row per source; scatter is √(RA² + Dec²) of the rms of AC − ACo [mas]. Click a row to plot the source.</p>
+        <h2>Offset from the reference position against declination</h2>
+        <div id="c-src-off"></div>
+        <p class="note">Offset from the reference position (median a priori of the AC files; the ACs are asked
+          to use ICRF3): median over the period, in dRA·cosδ and dDec. Stars: the ACo value of each source; lines: per AC the median of its sources in
+          20° declination bins (at least 3 sources). A trend with declination shows a systematic
+          difference between an AC's solution and the a priori catalogue. Click a point to show that source's time series below.</p>
+      </section>
+      <section class="card">
+        <h2>Scatter against declination</h2>
+        <div id="c-src-sc"></div>
+        <p class="note">Rms of the session offsets of a source about their median (values beyond 5 robust σ left out when "reject outliers" is on). Stars:
+          ACo per source; lines: per AC the median over its sources in 20° declination bins. Southern sources are observed with fewer and weaker
+          baselines, so the scatter is expected to rise towards negative declination.</p>
+      </section>
+      <section class="card">
+        <h2>Sky map of the consensus offsets (ACo)</h2>
+        <div id="c-src-sky"></div>
+        <p class="note">Size of the median ACo offset from the reference position, √(dRA·cosδ² + dDec²) [mas], at the position of each source;
+          colour scale up to the 95th percentile. Regional patterns point to a systematic catalogue difference rather than to single sources.</p>
       </section>
       <section class="card">
         <h2 id="src-detail-title">Source time series</h2>

@@ -45,19 +45,19 @@
     return out;
   }
 
-  // Scatter of one AC's source about the consensus: per component the rms about the median difference, after dropping
-  // values beyond 5 robust σ when requested. Outliers are counted either way.
+  // Scatter of one AC's source (also the ACo consensus): per component the rms of the offset series about its median,
+  // after dropping values beyond 5 robust σ when requested. Outliers are counted either way.
   function compStat(vals, robust) {
     const v = vals.filter(Number.isFinite);
     if (v.length < MIN_N) return null;
     const m = median(v), lim = CLIP * Math.max(rsd(v), FLOOR);
     const kept = v.filter((x) => Math.abs(x - m) <= lim);
     const use = robust ? kept : v;
-    return { sd: rms(use, median(use)), out: v.length - kept.length, n: v.length };
+    return { sd: rms(use, median(use)), out: v.length - kept.length, n: v.length, med: median(use) };
   }
   function acStat(d, s, f) {
     const p = points(d, s, f);
-    const A = compStat(p.map((x) => x.ra), f.robust), D = compStat(p.map((x) => x.rd), f.robust);
+    const A = compStat(p.map((x) => x.a), f.robust), D = compStat(p.map((x) => x.d), f.robust);
     const fa = median(p.map((x) => x.sa)), fd = median(p.map((x) => x.sd));
     return { n: p.length, A, D, fa, fd, out: (A ? A.out : 0) + (D ? D.out : 0),
       sd2: A && D ? Math.hypot(A.sd, D.sd) : NaN };
@@ -120,8 +120,8 @@
           .catch((e) => { failed = "No source data yet (data/sources.json: " + e.message + "). The source positions are extracted from the AC SINEX files over several daily runs."; loading = null; redraw(); });
       }
       status(failed || "Loading source positions …", !!failed);
-      for (const id of ["src-summary", "src-table"]) $(id).querySelector("tbody").replaceChildren();
-      Plotly.purge("c-src-detail");
+      for (const id of ["src-summary"]) $(id).querySelector("tbody").replaceChildren();
+      for (const id of ["c-src-detail", "c-src-off", "c-src-sc", "c-src-sky"]) Plotly.purge(id);
       return;
     }
     status("");
@@ -130,61 +130,48 @@
     for (const a of acs) for (const [name, m] of d.bySrc) { const s = m.get(a.key); if (s) { const st = acStat(d, s, f); if (st.n >= MIN_N) stats.set(a.key + "|" + name, st); } }
     renderSummary(d, acs, stats, f, h);
     renderSources(d, acs, stats, f, h);
+    renderDec(d, acs, stats, f, h);
     renderDetail(d, acs, f, h);
   }
 
   function renderSummary(d, acs, stats, f, h) {
     const cols = [["AC"], ["Sources", "Sources with at least 5 solutions in the selection"], ["Solutions"],
-      ["Formal err. RA·cosδ", "Median formal error, median over the AC's sources [mas]"], ["Formal err. Dec"],
-      ["Scatter RA·cosδ", "Median over sources of the rms of AC − ACo [mas]"], ["Scatter Dec"],
+      ["Scatter RA·cosδ", "Median over the AC's sources of the rms of the source's offset series about its median [mas]"], ["Scatter Dec"],
       ["Scatter 2D", "Median over sources of √(RA² + Dec²) of the scatter [mas]"],
-      ["Error scale", "Scatter (2D) / formal error (2D): above 1 the formal errors are too small (the consensus contains the AC itself, so this is a lower limit)"],
-      ["Outliers", "Solutions beyond 5 robust σ of the AC − ACo differences, share of all solutions"]];
+      ["Formal err. RA·cosδ", "Median formal error, median over the AC's sources [mas]"], ["Formal err. Dec"],
+      ["Error scale", "Scatter (2D) / formal error (2D): above 1 the formal errors are too small. For ACo the formal error leaves out the common error of the ACs, so it is a lower limit"],
+      ["Outliers", "Solutions beyond 5 robust σ of the source's series, share of all solutions"]];
     head("src-summary", cols);
     const rows = acs.map((a) => {
       const ss = [...stats].filter(([k]) => k.startsWith(a.key + "|")).map(([, v]) => v);
       const aco = a.key === d.check_ac;
       const n = ss.reduce((p, s) => p + s.n, 0);
       const fa = median(ss.map((s) => s.fa)), fd = median(ss.map((s) => s.fd));
-      const sa = aco ? NaN : median(ss.map((s) => (s.A ? s.A.sd : NaN))), sdd = aco ? NaN : median(ss.map((s) => (s.D ? s.D.sd : NaN)));
-      const s2 = aco ? NaN : median(ss.map((s) => s.sd2));
-      const es = aco ? NaN : s2 / median(ss.map((s) => Math.hypot(s.fa, s.fd)));
-      const out = aco ? NaN : (100 * ss.reduce((p, s) => p + s.out, 0)) / Math.max(1, n);
-      const keys = [acKey(a.name), ss.length, n, fa, fd, sa, sdd, s2, es, out];
-      return { ac: a.key, combined: aco, keys, cells: [a.name, String(ss.length), String(n), h.fmt(fa, 2), h.fmt(fd, 2),
-        h.fmt(sa, 2), h.fmt(sdd, 2), h.fmt(s2, 2), h.fmt(es, 2), Number.isFinite(out) ? h.fmt(out, 1) + " %" : "–"] };
+      const sa = median(ss.map((s) => (s.A ? s.A.sd : NaN))), sdd = median(ss.map((s) => (s.D ? s.D.sd : NaN)));
+      const s2 = median(ss.map((s) => s.sd2));
+      const es = s2 / median(ss.map((s) => Math.hypot(s.fa, s.fd)));
+      const out = (100 * ss.reduce((p, s) => p + s.out, 0)) / Math.max(1, n);
+      const keys = [acKey(a.name), ss.length, n, sa, sdd, s2, fa, fd, es, out];
+      return { ac: a.key, combined: aco, keys, cells: [a.name, String(ss.length), String(n), h.fmt(sa, 2), h.fmt(sdd, 2), h.fmt(s2, 2),
+        h.fmt(fa, 2), h.fmt(fd, 2), h.fmt(es, 2), Number.isFinite(out) ? h.fmt(out, 1) + " %" : "–"] };
     });
     table("src-summary", rows, sortSum || { col: 0, asc: true }, (c) => { sortSum = c; });
   }
 
+  // The source choice for the time series below (sources with enough ACo solutions) and the plots against declination.
   function renderSources(d, acs, stats, f, h) {
-    const names = [...d.bySrc.keys()];
-    const real = acs.filter((a) => a.key !== d.check_ac);
-    head("src-table", [["Source", "IERS name; click a row for its time series"], ["Dec [°]"], ["Solutions", "ACo (consensus) values in the selection"],
-      ["Scatter 2D", "Median over the selected ACs of √(RA² + Dec²) of the scatter of AC − ACo [mas]"], ["Worst AC", "AC with the largest 2D scatter"],
-      ["Outliers", "AC solutions beyond 5 robust σ of AC − ACo, all selected ACs"], ...real.map((a) => [a.name + " 2D", `${a.name}: 2D scatter of AC − ACo [mas]`])]);
-    const rows = [];
-    for (const n of names) {
-      const cs = d.cons.get(n), cser = d.bySrc.get(n).get(d.check_ac);
-      const nc = cser ? points(d, cser, f).length : 0;
-      if (nc < MIN_N) continue;
-      const per = real.map((a) => stats.get(a.key + "|" + n));
-      const vals = per.map((s) => (s ? s.sd2 : NaN));
-      const fin = vals.filter(Number.isFinite);
-      if (!fin.length) continue;
-      const worst = vals.indexOf(Math.max(...fin));
-      const out = per.reduce((p, s) => p + (s ? s.out : 0), 0);
-      const dec = d.sources[n][1];
-      rows.push({ keys: [n, dec, nc, median(fin), real[worst].name, out, ...vals], sel: n === pick,
-        cells: [n, h.fmt(dec, 0), String(nc), h.fmt(median(fin), 2), real[worst].name + " " + h.fmt(vals[worst], 1), String(out), ...vals.map((v) => h.fmt(v, 2))],
-        tips: [d.sources[n][2] || "", , , , , , ...real.map(() => "")],
-        onclick: () => { pick = n; rerender(); } });
+    const list = [];
+    for (const n of d.bySrc.keys()) {
+      const cser = d.bySrc.get(n).get(d.check_ac);
+      if (cser && points(d, cser, f).length >= MIN_N) list.push(n);
     }
-    if (!rows.length) { $("src-table").querySelector("tbody").replaceChildren(); status("No source has 5 or more solutions in this selection."); }
-    table("src-table", rows, sortSt, (c) => { sortSt = c; });
+    list.sort();
+    if (!list.length) status("No source has 5 or more solutions in this selection.");
+    if (!list.includes(pick)) {
+      const cnt = (n) => points(d, d.bySrc.get(n).get(d.check_ac), f).length;
+      pick = list.length ? list.reduce((p, q) => (cnt(q) > cnt(p) ? q : p)) : null;
+    }
     const sel = $("src-pick-key");
-    const list = rows.map((r) => r.keys[0]).sort();
-    if (!list.includes(pick)) pick = rows.length ? [...rows].sort((p, q) => q.keys[2] - p.keys[2])[0].keys[0] : null;
     sel.replaceChildren(...list.map((n) => Object.assign(document.createElement("option"), { value: n, textContent: `${n}  (δ ${d.sources[n][1].toFixed(0)}°)` })));
     sel.value = pick || "";
     sel.onchange = () => { pick = sel.value; rerender(); };
@@ -192,6 +179,100 @@
     md.value = mode;
     md.onchange = () => { mode = md.value; rerender(); };
   }
+
+  // Plots against declination: median offset from the reference position and scatter per source and AC; sky map of the
+  // consensus offsets. Points are sources; ACo is the teal star. A click selects the source for the time series.
+  function bindClick(div) {
+    const el = $(div);
+    if (el.dataset.bound) return;
+    el.dataset.bound = "1";
+    el.on("plotly_click", (ev) => { const n = ev.points && ev.points[0] && ev.points[0].customdata && ev.points[0].customdata[0]; if (n && src.bySrc.has(n)) { pick = n; rerender(); } });
+  }
+  const BIN = 20;  // declination bins [°]
+  function renderDec(d, acs, stats, f, h) {
+    const comps = [["A", "RA·cosδ"], ["D", "Dec"]];
+    // per AC the median over the sources of each declination bin (at least 3 sources); the ACo sources are the points
+    const binned = (a, ck, kind) => {
+      const bins = new Map();
+      for (const [name] of d.bySrc) {
+        const st = stats.get(a.key + "|" + name);
+        if (!st || !st[ck]) continue;
+        const k = Math.min(Math.floor((d.sources[name][1] + 90) / BIN), 180 / BIN - 1);
+        if (!bins.has(k)) bins.set(k, []);
+        bins.get(k).push(st[ck][kind]);
+      }
+      const X = [], Y = [], N = [];
+      [...bins].sort((p, q) => p[0] - q[0]).forEach(([k, v]) => { if (v.length >= 3) { X.push(-90 + (k + 0.5) * BIN); Y.push(median(v)); N.push(v.length); } });
+      return { X, Y, N };
+    };
+    for (const [id, kind] of [["c-src-off", "med"], ["c-src-sc", "sd"]]) {
+      const traces = [], annotations = [], ranges = [];
+      comps.forEach(([ck, label], c) => {
+        const ax = c === 0 ? "" : String(c + 1), all = [];
+        const dom = c === 0 ? 0 : 0.54;
+        const real = acs.filter((a) => a.key !== d.check_ac);
+        // ACo: one point per source
+        const cser = acs.find((a) => a.key === d.check_ac);
+        if (cser) {
+          const X = [], Y = [], C = [];
+          for (const [name] of d.bySrc) {
+            const st = stats.get(d.check_ac + "|" + name);
+            if (!st || !st[ck]) continue;
+            X.push(d.sources[name][1]); Y.push(st[ck][kind]); C.push([name, d.sources[name][2] || "", st[ck].n, st[ck].sd]);
+          }
+          all.push(...Y);
+          traces.push({ type: "scatter", mode: "markers", name: "ACo (sources)", legendgroup: "aco", showlegend: c === 0, xaxis: "x" + ax, yaxis: "y" + ax, x: X, y: Y, customdata: C,
+            marker: { size: 6, symbol: "star", color: h.css("--aco"), opacity: 0.55, line: { width: 0 } },
+            hovertemplate: `<b>%{customdata[0]}</b> %{customdata[1]}<br>ACo, δ %{x:.0f}°<br>${kind === "med" ? "median offset" : "scatter"} %{y:.2f} mas<br>${kind === "med" ? "scatter %{customdata[3]:.2f} mas · " : ""}N %{customdata[2]}<extra></extra>` });
+        }
+        for (const a of real) {
+          const q = d.acByKey.get(a.key).q, bn = binned(a, ck, kind);
+          all.push(...bn.Y);
+          traces.push({ type: "scatter", mode: "lines+markers", name: a.name, legendgroup: a.key, showlegend: c === 0, xaxis: "x" + ax, yaxis: "y" + ax, x: bn.X, y: bn.Y, customdata: bn.N.map((n) => [n]),
+            line: { width: 1.4, color: h.palette(q).color }, marker: { size: 5, color: h.palette(q).color, symbol: h.palette(q).symbol },
+            hovertemplate: `<b>${a.name}</b> δ %{x:.0f}° (${BIN}° bin)<br>${kind === "med" ? "median offset" : "median scatter"} %{y:.2f} mas<br>%{customdata[0]} sources<extra></extra>` });
+        }
+        let lo, hi;
+        if (kind === "med") { const half = Math.max(1.1 * Math.max(...all.map(Math.abs).filter(Number.isFinite).sort((p, q) => p - q).slice(0, Math.ceil(0.97 * all.length)), 0), 0.3); lo = -half; hi = half; }
+        else { lo = 0; const sorted = all.filter(Number.isFinite).sort((p, q) => p - q); hi = Math.max(0.5, (sorted[Math.floor(0.97 * (sorted.length - 1))] || 1) * 1.15); }
+        ranges.push([lo, hi]);
+        const off = all.filter((v) => v < lo || v > hi).length;
+        annotations.push({ text: `<b>${label}</b> [mas]${off ? ` · ${off} off-scale` : ""}`, xref: "paper", yref: "paper", x: dom, y: 1, xanchor: "left", yanchor: "bottom",
+          showarrow: false, font: { size: 12, color: h.css("--ink") } });
+      });
+      const layout = h.baseLayout({
+        showlegend: true, legend: { ...h.legendTop, y: 1.2, yanchor: "bottom" }, height: 360, grid: { rows: 1, columns: 2, pattern: "independent", xgap: 0.08 }, annotations,
+        margin: { l: 56, r: 16, t: 84, b: 44 },
+      });
+      ranges.forEach((r, k) => {
+        const ax = k === 0 ? "" : String(k + 1);
+        layout["xaxis" + ax] = { title: { text: "Declination [°]" }, range: [-95, 95], gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") };
+        layout["yaxis" + ax] = { title: { text: "mas" }, range: r, gridcolor: h.css("--grid"), zerolinecolor: h.css("--axis") };
+      });
+      Plotly.react(id, traces, layout, h.config);
+      bindClick(id);
+    }
+    // sky map: size of the consensus offset
+    const cs = d.acs.find((a) => a.key === d.check_ac);
+    const X = [], Y = [], Z = [], C = [];
+    if (cs) for (const [name, m] of d.bySrc) {
+      const st = stats.get(d.check_ac + "|" + name) || (() => { const s = m.get(d.check_ac); if (!s) return null; const t = acStat(d, s, f); return t.n >= MIN_N ? t : null; })();
+      if (!st || !st.A || !st.D) continue;
+      X.push(d.sources[name][0]); Y.push(d.sources[name][1]); Z.push(Math.hypot(st.A.med, st.D.med)); C.push([name, d.sources[name][2] || "", st.A.med, st.D.med, st.n]);
+    }
+    const zmax = Math.max(0.3, [...Z].sort((p, q) => p - q)[Math.floor(0.95 * (Z.length - 1))] || 0.3);
+    Plotly.react("c-src-sky", [{
+      type: "scatter", mode: "markers", x: X, y: Y, customdata: C,
+      marker: { size: 8, color: Z, cmin: 0, cmax: zmax, colorscale: "Viridis", reversescale: true, line: { width: 0 }, colorbar: { title: { text: "mas" }, thickness: 12, len: 0.9 } },
+      hovertemplate: "<b>%{customdata[0]}</b> %{customdata[1]}<br>α %{x:.1f}° δ %{y:.1f}°<br>dRA·cosδ %{customdata[2]:+.2f}, dDec %{customdata[3]:+.2f} mas<br>N %{customdata[4]}<extra></extra>",
+    }], h.baseLayout({
+      showlegend: false, height: 380, margin: { l: 56, r: 16, t: 16, b: 44 },
+      xaxis: { title: { text: "Right ascension [°]" }, range: [370, -10], gridcolor: h.css("--grid") },
+      yaxis: { title: { text: "Declination [°]" }, range: [-95, 95], gridcolor: h.css("--grid") },
+    }), h.config);
+    bindClick("c-src-sky");
+  }
+  const aco0 = (t) => (t.aco ? 1 : 0);
 
   function renderDetail(d, acs, f, h) {
     const title = $("src-detail-title");
