@@ -308,7 +308,8 @@
           <p class="rep-meta" id="rep-meta"></p>
         </header>
         <section class="card rep-sec"><h3>Summary</h3><div id="rep-tiles" class="rep-areas"></div><div id="rep-text"></div></section>
-        <section class="card rep-sec rep-eop"><h3>EOP residuals and baseline repeatability</h3><div id="rep-eop-table"></div><p class="note" id="rep-tbl-note"></p><div class="rep-pblock"><h4 id="rep-plots-title">EOP residuals</h4><div class="rep-legend" id="rep-legend"></div><div class="rep-plots" id="rep-plots"></div><p class="note" id="rep-plots-note"></p></div></section>
+        <section class="card rep-sec rep-eop"><h3 id="rep-plots-title">EOP residuals</h3><div class="rep-legend" id="rep-legend"></div><div class="rep-plots" id="rep-plots"></div><p class="note" id="rep-plots-note"></p></section>
+        <section class="card rep-sec"><h3>EOP residuals and baseline repeatability</h3><div id="rep-eop-table"></div><p class="note" id="rep-tbl-note"></p></section>
         <section class="card rep-sec"><h3>Delivery and combination</h3><div id="rep-del"></div></section>
         <section class="card rep-sec"><h3>Sessions to look at</h3><div id="rep-ses"></div></section>
         <p class="note rep-foot" id="rep-foot"></p>
