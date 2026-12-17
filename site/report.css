@@ -21,6 +21,7 @@
 .rep-st.st-bad .st-icon, .rep-area.st-bad .st-icon, .rep-overall.st-bad .st-icon { color: var(--bad); }
 .rep-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 10px; }
 .rep-plot { min-width: 0; height: 190px; }
+.rep-pimg { display: none; }
 .rep-plot.rep-empty { height: auto; color: var(--muted); font-size: 13px; padding: 8px; }
 .rep-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 16px; }
 .rep-table td, .rep-table th { text-align: right; }
@@ -39,11 +40,14 @@
   body.is-report .card { border: 0; border-bottom: 1px solid #ccc; border-radius: 0; padding: 6px 0; margin: 0; break-inside: avoid; }
   body.is-report .card.rep-eop { break-inside: auto; }
   body.is-report .rep-plots { break-inside: avoid; }
+  body.is-report .rep-sec h3 { break-after: avoid; }
   body.is-report .rep-sec ul, body.is-report .rep-sec p { font-size: 11px; line-height: 1.35; }
   body.is-report table { font-size: 10px; }
   body.is-report th, body.is-report td { padding: 2px 5px; }
-  body.is-report .rep-plots { grid-template-columns: repeat(3, 1fr); gap: 2px 6px; }
-  body.is-report .rep-plot { height: 160px; }
+  body.is-report .rep-plots { grid-template-columns: repeat(2, 1fr); gap: 4px 8px; }
+  body.is-report .rep-plot.has-img { display: none; }
+  body.is-report .rep-pimg.ready { display: block; width: 100%; height: auto; break-inside: avoid; }
+  body.is-report .rep-plot:not(.has-img) { height: 190px; }
   body.is-report .rep-two { grid-template-columns: 1fr 1fr; gap: 0 10px; }
   body.is-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

@@ -17,7 +17,7 @@
   const PLOT_PARAMS = ["xpol", "ypol", "ut1", "dx", "dy"];
 
   let acKey = null, built = false;
-  const plotDivs = [];
+  const plotDivs = [], plotImgs = [];
 
   // ---- helpers ------------------------------------------------------------------------------------------
   const stCell = (a, extra = "") => `<td class="st st-${a.status}${extra}" title="${esc(LABEL[a.status])}"><span class="st-icon" aria-label="${LABEL[a.status]}">${ICON[a.status]}</span> ${esc(a.text || "")}</td>`;
@@ -257,6 +257,7 @@
         const q = part && part.a.det;
         if (q) shapes.push({ type: "rect", xref: "paper", x0: 0, x1: 1, yref: "y", y0: q.priorOffset - q.priorWrms, y1: q.priorOffset + q.priorWrms, fillcolor: sys.soft, line: { width: 0 }, layer: "below" });
       }
+      plotImgs[k].classList.remove("ready"); div.classList.remove("has-img");
       if (!traces.length) { div.textContent = `${data.params[p].label}: no residuals of ${ctx.ac.name} in this period.`; div.classList.add("rep-empty"); return; }
       div.classList.remove("rep-empty");
       const layout = h.baseLayout({
@@ -265,11 +266,23 @@
         xaxis: { range: [h.mjdToDate(lo), h.mjdToDate(hi)], gridcolor: h.css("--grid"), linecolor: h.css("--axis"), zerolinecolor: h.css("--axis"), tickformat: "%b %Y" },
         yaxis: { gridcolor: h.css("--grid"), linecolor: h.css("--axis"), zerolinecolor: h.css("--axis"), zerolinewidth: 1.5 },
       });
-      Plotly.react(div, traces, layout, h.config);
+      Plotly.react(div, traces, layout, h.config).then(() => printImage(div, plotImgs[k])).catch(() => {});
     });
   }
 
-  function resizePlots() { for (const d of plotDivs) if (d && d.data && window.Plotly) { try { Plotly.Plots.resize(d); } catch (e) { /* not drawn */ } } }
+  // A static copy of each plot at the print size (Plotly sizes its SVG to the screen width, which breaks in a PDF):
+  // hidden on screen, shown instead of the live plot when printing. Light colours whatever the theme.
+  function printImage(div, img) {
+    if (!div.data || !div.layout || !window.Plotly) return;
+    const L = JSON.parse(JSON.stringify(div.layout)), ink = "#222", ax = (a) => ({ ...(a || {}), gridcolor: "#e2e2e2", linecolor: "#888", zerolinecolor: "#888", color: ink });
+    delete L.width; delete L.autosize;
+    const layout = { ...L, width: 380, height: 230, paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { ...(L.font || {}), color: ink, size: 11 },
+      margin: { l: 52, r: 10, t: 28, b: 30 }, xaxis: ax(L.xaxis), yaxis: ax(L.yaxis) };
+    if (layout.title && layout.title.font) layout.title.font = { ...layout.title.font, color: ink, size: 12 };
+    Plotly.toImage({ data: JSON.parse(JSON.stringify(div.data)), layout }, { format: "png", width: 380, height: 230, scale: 2 }).then((url) => {
+      img.src = url; img.classList.add("ready"); div.classList.add("has-img");
+    }).catch(() => {});
+  }
 
   // ---- page ---------------------------------------------------------------------------------------------
   function build(root, h) {
@@ -295,13 +308,14 @@
         <p class="note rep-foot" id="rep-foot"></p>
       </article>`;
     const grid = $("rep-plots");
-    for (let k = 0; k < PLOT_PARAMS.length; k++) { const div = document.createElement("div"); div.className = "rep-plot"; grid.append(div); plotDivs[k] = div; }
+    for (let k = 0; k < PLOT_PARAMS.length; k++) { const div = document.createElement("div"); div.className = "rep-plot"; grid.append(div); plotDivs[k] = div;
+      const img = document.createElement("img"); img.className = "rep-pimg"; img.alt = ""; grid.append(img); plotImgs[k] = img; }
     $("rep-ac").addEventListener("change", () => { acKey = $("rep-ac").value; h.rerender(); });
     $("rep-print").addEventListener("click", () => window.print());
-    // Plotly sizes its SVG to the container: redraw at the print width and back
-    const re = () => setTimeout(resizePlots, 60);
-    window.addEventListener("beforeprint", re); window.addEventListener("afterprint", re);
-    if (window.matchMedia) matchMedia("print").addEventListener("change", re);
+    // print in the light theme whatever the screen uses (restored afterwards)
+    let theme0 = null;
+    window.addEventListener("beforeprint", () => { const r = document.documentElement; theme0 = r.getAttribute("data-theme"); r.setAttribute("data-theme", "light"); });
+    window.addEventListener("afterprint", () => { const r = document.documentElement; if (theme0 === null) r.removeAttribute("data-theme"); else r.setAttribute("data-theme", theme0); });
     built = true;
   }
 
