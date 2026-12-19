@@ -69,12 +69,15 @@
     const rule = g.last === status && status !== "good" ? "latest" : g.shift === status && status !== "good" ? "offset" : few ? "latest" : "spread";
     const text = rule === "latest" ? `${sgn(zl)}×` : rule === "offset" ? `${sgn(mz)}×` : `×${spread.toFixed(2)}`;
     const r = summ(recent);
+    const dv = (x) => `${x >= 0 ? "+" : "−"}${fmt(Math.abs(x), d)} ${unit}`;  // signed difference in the unit
+    const dLast = last.v - p.offset, dMed = mz * p.wrms;
     const why = [
-      rule === "latest" ? `shown: latest session ${sgn(zl)}× the earlier WRMS` : rule === "offset" ? `shown: offset change ${sgn(mz)}× the earlier WRMS`
-        : `shown: recent spread ×${spread.toFixed(2)} the earlier WRMS`,
-      `earlier: WRMS ${fmt(p.wrms, d)} ${unit}, offset ${fmt(p.offset, d)} ${unit} (N ${p.n})`,
-      `recent: spread ${spread.toFixed(2)}× the earlier WRMS, offset change ${sgn(mz)}× (N ${recent.length}, WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit})`,
-      `latest ${last.code.toUpperCase()}: ${sgn(zl)}× the earlier WRMS`,
+      rule === "latest" ? `shown: latest session ${last.code.toUpperCase()}, ${sgn(zl)}× the earlier WRMS away from the earlier offset (signed: + above, − below)`
+        : rule === "offset" ? `shown: offset change of the recent sessions, ${sgn(mz)}× the earlier WRMS (signed: + above, − below the earlier offset)`
+        : `shown: recent spread, ×${spread.toFixed(2)} the earlier WRMS (scatter ratio, not signed)`,
+      `earlier (two years before): offset ${fmt(p.offset, d)} ${unit}, WRMS ${fmt(p.wrms, d)} ${unit} (N ${p.n})`,
+      `recent: offset change ${sgn(mz)}× the earlier WRMS (${dv(dMed)}), spread ×${spread.toFixed(2)} the earlier WRMS, WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit} (N ${recent.length})`,
+      `latest ${last.code.toUpperCase()}: ${dv(dLast)} from the earlier offset = ${sgn(zl)}× the earlier WRMS`,
     ];
     if (few) why[2] = `recent: only ${recent.length} session(s), judged on the latest`;
     // The same reason in words, for the KPI tiles ("usual" = WRMS of this series in the two years
