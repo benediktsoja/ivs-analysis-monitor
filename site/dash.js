@@ -71,14 +71,17 @@
     const r = summ(recent);
     const dv = (x) => `${x >= 0 ? "+" : "−"}${fmt(Math.abs(x), d)} ${unit}`;  // signed difference in the unit
     const dLast = last.v - p.offset, dMed = mz * p.wrms;
+    // each number once: the shown rule carries its factor and difference, the other lines only the rest
+    const sd = `spread ×${spread.toFixed(2)} the earlier WRMS`, wr = `WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit} (N ${recent.length})`;
     const why = [
-      rule === "latest" ? `shown: latest session ${last.code.toUpperCase()}, ${sgn(zl)}× the earlier WRMS away from the earlier offset (signed: + above, − below)`
-        : rule === "offset" ? `shown: offset change of the recent sessions, ${sgn(mz)}× the earlier WRMS (signed: + above, − below the earlier offset)`
+      rule === "latest" ? `shown: latest session ${last.code.toUpperCase()}, ${dv(dLast)} from the earlier offset = ${sgn(zl)}× the earlier WRMS (signed: + above, − below)`
+        : rule === "offset" ? `shown: offset change of the recent sessions, ${dv(dMed)} = ${sgn(mz)}× the earlier WRMS (signed: + above, − below the earlier offset)`
         : `shown: recent spread, ×${spread.toFixed(2)} the earlier WRMS (scatter ratio, not signed)`,
       `earlier (two years before): offset ${fmt(p.offset, d)} ${unit}, WRMS ${fmt(p.wrms, d)} ${unit} (N ${p.n})`,
-      `recent: offset change ${sgn(mz)}× the earlier WRMS (${dv(dMed)}), spread ×${spread.toFixed(2)} the earlier WRMS, WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit} (N ${recent.length})`,
-      `latest ${last.code.toUpperCase()}: ${dv(dLast)} from the earlier offset = ${sgn(zl)}× the earlier WRMS`,
+      rule === "offset" ? `recent: ${sd}, ${wr}` : rule === "spread" ? `recent: offset change ${sgn(mz)}× the earlier WRMS (${dv(dMed)}), ${wr}`
+        : `recent: offset change ${sgn(mz)}× the earlier WRMS (${dv(dMed)}), ${sd}, ${wr}`,
     ];
+    if (rule !== "latest") why.push(`latest ${last.code.toUpperCase()}: ${dv(dLast)} from the earlier offset = ${sgn(zl)}× the earlier WRMS`);
     if (few) why[2] = `recent: only ${recent.length} session(s), judged on the latest`;
     // The same reason in words, for the KPI tiles ("usual" = WRMS of this series in the two years
     // before the recent window): what the multiplier is and why the colour.
