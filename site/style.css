@@ -267,6 +267,6 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 .ls-tabs { --c: var(--hl-tabs); } .ls-set { --c: var(--hl-set); } .ls-fil { --c: var(--hl-fil); }
 .ls-res { --c: var(--hl-res); min-height: 130px; align-content: start; }
 .ls-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ls-title { font-size: 12px; font-weight: 600; color: var(--ink); }
-.ls-head .ls-tabs { padding: 4px 10px; }
-.ls-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 8px; }
+.ls-title { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.ls-head .ls-tabs { padding: 4px 10px; flex: 1 1 auto; max-width: 72%; }
+.ls-head .ls-tabs span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
