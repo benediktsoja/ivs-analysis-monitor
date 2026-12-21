@@ -624,6 +624,19 @@
       window.IvsDash.resetCache();
       for (const t of Object.values(trfBy)) if (t) delete t._cov;
     }
+    // number of sessions in the selection (period, session types, correlator, first analysis) of this page's area
+    const T = INT_VIEWS.has(view) ? eopi && eopi.sessions : data && data.sessions, cnt = $("sf-count");
+    cnt.hidden = view === "report" || !T;
+    if (T) {
+      const ty = new Set(f.types);
+      let n = 0, all = 0;
+      for (let i = 0; i < T.mjd.length; i++) {
+        if (!(T.mjd[i] >= f.from && T.mjd[i] < f.to) || !ty.has(T.type0 ? T.type0[i] : T.type[i])) continue;
+        all++; if (T.type[i] !== "~") n++;
+      }
+      cnt.textContent = on ? `${n} of ${all} sessions selected` : `${all} sessions selected`;
+      cnt.title = "Sessions of the shown types in the period (with solutions), after the correlator and first-analysis filter";
+    }
     const note = $("sf-note");
     note.hidden = !on || view === "report";
     if (!note.hidden) note.textContent = `Sessions filtered: ${SF.describe(f)}.` + (view === "dash" ? " The long-term evolution below is not filtered." : "");
