@@ -1077,7 +1077,7 @@
     const x0 = w.periodFrom;  // the plots show the selected period (the earlier scatter only scales them)
     const box = typeof div === "string" ? document.getElementById(div) : div;
     box.querySelectorAll(".plot-empty").forEach((e) => e.remove());
-    if (!Number.isFinite(w.now) || !Number.isFinite(x0) || panels.every((p) => !p.pts.length)) {  // no session in the selection
+    if (!Number.isFinite(w.now) || !Number.isFinite(x0) || panels.every((p) => !p.pts.some((q) => q.type !== "~" && q.mjd >= x0 && q.mjd <= w.now))) {  // no session in the selection
       Plotly.purge(div);
       box.insertAdjacentHTML("beforeend", '<p class="note plot-empty">No sessions in the selection.</p>');
       return;
@@ -1140,6 +1140,11 @@
         font: { size: 12, color: h.css("--ink") },
       });
     });
+    if (!traces.length) {  // nothing to draw: too few sessions in the selection to scale the plot
+      Plotly.purge(div);
+      box.insertAdjacentHTML("beforeend", '<p class="note plot-empty">Too few sessions in the selection to draw this plot.</p>');
+      return;
+    }
     const layout = h.baseLayout({
       height: 70 + 120 * n, showlegend: true, legend: h.legendTop, shapes, annotations,
       grid: { rows: n, columns: 1, pattern: "coupled", ygap: 0.35 },
