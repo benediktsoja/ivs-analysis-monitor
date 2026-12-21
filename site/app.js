@@ -638,6 +638,20 @@
         if (ty.has(T.type0 ? T.type0[i] : T.type[i]) && T.type[i] !== "~" && has.has(i)) n++;
       }
       cnt.textContent = `${n} of ${all} sessions selected`;
+      // chips of correlators / first-analysis ACs without sessions of the selected types in the period are dimmed
+      const per = { corr: new Map(), hand: new Map() };
+      for (let i = 0; i < T.mjd.length; i++) {
+        if (!(T.mjd[i] >= f.from && T.mjd[i] < f.to) || !ty.has(T.type0 ? T.type0[i] : T.type[i])) continue;
+        const [c, a] = SF.info.get(T.code[i]) || ["", ""];
+        per.corr.set(c, (per.corr.get(c) || 0) + 1); per.hand.set(a, (per.hand.get(a) || 0) + 1);
+      }
+      for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
+        $(id).querySelectorAll("label").forEach((l) => {
+          const v = l.querySelector("input").value, k = per[kind].get(v) || 0;
+          l.classList.toggle("zero", !k);
+          l.title = k ? `${k} sessions of the selected types in the period` : "No sessions of the selected types in the period";
+        });
+      }
       cnt.title = "Sessions in the period that match the session types, correlator and first-analysis filters and have a result from at least one selected Analysis Center";
     }
   }

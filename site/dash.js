@@ -1105,6 +1105,8 @@
         lo = ref.med - 5.5 * ref.rsd; hi = ref.med + 5.5 * ref.rsd;
         const vals = p.pts.filter((q) => q.mjd >= x0 && q.mjd <= w.now).map((q) => q.v);
         if (vals.length >= 5) { lo = Math.min(lo, window.IvsStats.quantile(vals, 0.02)); hi = Math.max(hi, window.IvsStats.quantile(vals, 0.98)); }
+        // a few extreme sessions must not set the scale: the axis never goes beyond 12 σ (they sit on the edge as triangles)
+        lo = Math.max(lo, ref.med - 12 * ref.rsd); hi = Math.min(hi, ref.med + 12 * ref.rsd);
         const margin = 0.06 * (hi - lo); lo -= margin; hi += margin;
       }
       ranges[k] = [lo, hi];
