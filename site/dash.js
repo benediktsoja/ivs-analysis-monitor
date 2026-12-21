@@ -489,8 +489,10 @@
   }
 
   function renderAcs(data, ops, trf, w, wO, wT, f, h, wI = wT) {
-    const acs = data.acs.filter((a) => f.acs.includes(a.key));
-    for (const a of ops ? ops.acs : []) if (f.acs.includes(a.key) && !acs.some((x) => x.key === a.key)) acs.push(a);
+    // no session of the selected types left (types / session filter empty): no AC to judge
+    const tset = new Set(f.types), any = data.sessions.type.some((t) => tset.has(t));
+    const acs = data.acs.filter((a) => any && f.acs.includes(a.key));
+    for (const a of ops && any ? ops.acs : []) if (f.acs.includes(a.key) && !acs.some((x) => x.key === a.key)) acs.push(a);
     const counts = {}, idle = [];
     const rows = acs.map((ac) => {
       const comb = ac.key === data.combined_ac, chk = ac.key === data.check_ac;
@@ -1321,7 +1323,8 @@
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     const end = latest(S, f);
     const w = windows(f, h, end, S);
-    const acs = eopi.acs.filter((a) => f.acs.includes(a.key) && a.key !== eopi.check_ac);  // ACo is a check, not an AC
+    const tset = new Set(f.types), any = eopi.sessions.type.some((t) => tset.has(t));
+    const acs = eopi.acs.filter((a) => any && f.acs.includes(a.key) && a.key !== eopi.check_ac);  // ACo is a check, not an AC
     $("idash-window").textContent = `Recent: ${winText(w, d)} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
       `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
     const firstI = S.mjd.reduce((m, x) => Math.min(m, x), Infinity), haveI = Math.max(0, Math.round(w.from - firstI));
