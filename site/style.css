@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  --hl-tabs: #1f68c1; --hl-set: #7a4fc7; --hl-fil: #00806f; --hl-res: #b83d82;  /* the parts of the page in the How to guide */
   --page: #f9f9f7;
   --surface: #fcfcfb;
   --ink: #0b0b0b;
@@ -27,7 +28,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) td.st-warn .st-icon { color: var(--warn); }
   :root:not([data-theme="light"]) {
-    color-scheme: dark; --aco: #3fd0c9;
+    color-scheme: dark; --hl-tabs: #6aa7f0; --hl-set: #b093ee; --hl-fil: #3fd0c9; --hl-res: #ec8fbd; --aco: #3fd0c9;
     --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7;
     --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, 0.10);
     --series: #3987e5; --series-soft: rgba(57, 135, 229, 0.30); --warning-bg: #3a3017;
@@ -39,7 +40,7 @@
   }
 }
 :root[data-theme="dark"] td.st-warn .st-icon { color: var(--warn); }
-:root[data-theme="dark"] {
+:root[data-theme="dark"] { --hl-tabs: #6aa7f0; --hl-set: #b093ee; --hl-fil: #3fd0c9; --hl-res: #ec8fbd;
   color-scheme: dark; --aco: #3fd0c9;
   --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7;
   --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, 0.10);
@@ -255,3 +256,13 @@ button.sync:disabled { cursor: progress; opacity: 0.7; }
 
 .sky-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px 16px; }
 .sky-two h2 { font-size: 15px; margin: 0 0 4px; }
+
+/* How to guide: the page layout sketch and the matching headings */
+.help-basics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: 8px 32px; align-items: start; }
+@media (max-width: 900px) { .help-basics { grid-template-columns: minmax(0, 1fr); } }
+.hl-tabs { color: var(--hl-tabs); } .hl-set { color: var(--hl-set); } .hl-fil { color: var(--hl-fil); } .hl-res { color: var(--hl-res); }
+.layout-sketch { margin: 4px 0 0; padding: 10px; display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.ls { display: grid; gap: 2px; padding: 8px 10px; border: 1.5px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 12%, transparent); font-size: 12px; color: var(--ink-2); }
+.ls b { color: var(--c); font-size: 13px; }
+.ls-tabs { --c: var(--hl-tabs); } .ls-set { --c: var(--hl-set); } .ls-fil { --c: var(--hl-fil); }
+.ls-res { --c: var(--hl-res); min-height: 130px; align-content: start; }
