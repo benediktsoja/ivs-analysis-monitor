@@ -601,7 +601,7 @@
         <div class="help-basics">
           <ul>
             <li><b class="hl-tabs">Tabs.</b> The tabs at the top choose the page: the 24h sessions, the Intensives, Alerts, Reports and this guide.</li>
-            <li><b class="hl-set">Settings.</b> The Settings box holds the reference, parameter and outlier switch. They are specific to the page.</li>
+            <li><b class="hl-set">Settings.</b> The Settings box holds the ITRF, EOP reference, parameter and outlier switch. They are specific to the page.</li>
             <li><b class="hl-fil">Filter.</b> The Filter box below sets the period, the sessions (session types, correlator, first analysis, station)
               and the Analysis Centers. It applies to all pages, and switching tabs never changes it. "Station" keeps the sessions in which that
               station took part; "Correlator" and "First analysis" (the AC that does the first analysis) use the IVS master schedule. The
@@ -610,10 +610,12 @@
               two years before, not how good they are compared with others. Hover a cell for the numbers. IVS is the official combined
               solution; ACo is an independent check combination of the AC series, made here, and not an IVS product. Underlined ACs are operational.</li>
           </ul>
-          <figure class="layout-sketch" aria-label="Layout of the page: tabs, settings, filter, results">
-            <div class="ls ls-tabs"><b>Tabs</b><span>24h · Intensives · Alerts · Reports · How to use</span></div>
-            <div class="ls ls-set"><b>Settings</b><span>ITRF · reference · parameter · outliers</span></div>
-            <div class="ls ls-fil"><b>Filter</b><span>Period · sessions · correlator · first analysis · station · Analysis Centers</span></div>
+          <figure class="layout-sketch" aria-label="Layout of the page: title and tabs, settings and filter, results">
+            <div class="ls-head"><span class="ls-title">IVS Analysis Monitor</span><div class="ls ls-tabs"><b>Tabs</b></div></div>
+            <div class="ls-row">
+              <div class="ls ls-set"><b>Settings</b><span>ITRF · EOP reference · parameter · outliers</span></div>
+              <div class="ls ls-fil"><b>Filter</b><span>Period · sessions · correlator · first analysis · station · Analysis Centers</span></div>
+            </div>
             <div class="ls ls-res"><b>Results</b><span>tiles, tables and plots</span></div>
           </figure>
         </div>
