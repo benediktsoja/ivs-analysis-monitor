@@ -213,7 +213,7 @@
       const all = document.createElement("button");
       all.type = "button"; all.className = "chip small"; all.textContent = "all / none";
       all.addEventListener("click", () => {
-        const boxes = [...container.querySelectorAll("label")].filter((l) => !l.hidden).map((l) => l.querySelector("input"));
+        const boxes = [...container.querySelectorAll("label")].filter((l) => !l.hidden && !l.classList.contains("nil")).map((l) => l.querySelector("input"));
         const on = !boxes.every((b) => b.checked);
         boxes.forEach((b) => (b.checked = on));
         render();
@@ -660,12 +660,12 @@
       }
       cnt.textContent = `${n} of ${all} sessions selected`;
       cnt.title = "Sessions in the period that match the session types, correlator and first-analysis filters and have a result from at least one selected Analysis Center";
-      // chips without sessions of the selected types in the period: dimmed; hidden while ticked (they change nothing)
+      // chips without sessions of the selected types in the period are hidden (they change nothing; all / none leaves them alone)
       for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
         $(id).querySelectorAll("label").forEach((l) => {
           const inp = l.querySelector("input"), k = per[kind].get(inp.value) || 0;
           l.classList.toggle("zero", !k);
-          l.classList.toggle("nil", !k && inp.checked);
+          l.classList.toggle("nil", !k);
           l.title = k ? `${k} sessions of the selected types in the period` : "No sessions of the selected types in the period";
         });
       }
