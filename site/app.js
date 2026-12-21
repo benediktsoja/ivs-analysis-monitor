@@ -624,35 +624,51 @@
       window.IvsDash.resetCache();
       for (const t of Object.values(trfBy)) if (t) delete t._cov;
     }
-    // number of sessions in the selection: period, session types, correlator, first analysis and the selected ACs
-    // (a session counts when at least one selected AC has a result for it)
-    const D = INT_VIEWS.has(view) ? eopi : data, T = D && D.sessions, cnt = $("sf-count");
-    cnt.hidden = view === "report" || !T;
-    if (T) {
-      const ty = new Set(f.types), has = new Set(), acs = new Set(f.acs);
-      for (const s of D.series) if (acs.has(s.ac)) for (const i of s.i) has.add(i);
+    // Number of sessions in the selection: period, session types, correlator, first analysis and the selected ACs
+    // (a session counts when at least one selected AC has a result for it). The sessions of one area come from
+    // several tables (EOP results, protocols, SINEX positions), which do not hold exactly the same sessions: the
+    // union by session code is counted, so that every session the pages can use is in it.
+    const int = INT_VIEWS.has(view), cnt = $("sf-count"), U = new Map(), acs = new Set(f.acs), ty = new Set(f.types);
+    const add = (T, series) => {
+      if (!T || !T.code) return;
+      const ok = new Set();
+      for (const s of series || []) if (acs.has(s.ac)) for (const i of s.i) ok.add(i);
+      for (let i = 0; i < T.code.length; i++) {
+        const u = U.get(T.code[i]) || { mjd: T.mjd[i], type: T.type0 ? T.type0[i] : T.type[i], ok: false };
+        u.ok = u.ok || ok.has(i);
+        U.set(T.code[i], u);
+      }
+    };
+    if (int) add(eopi && eopi.sessions, eopi && eopi.series);
+    else {
+      add(data && data.sessions, data && data.series);
+      add(ops && ops.sessions, null);
+      const T = trfBy[f.itrf];
+      if (T) add(T.sessions, T.pos);
+    }
+    cnt.hidden = view === "report" || !U.size;
+    if (U.size) {
       let n = 0, all = 0;
-      for (let i = 0; i < T.mjd.length; i++) {
-        if (!(T.mjd[i] >= f.from && T.mjd[i] < f.to)) continue;
+      const per = { corr: new Map(), hand: new Map() };
+      for (const [code, u] of U) {
+        if (!(u.mjd >= f.from && u.mjd < f.to)) continue;
         all++;
-        if (ty.has(T.type0 ? T.type0[i] : T.type[i]) && T.type[i] !== "~" && has.has(i)) n++;
+        const [c, a] = SF.info.get(code) || ["", ""];
+        if (!ty.has(u.type)) continue;
+        per.corr.set(c || SF.UNK, (per.corr.get(c || SF.UNK) || 0) + 1); per.hand.set(a || SF.UNK, (per.hand.get(a || SF.UNK) || 0) + 1);
+        if (u.ok && f.corr.includes(c || SF.UNK) && f.hand.includes(a || SF.UNK)) n++;
       }
       cnt.textContent = `${n} of ${all} sessions selected`;
-      // chips of correlators / first-analysis ACs without sessions of the selected types in the period are dimmed
-      const per = { corr: new Map(), hand: new Map() };
-      for (let i = 0; i < T.mjd.length; i++) {
-        if (!(T.mjd[i] >= f.from && T.mjd[i] < f.to) || !ty.has(T.type0 ? T.type0[i] : T.type[i])) continue;
-        const [c, a] = SF.info.get(T.code[i]) || ["", ""];
-        per.corr.set(c || SF.UNK, (per.corr.get(c || SF.UNK) || 0) + 1); per.hand.set(a || SF.UNK, (per.hand.get(a || SF.UNK) || 0) + 1);
-      }
+      cnt.title = "Sessions in the period that match the session types, correlator and first-analysis filters and have a result from at least one selected Analysis Center";
+      // chips without sessions of the selected types in the period: dimmed; hidden while ticked (they change nothing)
       for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
         $(id).querySelectorAll("label").forEach((l) => {
-          const v = l.querySelector("input").value, k = per[kind].get(v) || 0;
+          const inp = l.querySelector("input"), k = per[kind].get(inp.value) || 0;
           l.classList.toggle("zero", !k);
+          l.classList.toggle("nil", !k && inp.checked);
           l.title = k ? `${k} sessions of the selected types in the period` : "No sessions of the selected types in the period";
         });
       }
-      cnt.title = "Sessions in the period that match the session types, correlator and first-analysis filters and have a result from at least one selected Analysis Center";
     }
   }
 

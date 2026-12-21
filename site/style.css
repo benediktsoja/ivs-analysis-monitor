@@ -82,6 +82,7 @@ h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
   border: 1px dashed var(--border); }
 .tab-group-label { font-size: 10px; font-weight: 600; color: var(--muted); padding: 0 2px; text-transform: uppercase; letter-spacing: .03em; }
 .chip.zero { opacity: 0.5; }
+.chip.nil { display: none; }
 .sf-count { align-self: center; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .banner { background: var(--warning-bg); padding: 8px 24px; font-size: 13px; font-weight: 600; }
 main { padding: 16px 24px; max-width: 1400px; margin: 0 auto; }
