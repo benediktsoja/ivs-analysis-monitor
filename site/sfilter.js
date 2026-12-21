@@ -3,10 +3,11 @@
 // sessions: an excluded session gets the type "~" in each session table, which no page selects, so it drops out of
 // every table, plot and status without the pages knowing about this filter. The real type stays in `type0`.
 (function (root) {
-  const SF = { corr: [], hand: [], info: new Map(), area: { "24h": { corr: new Set(), hand: new Set() }, int: { corr: new Set(), hand: new Set() } } };
+  const UNK = "?";
+  const SF = { UNK, corr: [], hand: [], info: new Map(), area: { "24h": { corr: new Set(), hand: new Set() }, int: { corr: new Set(), hand: new Set() } } };
 
   // masters: tables {code, correlator, analysis}; the values by frequency (largest first)
-  SF.init = function (masters) {  // [24h master, Intensive master]
+  SF.init = function (masters, sessions) {  // [24h master, Intensive master], [24h sessions, Intensive sessions]
     const cc = new Map(), hh = new Map();
     masters.forEach((M, k) => {
       if (!M || !M.code) return;
@@ -20,6 +21,18 @@
     });
     const order = (m) => [...m.keys()].sort();  // alphabetical
     SF.corr = order(cc); SF.hand = order(hh);
+    // sessions without a master entry (new, or not yet in the schedule) form their own "?" group
+    (sessions || []).forEach((S, k) => {
+      if (!S || !S.code) return;
+      const A = SF.area[k === 0 ? "24h" : "int"];
+      for (const code of S.code) {
+        const [c, a] = SF.info.get(code) || ["", ""];
+        if (!c) A.corr.add(SF.UNK);
+        if (!a) A.hand.add(SF.UNK);
+      }
+    });
+    if (SF.area["24h"].corr.has(SF.UNK) || SF.area.int.corr.has(SF.UNK)) SF.corr.push(SF.UNK);
+    if (SF.area["24h"].hand.has(SF.UNK) || SF.area.int.hand.has(SF.UNK)) SF.hand.push(SF.UNK);
   };
 
   // selection {corr: [...], hand: [...]}; the filter is off when every known value is selected
@@ -32,7 +45,7 @@
 
   SF.keep = (code, f) => {
     const [c, a] = SF.info.get(code) || ["", ""];
-    return f.corr.includes(c) && f.hand.includes(a);
+    return f.corr.includes(c || UNK) && f.hand.includes(a || UNK);
   };
 
   // sets (or, when the filter is off, restores) the session types of one session table {code, type}

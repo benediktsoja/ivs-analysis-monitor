@@ -221,14 +221,14 @@
       container.append(all);
     };
     // Session filter: correlator and first-analysis AC from the master schedule (sfilter.js)
-    SF.init([ops && ops.master, eopi && eopi.master]);
+    SF.init([ops && ops.master, eopi && eopi.master], [data && data.sessions, eopi && eopi.sessions]);
     const pick = (s) => (s ? s.split(",") : null);
     const wantC = pick(state.corr), wantH = pick(state.hand);
     // a chip only appears on the pages whose sessions have that correlator / first-analysis AC
     const SFV24 = "dash eop ops sta scale bl src", SFVI = "idash int iops";
     const sfViews = (kind, v) => [SF.area["24h"][kind].has(v) ? SFV24 : "", SF.area.int[kind].has(v) ? SFVI : ""].join(" ").trim();
-    for (const c of SF.corr) chip($("f-corr"), c, c, wantC ? wantC.includes(c) : true, "small", sfViews("corr", c));
-    for (const a of SF.hand) chip($("f-hand"), a, a, wantH ? wantH.includes(a) : true, "small", sfViews("hand", a));
+    for (const c of SF.corr) chip($("f-corr"), c, c === SF.UNK ? "unknown" : c, wantC ? wantC.includes(c) : true, "small", sfViews("corr", c));
+    for (const a of SF.hand) chip($("f-hand"), a, a === SF.UNK ? "unknown" : a, wantH ? wantH.includes(a) : true, "small", sfViews("hand", a));
     $("f-corr").hidden = $("f-hand").hidden = !SF.corr.length;
     allNone($("f-acs"));
     allNone($("f-types"));
@@ -643,7 +643,7 @@
       for (let i = 0; i < T.mjd.length; i++) {
         if (!(T.mjd[i] >= f.from && T.mjd[i] < f.to) || !ty.has(T.type0 ? T.type0[i] : T.type[i])) continue;
         const [c, a] = SF.info.get(T.code[i]) || ["", ""];
-        per.corr.set(c, (per.corr.get(c) || 0) + 1); per.hand.set(a, (per.hand.get(a) || 0) + 1);
+        per.corr.set(c || SF.UNK, (per.corr.get(c || SF.UNK) || 0) + 1); per.hand.set(a || SF.UNK, (per.hand.get(a || SF.UNK) || 0) + 1);
       }
       for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
         $(id).querySelectorAll("label").forEach((l) => {
