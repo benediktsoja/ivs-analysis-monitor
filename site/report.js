@@ -300,7 +300,7 @@
       <div class="rep-toolbar card">
         <label>Analysis Center <select id="rep-ac"></select></label>
         <button type="button" id="rep-print" class="rep-btn" title="Print the report or save it as PDF">Print / save as PDF</button>
-        <span class="note">One page per Analysis Center for the IVS Analysis Coordinator. Fixed: the last 90 days, all session types, the default ITRF; EOP compared with the IVS combination (IVS and ACo: with USNO finals2000A).</span>
+        <span class="note">One page per Analysis Center. Fixed: the last 90 days, all session types, the default ITRF; EOP compared with the IVS combination (IVS and ACo: with USNO finals2000A).</span>
       </div>
       <article class="rep-page" id="rep-page">
         <header class="rep-head">
