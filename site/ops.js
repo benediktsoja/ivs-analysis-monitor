@@ -187,7 +187,7 @@
     last = [ops, f, h];
     const sel = select(ops, f);
     renderTable(sel.rows, h, sel.sessions.length);
-    $("ops-title").textContent = `Contribution, weighting and timeliness by AC · ${sel.sessions.length} sessions`;
+    $("ops-title").textContent = `Contribution, weighting and timeliness by AC · ${sel.sessions.length} sessions with a protocol`;
     renderMatrix(ops, sel, h);
     renderBox("c-lat", sel.rows, "lat", "days", h, false, 120);  // later arrivals are reprocessing
     renderBox("c-scale", sel.rows, "sc", "ppb", h, true);

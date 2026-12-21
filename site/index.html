@@ -513,36 +513,36 @@
         <div class="tiles" id="idash-ac-tiles"></div>
         <div class="table-wrap"><table id="idash-acs" class="dash"><thead></thead><tbody></tbody></table></div>
         <p class="note">Same rules as the 24h dashboard: each cell compares the recent window with the AC's own two years
-          before. Delivery: the latest sessions of the programmes the AC usually analyses that at least 40 % of the active
+          before. Delivery: the latest sessions of the session types the AC usually analyses that at least 40 % of the active
           ACs (at least two) already delivered and that are older than a week before the latest results;
           <span class="st-icon">!</span> the latest is missing or the delivered share dropped by 15 points,
           <span class="st-icon">✕</span> the latest three or 30 points. UT1 vs C04 / finals2000A / other ACs: robust spread, offset change and latest session of the
-          residuals in units of the earlier WRMS; legacy S/X and VGOS programmes are judged separately.</p>
+          residuals in units of the earlier WRMS; legacy S/X and VGOS session types are judged separately.</p>
       </section>
       <section class="card">
         <h2>Stations</h2>
         <div class="tiles" id="idash-sta-tiles"></div>
         <div class="table-wrap"><table id="idash-sta" class="dash"><thead></thead><tbody></tbody></table></div>
         <p class="note" id="idash-sta-idle"></p>
-        <p class="note">Stations of the selected programmes in the recent window (IVS master schedule). Removed:
+        <p class="note">Stations of the selected session types in the recent window (IVS master schedule). Removed:
           <span class="st-icon">!</span> / <span class="st-icon">✕</span> two or more removals and a share 10 / 25
           points above the station's earlier share. UT1 vs C04 and AC spread of the sessions the station took part in,
           recent vs earlier median: <span class="st-icon">!</span> ×1.5, <span class="st-icon">✕</span> ×2. Formal error: the UT1
           formal errors of the ACs for the station's latest 5 sessions (at least 3) relative to the usual level of their
-          programmes (the two years before the window): <span class="st-icon">!</span> ×2, <span class="st-icon">✕</span> ×3. It needs
+          session types (the two years before the window): <span class="st-icon">!</span> ×2, <span class="st-icon">✕</span> ×3. It needs
           no reference, so it also covers the newest sessions, and it reacts within days to a station that got noisy. A session has
           only two stations, so the partner of a noisy station shows the same noise: the station that is in all the flagged
           sessions (Wettzell in Mk–Wz and Is–Wz) is the likely cause.</p>
       </section>
       <section class="card">
-        <h2>Programmes</h2>
+        <h2>Session types</h2>
         <div class="tiles" id="idash-prog-tiles"></div>
         <div class="table-wrap"><table id="idash-prog" class="dash"><thead></thead><tbody></tbody></table></div>
-        <p class="note">Per programme in the recent window, from the IVS master schedule and the AC series:
+        <p class="note">Per session type in the recent window, from the IVS master schedule and the AC series:
           sessions held (not cancelled), share correlated and with at least one AC solution, median number of ACs per
-          session, and the spread of the AC UT1 values per session relative to the programme's earlier median.
+          session, and the spread of the AC UT1 values per session relative to the session type's earlier median.
           Shares: <span class="st-icon">!</span> 10 points below the earlier share, <span class="st-icon">✕</span> 25. Formal error: as for
-          the stations, over the programme's latest 5 sessions; a programme with several networks (INT-1) dilutes what one
+          the stations, over the session type's latest 5 sessions; a session type with several networks (INT-1) dilutes what one
           station does, the Stations table shows it.</p>
       </section>
       <section class="card">
@@ -557,7 +557,7 @@
         <h2 id="iops-title">Intensive solutions by AC</h2>
         <p class="note" id="iops-types"></p>
         <div class="table-wrap"><table id="iops-acs" class="compact"><thead></thead><tbody></tbody></table></div>
-        <p class="note">Delivered: correlated sessions of the selected programmes in the period (IVS master schedule)
+        <p class="note">Delivered: correlated sessions of the selected session types in the period (IVS master schedule)
           with a UT1 solution in the AC's newest eopi series. Click a column header to sort.</p>
       </section>
       <section class="card">
@@ -573,7 +573,7 @@
           eopi series have no per-session times. GSFC uploads its SINEX together with the databases it makes, hence the same times.</p>
       </section>
       <section class="card">
-        <h2>Programmes</h2>
+        <h2>Session types</h2>
         <div class="table-wrap"><table id="iops-prog" class="compact"><thead></thead><tbody></tbody></table></div>
         <p class="note">From the IVS master schedule: scheduled sessions in the period, cancelled or failed, observed,
           correlated and analysed (furthest step reached), with at least one AC solution, and the median number of AC
@@ -587,7 +587,7 @@
       <section class="card">
         <h2>Stations</h2>
         <div class="table-wrap"><table id="iops-sta" class="compact"><thead></thead><tbody></tbody></table></div>
-        <p class="note">Sessions per station in the selected programmes and period; removed: taken out of a scheduled
+        <p class="note">Sessions per station in the selected session types and period; removed: taken out of a scheduled
           session (master schedule), e.g. for a station problem.</p>
       </section>
     </div>
@@ -625,7 +625,7 @@
               <li><b>Dashboard</b>: one row per AC with a status per product (EOP, delivery, stations, baselines).</li>
               <li><b>EOP</b>, <b>Scale</b>, <b>Sources</b>: offsets and scatter against C04, ITRF and ICRF3.</li>
               <li><b>Operations</b>: delivery, weighting in the combination and latency.</li>
-              <li><b>Intensives</b>: Dashboard (status of the UT1 solutions per AC, station and programme), Operations (delivery and latency) and UT1 (the UT1 series and their statistics).</li>
+              <li><b>Intensives</b>: Dashboard (status of the UT1 solutions per AC, station and session type), Operations (delivery and latency) and UT1 (the UT1 series and their statistics).</li>
               <li><b>Reports</b>: a one-page summary of one AC for the last 90 days; print or save as PDF.</li>
             </ul>
           </div>
@@ -651,7 +651,7 @@
             <h4>Observing programs</h4>
             <ul>
               <li><b>Sessions</b> chips (R1, R4, VO; on the Intensives pages INT1, INT2, VGOS-A, …): choose the sessions to look at.</li>
-              <li><b>Dashboard</b>, "Session types" (Intensives: "Programmes"): the status per session type or programme.</li>
+              <li><b>Dashboard</b>, "Session types": the status per session type.</li>
               <li><b>Operations</b>, "Observation efficiency": scheduled, correlated, recoverable and used observations per session type.</li>
             </ul>
           </div>

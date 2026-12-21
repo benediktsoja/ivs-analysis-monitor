@@ -1337,7 +1337,7 @@
     const tset = new Set(f.types), any = eopi.sessions.type.some((t) => tset.has(t));
     const acs = eopi.acs.filter((a) => any && f.acs.includes(a.key) && a.key !== eopi.check_ac);  // ACo is a check, not an AC
     $("idash-window").textContent = `Recent: ${winText(w, d)} of results (latest ${Number.isFinite(end) ? d(end) : "–"}), ` +
-      `compared with the two years before · ${f.types.join(", ") || "no programme selected"}`;
+      `compared with the two years before · ${f.types.join(", ") || "no session type selected"}`;
     const firstI = S.mjd.reduce((m, x) => Math.min(m, x), Infinity), haveI = Math.max(0, Math.round(w.from - firstI));
     if (haveI < PRIOR_DAYS) $("idash-window").textContent += ` · ! only ${haveI} days of earlier data (the series begins ${d(firstI)}): the statuses compare with the two years before and need them`;
 
@@ -1435,7 +1435,7 @@
       const c1 = n1 ? k1 / n1 : NaN, c0 = n0 ? k0 / n0 : NaN;
       items.push({ label: "Coverage", status: !Number.isFinite(c1) ? "none" : c1 < c0 - 0.25 ? "bad" : c1 < c0 - 0.1 ? "warn" : "good",
         value: Number.isFinite(c1) ? `${Math.round(100 * c1)} %` : "–", sub: `${k1} of ${n1} correlated sessions with ≥ 2 AC solutions (before ${Number.isFinite(c0) ? Math.round(100 * c0) : "–"} %)`,
-        why: [`${k1} of ${n1} correlated sessions of the selected programmes have at least two AC solutions`], link: "#iops?" });
+        why: [`${k1} of ${n1} correlated sessions of the selected session types have at least two AC solutions`], link: "#iops?" });
       // For reference only (no status): UT1 of the IVS combined solution from the 24h sessions.
       // Same selection and statistic as the IVS row of the EOP page (selected 24h types, the ribbon's period, WRMS),
       // so that the link leads to this number.
@@ -1452,9 +1452,9 @@
         link: `#eop?param=ut1&ref=${ref}&range=${f.range}&types=${[...t24].join(",")}` + (f.range === "custom" ? `&from=${$("f-from").value}&to=${$("f-to").value}` : "") });
       kpis("int-tiles", items);
       $("int-plot-note").textContent = `Median of the AC UT1 solutions of each Intensive (at least two; there is no IVS combination of Intensives) ` +
-        `minus ${refName}, in µs. Shading from the robust scatter σ (1.4826·MAD) of the sessions shown (the selected programmes, pooled) in the ` +
+        `minus ${refName}, in µs. Shading from the robust scatter σ (1.4826·MAD) of the sessions shown (the selected session types, pooled) in the ` +
         `two years before the period, around their median: green within ${BAND[0]} σ, yellow to ${BAND[1]} σ, red beyond. The tiles above ` +
-        `judge each programme group separately, so their colour can differ from this shading. Hover a point for the values.` +
+        `judge each session type group separately, so their colour can differ from this shading. Hover a point for the values.` +
         endNote(pts.reduce((m, q) => Math.max(m, q.mjd), -Infinity), w, d, refName);
       bandPlot("c-int-bands", [{ label: "UT1−UTC (median of the ACs)", unit: "µs", pts, groups: h0.systemsFor(true) }], w, h);
     }
@@ -1513,7 +1513,7 @@
       const rec = due.filter((i) => S.mjd[i] >= w.from && usual.has(S.type[i])).sort((p, q) => S.mjd[q] - S.mjd[p]);
       const pri = due.filter((i) => S.mjd[i] < w.from && usual.has(S.type[i]));
       if (chk) cells.push({ status: "none", na: true, span: hasLat ? 2 : 1, text: "ACo combination", why: ["a check combination of the AC solutions: nothing delivered, nothing counted"] });
-      else if (!usual.size || !rec.length) cells.push({ status: "none", text: usual.size ? "–" : "n/a", why: [usual.size ? "no recent session of its programmes" : "delivers less than half of the sessions of the selected programmes"] });
+      else if (!usual.size || !rec.length) cells.push({ status: "none", text: usual.size ? "–" : "n/a", why: [usual.size ? "no recent session of its session types" : "delivers less than half of the sessions of the selected session types"] });
       else {
         let behind = 0;
         for (const i of rec) { if (mine.has(i)) break; behind++; }
@@ -1560,7 +1560,7 @@
       }
       return { tr, rank: RANK[overall], name: ac.name };
     }).filter(Boolean).sort((p, q) => window.IvsStats.acCompare(p.name, q.name));
-    table("idash-acs", [["AC"], ["Status"], ["Delivery", "Recent sessions of the AC's programmes that enough ACs delivered (40 % of the active ACs, at least two)"],
+    table("idash-acs", [["AC"], ["Status"], ["Delivery", "Recent sessions of the AC's session types that enough ACs delivered (40 % of the active ACs, at least two)"],
       ...(hasLat ? [["Latency", "Median hours from the session end to the AC's Intensive SINEX at OPAR (BKG, DGFI, GSFC, USNO)"]] : []),
       ...INT_REFS.map(([, label, name]) => [label, `AC − ${name}: recent vs earlier residuals`])], rows.map((r) => r.tr));
     tiles("idash-ac-tiles", counts, "ACs");
@@ -1580,10 +1580,10 @@
     }
     const feCell = (list, label) => {
       const rows = list.filter((i) => live(i) && progSig.has(M.type[i]) && Number.isFinite(sigM(i))).sort((a, b) => M.mjd[a] - M.mjd[b]).slice(-FE_K);
-      if (rows.length < FE_MIN) return { status: "none", text: "–", why: [`fewer than ${FE_MIN} recent sessions with AC solutions to compare with the programme's usual level`] };
+      if (rows.length < FE_MIN) return { status: "none", text: "–", why: [`fewer than ${FE_MIN} recent sessions with AC solutions to compare with the session type's usual level`] };
       const q = rows.map((i) => sigM(i) / progSig.get(M.type[i])), qm = median(q);
       return { status: qm >= FE[1] ? "bad" : qm >= FE[0] ? "warn" : "good", text: `×${qm.toFixed(2)}`,
-        why: [`${label}: formal error of the latest ${rows.length} sessions ×${qm.toFixed(2)} the usual level of their programmes (! from ×${FE[0]}, ✕ from ×${FE[1]})`,
+        why: [`${label}: formal error of the latest ${rows.length} sessions ×${qm.toFixed(2)} the usual level of their session types (! from ×${FE[0]}, ✕ from ×${FE[1]})`,
           ...rows.map((i, j) => `${M.code[i].toUpperCase()} ${d(M.mjd[i])}: ${sigM(i).toFixed(1)} µs (×${q[j].toFixed(2)} of ${progSig.get(M.type[i]).toFixed(1)} µs)`).reverse()] };
     };
     const pcounts = {};
@@ -1625,10 +1625,10 @@
       for (const c of cells) { const td = document.createElement("td"); cell(td, c); tr.append(td); }
       return tr;
     }).filter(Boolean);
-    table("idash-prog", [["Programme"], ["Status"], ["Sessions", "Held in the recent window (cancelled or failed in brackets)"],
+    table("idash-prog", [["Session type"], ["Status"], ["Sessions", "Held in the recent window (cancelled or failed in brackets)"],
       ["Correlated"], ["With solution"], ["ACs per session"], ["AC spread", "Median robust spread of the AC UT1 values per session, relative to before"],
-      ["Formal error", `Median UT1 formal error of the latest ${FE_K} sessions relative to the usual level of the programme`]], progRows);
-    tiles("idash-prog-tiles", pcounts, "programmes");
+      ["Formal error", `Median UT1 formal error of the latest ${FE_K} sessions relative to the usual level of the session type`]], progRows);
+    tiles("idash-prog-tiles", pcounts, "session types");
 
     // ---- Stations (master schedule + AC values of their sessions)
     {
@@ -1679,11 +1679,11 @@
         for (const x of cells) { const td = document.createElement("td"); cell(td, x); tr.append(td); }
         return { tr, rank: RANK[overall], n: e.rec.length, c };
       }).filter(Boolean).sort((p, q) => (q.rank - p.rank) || (q.n - p.n) || nm(p.c).localeCompare(nm(q.c)));
-      table("idash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Held in the recent window"], ["Programmes"],
+      table("idash-sta", [["Station"], ["Status"], ["Last session"], ["Sessions", "Held in the recent window"], ["Session types"],
         ["Removed", "Removed from scheduled sessions in the recent window"],
         ["UT1 vs C04", "Median |median of the ACs − C04| of the station's sessions, recent vs before"],
         ["AC spread", "Median spread of the AC values of the station's sessions, recent vs before"],
-        ["Formal error", `Median UT1 formal error of the station's latest ${FE_K} sessions relative to the usual level of their programmes`]], srows.map((r) => r.tr));
+        ["Formal error", `Median UT1 formal error of the station's latest ${FE_K} sessions relative to the usual level of their session types`]], srows.map((r) => r.tr));
       tiles("idash-sta-tiles", scounts, "stations");
       idle.sort((p, q) => q[1] - p[1]);
       $("idash-sta-idle").textContent = idle.length ? "Not in the recent window (last session): " + idle.map(([c, m]) => `${nm(c)} (${Math.round(w.today - m)} d)`).join(", ") + "." : "";
@@ -1735,7 +1735,7 @@
     let nWith = 0;
     const keep = sessRows.filter((r) => RANK[r.overall] >= RANK.warn || (r.has && nWith++ < SES_LATEST));
     const show = keep.length > SES_MAX ? keep.slice(0, SES_MAX) : keep;
-    table("idash-ses", [["Session"], ["Programme"], ["Date"], ["Stations"], ["Status"], ["Processing", "Furthest step in the master schedule"],
+    table("idash-ses", [["Session"], ["Session type"], ["Date"], ["Stations"], ["Status"], ["Processing", "Furthest step in the master schedule"],
       ["ACs", "AC solutions"], ["AC spread", "Spread of the AC UT1 values"], ["Formal error", "Median UT1 formal error of the ACs"], [`Median vs ${refLbl}`, `Median of the AC values minus ${refKey === "C04" ? "C04" : "USNO finals2000A"}`]],
     show.map((r) => {
       const i = r.i, tr = document.createElement("tr");
@@ -1749,7 +1749,7 @@
     }));
     $("idash-ses-note").textContent = `${show.length} of ${sessRows.length} sessions in the window are listed: the latest ${SES_LATEST} with AC solutions and the ${flagged.length} flagged` +
       (keep.length > SES_MAX ? ` (the newest ${SES_MAX})` : "") + `; ${sessRows.filter((r) => !r.has).length} have no AC solution yet. ` +
-      `AC spread, formal error and median vs ${refLbl} are compared with the same programme in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
+      `AC spread, formal error and median vs ${refLbl} are compared with the same session type in the two years before: ! beyond its 97.5th percentile, ✕ beyond all; ` +
       `processing ! when not correlated three weeks after the session; ACs ! when no AC solution 30 days after a correlated session; stations in brackets were removed from the schedule.`;
   }
 

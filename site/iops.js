@@ -70,12 +70,12 @@
     const nAc = new Map(rows.map((i) => [i, acs.filter((a) => dlv.get(a.key).has(M.code[i])).length]));
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     $("iops-title").textContent = `Intensive solutions by AC · ${correlated.length} correlated sessions`;
-    $("iops-types").textContent = `Programmes: ${f.types.join(", ") || "none selected"}`;
+    $("iops-types").textContent = `Session types: ${f.types.join(", ") || "none selected"}`;
 
     // ACs (the number of sessions is the same for all: it is in the title)
     table("iops-acs", [["AC"], ["Delivered", "Correlated sessions with a solution of the AC"],
-      ["Share", "Delivered / correlated sessions of the programmes the AC delivered for"],
-      ["Latest solution"], ["Programmes", "Programmes the AC delivered for"]],
+      ["Share", "Delivered / correlated sessions of the session types the AC delivered for"],
+      ["Latest solution"], ["Session types", "Session types the AC delivered for"]],
     acs.map((a) => {
       const set = dlv.get(a.key);
       const mine = correlated.filter((i) => set.has(M.code[i]));
@@ -137,7 +137,7 @@
 
     // Programmes
     const progs = f.types.filter((t) => rows.some((i) => M.type[i] === t));
-    table("iops-prog", [["Programme"], ["Scheduled"], ["Cancelled / failed"], ["Observed"], ["Correlated"], ["Analysed"],
+    table("iops-prog", [["Session type"], ["Scheduled"], ["Cancelled / failed"], ["Observed"], ["Correlated"], ["Analysed"],
       ["With AC solution"], ["ACs per session", "Median over correlated sessions"], ["Stations per session", "Median"],
       ["Database after", "Median hours from the session end to the database at OPAR"], ["Correlator"], ["Analysis"]],
     progs.map((t) => {

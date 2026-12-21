@@ -436,7 +436,7 @@
     const refText = `AC − ${REF_TITLE[f.ref] || f.ref} [${unit}]`;
     $("t-title").textContent = `${view === "int" ? "Intensives " : ""}${p.label}: ${refText} · ${span}`;
     // the session types / programmes are a text under the title (there can be many programmes)
-    $("t-types").textContent = `${view === "int" ? "Programmes" : "Sessions"}: ${f.types.filter((t) => data.session_types.includes(t)).join(", ") || "none selected"}`;
+    $("t-types").textContent = `${view === "int" ? "Session types" : "Sessions"}: ${f.types.filter((t) => data.session_types.includes(t)).join(", ") || "none selected"}`;
     $("offset-title").textContent = `Offset ± σ by AC · ${refText}`;
     $("wrms-title").textContent = `WRMS by AC · ${refText}`;
     // ccivs has separate pages for the rapid (R1/R4) and VGOS series and for the C04 comparison.
