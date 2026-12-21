@@ -628,6 +628,7 @@
     // (a session counts when at least one selected AC has a result for it). The sessions of one area come from
     // several tables (EOP results, protocols, SINEX positions), which do not hold exactly the same sessions: the
     // union by session code is counted, so that every session the pages can use is in it.
+    let loadingTrf = false;
     const int = INT_VIEWS.has(view), cnt = $("sf-count"), U = new Map(), acs = new Set(f.acs), ty = new Set(f.types);
     const add = (T, series) => {
       if (!T || !T.code) return;
@@ -645,6 +646,10 @@
       add(ops && ops.sessions, null);
       const T = trfBy[f.itrf];
       if (T) add(T.sessions, T.pos);
+      else if (view !== "report") {  // the station data hold sessions the EOP tables lack: load them for a complete count
+        const sol = itrfs.solutions.find((x) => x.id === f.itrf);
+        if (sol && !trfErrorBy[sol.id]) { loadTrf(sol); loadingTrf = true; }
+      }
     }
     cnt.hidden = view === "report" || !U.size;
     if (U.size) {
@@ -658,7 +663,7 @@
         per.corr.set(c || SF.UNK, (per.corr.get(c || SF.UNK) || 0) + 1); per.hand.set(a || SF.UNK, (per.hand.get(a || SF.UNK) || 0) + 1);
         if (u.ok && f.corr.includes(c || SF.UNK) && f.hand.includes(a || SF.UNK)) n++;
       }
-      cnt.textContent = `${n} of ${all} sessions selected`;
+      cnt.textContent = `${n} of ${all} sessions selected` + (loadingTrf ? " … (loading station data)" : "");
       cnt.title = "Sessions in the period that match the session types, correlator and first-analysis filters and have a result from at least one selected Analysis Center";
       // chips without sessions of the selected types in the period are hidden (they change nothing; all / none leaves them alone)
       for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
