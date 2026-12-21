@@ -10,6 +10,7 @@
   <script>try { const t = localStorage.getItem("ivsmon-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* no storage */ }</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.0/plotly.min.js"></script>
   <script src="stats.js"></script>
+  <script src="sfilter.js"></script>
 </head>
 <body>
   <div class="sticky-top">
@@ -78,6 +79,8 @@
       <label class="check rb" data-area="24h" data-view="sta bl scale src" data-show="sta bl scale src" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
         <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
+      <fieldset id="f-corr" title="Only sessions correlated at the selected correlators (IVS master schedule)"><legend>Correlator</legend></fieldset>
+      <fieldset id="f-hand" title="Only sessions whose first analysis was done by the selected Analysis Center (IVS master schedule, column Analysis)"><legend>First analysis</legend></fieldset>
     </section>
     <fieldset id="f-acs" class="chips"><legend>Analysis Centers</legend></fieldset>
     </div>
@@ -95,6 +98,7 @@
     </form>
   </dialog>
 
+  <div id="sf-note" class="banner" hidden></div>
   <div id="health-banner" class="banner health-banner" role="alert" hidden></div>
   <div id="demo-banner" class="banner" hidden>
     DEMO DATA: synthetic values for previewing the layout. Not real AC results.

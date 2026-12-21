@@ -33,6 +33,7 @@
 
   // Per ITRF solution (data/itrf.json): the Stations / Baselines data (trf*.json) and the long-term evolution
   // (evolution*.json), each loaded the first time it is needed. `trf` / `evo` are the ones of the selected ITRF.
+  const SF = window.IvsSF;
   const trfBy = {}, evoBy = {}, trfLoadingBy = {}, evoLoadingBy = {};
   let itrfs = { default: "u2024", solutions: [{ id: "u2024", label: "ITRF2020-u2024", trf: "trf.json", evolution: "evolution.json" }] };
   let evo = null, trf = null;
@@ -76,7 +77,7 @@
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    $("f-acs").hidden = $("f-types").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
+    $("f-acs").hidden = $("f-types").hidden = $("f-corr").hidden = $("f-hand").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
     document.body.classList.toggle("is-report", view === "report");
     document.body.classList.toggle("is-alerts", view === "alerts");
     fitSticky();
@@ -219,8 +220,18 @@
       });
       container.append(all);
     };
+    // Session filter: correlator and first-analysis AC from the master schedule (sfilter.js)
+    SF.init([ops && ops.master, eopi && eopi.master]);
+    const SFV = "dash eop ops sta scale bl src idash int iops";
+    const pick = (s) => (s ? s.split(",") : null);
+    const wantC = pick(state.corr), wantH = pick(state.hand);
+    for (const c of SF.corr) chip($("f-corr"), c, c, wantC ? wantC.includes(c) : true, "small", SFV);
+    for (const a of SF.hand) chip($("f-hand"), a, a, wantH ? wantH.includes(a) : true, "small", SFV);
+    $("f-corr").hidden = $("f-hand").hidden = !SF.corr.length;
     allNone($("f-acs"));
     allNone($("f-types"));
+    allNone($("f-corr"));
+    allNone($("f-hand"));
 
     const sel = $("f-itrf");
     sel.replaceChildren(...itrfs.solutions.map((x) => Object.assign(document.createElement("option"), { value: x.id, textContent: x.label })));
@@ -265,6 +276,9 @@
         if (groups.has(INT_VIEWS.has(area(i).split(" ")[0]) ? "int" : "24h") || !groups.size) i.checked = t.includes(i.value);
       });
     }
+    for (const [key, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
+      if (state[key] !== undefined) { const v = state[key].split(","); $(id).querySelectorAll("input").forEach((i) => (i.checked = v.includes(i.value))); }
+    }
     if (state.acs) {
       const a = state.acs.split(",");
       $("f-acs").querySelectorAll("input").forEach((i) => (i.checked = a.includes(i.value)));
@@ -293,14 +307,17 @@
     }
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
-      types: shown("f-types"), acs: shown("f-acs"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
+      types: shown("f-types"), acs: shown("f-acs"), corr: shown("f-corr"), hand: shown("f-hand"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
       comp: $("f-comp").value, itrf: $("f-itrf").value,
     };
-    writeHash({
+    const hs = {
       param: f.param, ref: f.ref, range, types: checked("f-types").join(","), acs: checked("f-acs").join(","),
       clip: f.clip ? "1" : "0", robust: f.robust ? "1" : "0", from: $("f-from").value, to: $("f-to").value, comp: f.comp,
       itrf: f.itrf,
-    });
+    };
+    // the session filter is only in the link while it is active
+    if (SF.active(f)) { hs.corr = checked("f-corr").join(","); hs.hand = checked("f-hand").join(","); }
+    writeHash(hs);
     return f;
   }
 
@@ -590,6 +607,26 @@
       }
     }
   }
+  // The session filter (correlator / first-analysis AC) marks excluded sessions in every session table; the
+  // Report and the long-term evolution are not filtered.
+  let sfSig = null;
+  function applySessionFilter(f) {
+    if (view === "report") Object.assign(f, { corr: SF.corr, hand: SF.hand });
+    const on = SF.active(f);
+    const tables = [data && data.sessions, ops && ops.sessions, ops && ops.master, eopi && eopi.sessions, eopi && eopi.master];
+    for (const t of Object.values(trfBy)) tables.push(t && t.sessions);
+    for (const t of tables) SF.apply(t, f);
+    const sig = on ? f.corr.join() + "|" + f.hand.join() : "";
+    if (sig !== sfSig) {  // derived caches hold results for the previous selection
+      sfSig = sig;
+      window.IvsDash.resetCache();
+      for (const t of Object.values(trfBy)) if (t) delete t._cov;
+    }
+    const note = $("sf-note");
+    note.hidden = !on || view === "report";
+    if (!note.hidden) note.textContent = `Sessions filtered: ${SF.describe(f)}.` + (view === "dash" ? " The long-term evolution below is not filtered." : "");
+  }
+
   function renderView() {
     document.querySelectorAll(".render-error").forEach((p) => p.remove());
     // the page's controls (which are active / hidden) first: the filters read the visible chips
@@ -608,6 +645,7 @@
       const t24 = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])].filter((t) => !intSet.has(t));
       Object.assign(f, { range: "90", from: Math.floor(dateToMjd(new Date())) - 90, to: Infinity, types: t24, itrf: itrfs.default, combRef: "FINALS" });
     }
+    applySessionFilter(f);
     const sol = itrfs.solutions.find((x) => x.id === f.itrf) || itrfs.solutions[0];
     trf = trfBy[sol.id] || null; evo = evoBy[sol.id] || null;
     document.querySelectorAll(".itrf-name").forEach((el) => (el.textContent = sol.label));

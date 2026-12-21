@@ -139,7 +139,7 @@
 
   // Per observing system: the latest session with a value for this reference and parameter in any
   // AC series (e.g. C04 ends weeks before the latest results). Cached per data object.
-  const covCache = new WeakMap();
+  let covCache = new WeakMap();
   function coverage(D, ref, param, h) {
     if (!covCache.has(D)) covCache.set(D, new Map());
     const c = covCache.get(D), key = ref + "|" + param;
@@ -1753,5 +1753,5 @@
       EOP_COLS, labels: { LABEL, ICON }, cellEl: cell };
   }
 
-  window.IvsDash = { render, renderInt, reportInputs, _assess: assess };
+  window.IvsDash = { resetCache() { covCache = new WeakMap(); }, render, renderInt, reportInputs, _assess: assess };
 })();

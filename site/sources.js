@@ -125,6 +125,7 @@
       return;
     }
     status("");
+    if (window.IvsSF) window.IvsSF.apply(src.sessions, f);
     const d = src, acs = d.acs.filter((a) => a.has && f.acs.includes(a.key)).sort((p, q) => acCompare(p.name, q.name));
     const stats = new Map();  // ac|src -> stat
     for (const a of acs) for (const [name, m] of d.bySrc) { const s = m.get(a.key); if (s) { const st = acStat(d, s, f); if (st.n >= MIN_N) stats.set(a.key + "|" + name, st); } }
