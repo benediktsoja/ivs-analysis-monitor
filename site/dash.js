@@ -397,9 +397,11 @@
   }
 
   // ---- rendering --------------------------------------------------------------------------
+  let filtered = false;  // a session filter (correlator, first analysis, station) is active
   function cell(td, a, onClick) {
     td.className = "st st-" + a.status;
-    td.title = [LABEL[a.status].toUpperCase(), ...a.why].join("\n");
+    const note = filtered && /^(none since|stopped)/.test(a.text || "") ? ["stopped within this selection only (a session filter is active)"] : [];
+    td.title = [LABEL[a.status].toUpperCase(), ...a.why, ...note].join("\n");
     const i = document.createElement("span");
     i.className = "st-icon"; i.textContent = ICON[a.status];
     i.setAttribute("aria-label", LABEL[a.status]);
@@ -1047,6 +1049,7 @@
   }
 
   function render(data, ops, trf, f, h) {
+    filtered = !!window.IvsSF && window.IvsSF.active(f);
     const d = (m) => h.mjdToDate(m).toISOString().slice(0, 10);
     const { w, wO, wT, wI, eEnd } = allWindows(data, ops, trf, f, h);
     const age = (x) => (Number.isFinite(x.end) ? `${d(x.end)} (${Math.round(x.today - x.end)} d ago)` : "–");
@@ -1322,6 +1325,7 @@
   };
 
   function renderInt(eopi, f, h0, data24, ops) {
+    filtered = !!window.IvsSF && window.IvsSF.active(f);
     // full station names (IVS 8-character names) from the 24h master schedule; the codes are two letters
     const nm = (c) => (ops && ops.station_names && ops.station_names[c.toLowerCase()]) || c;
     const h = { ...h0, obsSystems: intSystems };

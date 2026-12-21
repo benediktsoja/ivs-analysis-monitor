@@ -69,7 +69,7 @@
       el.title = on ? el.dataset.title0 : (el.dataset.title0 ? el.dataset.title0 + " — " : "") + "not used on this page";
     });
     const legend = document.querySelector("#f-types legend");
-    if (legend) legend.textContent = area === "int" ? "Programmes" : "Sessions";
+    if (legend) legend.textContent = "Sessions";
     // the many programme chips of the Intensives flow through the filter row; the few 24h types stay together
     $("f-types").classList.toggle("flow", area === "int");
     document.querySelectorAll(".tabs a").forEach((a) => {

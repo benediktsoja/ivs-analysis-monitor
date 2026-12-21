@@ -90,7 +90,7 @@ h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .help h3 { margin: 22px 0 6px; font-size: 18px; }
 .help h4 { margin: 0 0 4px; font-size: 16px; }
 .help ul { margin: 4px 0 0; padding-left: 20px; }
-.help li { margin: 3px 0; max-width: 90ch; }
+.help li { margin: 3px 0; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 28px; margin-top: 8px; }
 .sf-count { align-self: center; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .banner { background: var(--warning-bg); padding: 8px 24px; font-size: 13px; font-weight: 600; }
