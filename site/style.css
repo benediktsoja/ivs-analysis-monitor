@@ -84,6 +84,11 @@ h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .tab-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 8px;
   border: 1px dashed var(--border); }
 .tab-group-label { font-size: 10px; font-weight: 600; color: var(--muted); padding: 0 2px; text-transform: uppercase; letter-spacing: .03em; }
+/* the Analysis Center chips (up to 16) and their all / none button fit into one line of the Filter box */
+.fgroup #f-acs { gap: 4px 5px; }
+.fgroup #f-acs .chip { padding-left: 7px; padding-right: 7px; }
+.fgroup #f-acs .chip.chip-chk { padding-left: 6.5px; padding-right: 6.5px; }
+.fgroup #f-acs .chip.chip-ivs { padding-left: 6px; padding-right: 6px; }
 .chip.zero { opacity: 0.5; }
 .chip.nil { display: none; }
 .help h2 { font-size: 22px; margin: 0 0 10px; }
