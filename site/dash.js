@@ -71,18 +71,21 @@
     const r = summ(recent);
     const dv = (x) => `${x >= 0 ? "+" : "−"}${fmt(Math.abs(x), d)} ${unit}`;  // signed difference in the unit
     const dLast = last.v - p.offset, dMed = mz * p.wrms;
-    // each number once: the shown rule carries its factor and difference, the other lines only the rest
-    const sd = `spread ×${spread.toFixed(2)} the earlier WRMS`, wr = `WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit} (N ${recent.length})`;
+    // each number once; short lines, so that the tooltip does not wrap
+    const wr = `WRMS ${fmt(r ? r.wrms : NaN, d)} ${unit} (N ${recent.length})`, spr = `spread ×${spread.toFixed(2)}`;
+    const offL = `recent: offset change ${sgn(mz)}× earlier WRMS (${dv(dMed)})`;
     const why = [
-      rule === "latest" ? `shown: latest session ${last.code.toUpperCase()}, ${dv(dLast)} from the earlier offset = ${sgn(zl)}× the earlier WRMS (signed: + above, − below)`
-        : rule === "offset" ? `shown: offset change of the recent sessions, ${dv(dMed)} = ${sgn(mz)}× the earlier WRMS (signed: + above, − below the earlier offset)`
-        : `shown: recent spread, ×${spread.toFixed(2)} the earlier WRMS (scatter ratio, not signed)`,
-      `earlier (two years before): offset ${fmt(p.offset, d)} ${unit}, WRMS ${fmt(p.wrms, d)} ${unit} (N ${p.n})`,
-      rule === "offset" ? `recent: ${sd}, ${wr}` : rule === "spread" ? `recent: offset change ${sgn(mz)}× the earlier WRMS (${dv(dMed)}), ${wr}`
-        : `recent: offset change ${sgn(mz)}× the earlier WRMS (${dv(dMed)}), ${sd}, ${wr}`,
+      rule === "latest" ? `shown: latest ${last.code.toUpperCase()}, ${sgn(zl)}× earlier WRMS (${dv(dLast)})`
+        : rule === "offset" ? `shown: offset change ${sgn(mz)}× earlier WRMS (${dv(dMed)})`
+        : `shown: recent spread ×${spread.toFixed(2)} earlier WRMS`,
+      `earlier (2 y): offset ${fmt(p.offset, d)} ${unit}, WRMS ${fmt(p.wrms, d)} ${unit} (N ${p.n})`,
     ];
-    if (rule !== "latest") why.push(`latest ${last.code.toUpperCase()}: ${dv(dLast)} from the earlier offset = ${sgn(zl)}× the earlier WRMS`);
-    if (few) why[2] = `recent: only ${recent.length} session(s), judged on the latest`;
+    if (few) why.push(`recent: only ${recent.length} session(s), judged on the latest`);
+    else if (rule === "offset") why.push(`recent: ${spr}, ${wr}`);
+    else if (rule === "spread") why.push(offL, `recent: ${wr}`);
+    else why.push(offL, `recent: ${spr}, ${wr}`);
+    if (rule !== "latest") why.push(`latest ${last.code.toUpperCase()}: ${sgn(zl)}× earlier WRMS (${dv(dLast)})`);
+    if (rule !== "spread") why.push("(signed: + above, − below the earlier offset)");
     // The same reason in words, for the KPI tiles ("usual" = WRMS of this series in the two years
     // before the recent window): what the multiplier is and why the colour.
     const x2 = (v) => `${Math.abs(v).toFixed(1)}×`;
