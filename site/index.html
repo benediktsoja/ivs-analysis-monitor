@@ -51,7 +51,24 @@
     </div>
   </header>
     <div class="bar">
-    <section class="filters" aria-label="Filters">
+    <section class="filters fgroup" aria-label="Settings">
+      <span class="fgroup-label">Settings</span>
+      <label class="rb" data-area="24h" data-view="dash sta scale bl report" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
+      <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP ref. <select id="f-ref"></select></label>
+      <label class="rb" data-area="24h" data-view="eop">Parameter <select id="f-param"></select></label>
+      <label class="rb" data-area="24h" data-view="sta">Component
+        <select id="f-comp">
+          <option value="u">Up</option>
+          <option value="n">North</option>
+          <option value="e">East</option>
+        </select>
+      </label>
+      <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
+      <label class="check rb" data-area="24h" data-view="sta bl scale src" data-show="sta bl scale src" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
+        <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
+    </section>
+    <section class="filters fgroup" aria-label="Filter">
+      <span class="fgroup-label">Filter</span>
       <label class="rb" data-area="24h int" data-view="dash eop bl sta scale src ops idash int iops report" title="Time span of the plots and tables; on the dashboards the recent window that is assessed against the two years before">Period
         <select id="f-range">
           <option value="30">Last 30 days</option>
@@ -68,26 +85,13 @@
       <span id="custom-range" hidden>
         <input type="date" id="f-from" aria-label="From"> – <input type="date" id="f-to" aria-label="To">
       </span>
-      <label class="rb" data-area="24h" data-view="dash sta scale bl report" title="Reference frame solution: station positions, baselines and frame parameters are aligned to it">ITRF <select id="f-itrf"></select></label>
-      <label class="rb" data-area="24h int" data-view="dash eop idash int" title="EOP reference series the AC and combined values are compared with (the dashboards use C04 or finals2000A)">EOP ref. <select id="f-ref"></select></label>
-      <label class="rb" data-area="24h" data-view="eop">Parameter <select id="f-param"></select></label>
-      <label class="rb" data-area="24h" data-view="sta">Component
-        <select id="f-comp">
-          <option value="u">Up</option>
-          <option value="n">North</option>
-          <option value="e">East</option>
-        </select>
-      </label>
-      <label class="check rb" data-area="24h int" data-view="eop int" data-show="dash eop ops idash int iops" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the AC's series are not used. Off: same statistics as ccivs.bkg.bund.de"><input type="checkbox" id="f-clip"> reject outliers (&gt;5 robust σ)</label>
-      <label class="check rb" data-area="24h" data-view="sta bl scale src" data-show="sta bl scale src" title="Sessions further than 5 robust standard deviations (1.4826·MAD) from the median of the series are not used">
-        <input type="checkbox" id="f-robust" checked> reject outliers (&gt;5 robust σ)</label>
       <span id="sf-count" class="sf-count" aria-live="polite"></span>
       <fieldset id="f-types"><legend>Sessions</legend></fieldset>
       <fieldset id="f-corr" title="Only sessions correlated at the selected correlators (IVS master schedule)"><legend>Correlator</legend></fieldset>
       <fieldset id="f-hand" title="Only sessions whose first analysis was done by the selected Analysis Center (IVS master schedule, column Analysis)"><legend>First analysis</legend></fieldset>
       <fieldset id="f-sta" title="Only sessions in which the selected station took part (IVS master schedule: scheduled and not removed)"><legend>Station</legend><select id="f-sta-sel" aria-label="Station"><option value="">All</option></select></fieldset>
+      <fieldset id="f-acs" class="chips"><legend>Analysis Centers</legend></fieldset>
     </section>
-    <fieldset id="f-acs" class="chips"><legend>Analysis Centers</legend></fieldset>
     </div>
   </div>
   <dialog id="sync-dlg">
@@ -590,28 +594,47 @@
     <div data-view="alerts" hidden><div id="alerts-root"></div></div>
     <div data-view="help" hidden>
       <section class="card help">
-        <h2>How to use the monitor</h2>
+        <h2>How to use IVS Analysis Monitor</h2>
         <p>The monitor compares the products of the IVS Analysis Centers (ACs) and the IVS combination, for the 24-hour sessions
           and for the Intensives. Everything is computed in your browser from the data that are updated daily.</p>
         <h3>The basics</h3>
         <ul>
-          <li><b>One period for all pages.</b> The bar at the top sets the period, and switching tabs never changes it. The filters
-            below it (session types, correlator, station, first analysis, Analysis Centers) apply to all pages as well.</li>
+          <li><b>One period for all pages.</b> The Filter box at the top sets the period, and switching tabs never changes it. The other
+            filters (session types, correlator, first analysis, station, Analysis Centers) apply to all pages as well. Settings
+            (reference, parameter, outlier switch) are specific to the page.</li>
           <li><b>Filters narrow the sessions.</b> "Station" keeps the sessions in which that station took part; "Correlator" and
             "First analysis" (the AC that does the first analysis) use the IVS master schedule. The number of selected sessions is shown
-            at the top right of the bar.</li>
+            next to the period.</li>
           <li><b>Colours compare a product with its own past.</b> Green, yellow and red on the Dashboard say whether the recent
             results changed compared with the two years before, not how good they are compared with others. Hover a cell for the numbers.</li>
-          <li><b>Share what you see.</b> The address in the browser contains the page and all settings. Copy it to send exactly this view.</li>
           <li><b>IVS and ACo.</b> IVS is the official combined solution. ACo is an independent check combination of the AC series,
             made here; it is not an IVS product. Underlined ACs are operational.</li>
         </ul>
         <h3>Where to look, by role</h3>
         <div class="help-grid">
           <div>
-            <h4>Network station</h4>
+            <h4>Analysis Centers and Combination Center</h4>
             <ul>
-              <li><b>Station</b> filter: choose your station in the bar, then all pages use only the sessions it took part in.</li>
+              <li><b>Dashboard</b>: one row per AC with a status per product (EOP, delivery, stations, baselines).</li>
+              <li><b>EOP</b>, <b>Scale</b>, <b>Sources</b>: offsets and scatter against C04, ITRF and ICRF3.</li>
+              <li><b>Operations</b>: delivery, weighting in the combination and latency.</li>
+              <li><b>Intensives</b>: Dashboard (status of the UT1 solutions per AC, station and programme), Operations (delivery and latency) and UT1 (the UT1 series and their statistics).</li>
+              <li><b>Reports</b>: a one-page summary of one AC for the last 90 days; print or save as PDF.</li>
+              <li><b>Alerts</b>: problems that last for at least a week.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Correlators</h4>
+            <ul>
+              <li><b>Correlator</b> filter: restricts all pages to the sessions correlated at one or more correlators. <b>First analysis</b> does the same for the AC that does the first analysis.</li>
+              <li><b>Operations</b>, "Observation efficiency": scheduled, correlated, recoverable and used observations per session type.</li>
+              <li>Small groups give few sessions. Choose a longer period (for example "Since 2020") if a page is empty.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Stations</h4>
+            <ul>
+              <li><b>Station</b> filter: choose your station, then all pages use only the sessions it took part in.</li>
               <li><b>Stations</b> tab: position repeatability per station and AC (sortable: find your station and compare it with the others), and station time series.</li>
               <li><b>Baselines</b> tab: repeatability of baseline lengths and baseline time series.</li>
               <li><b>Operations</b>, "Stations: participation and data yield": per station, how often it was removed from the schedule, missed, not correlated or fully rejected, and the share of its scheduled observations that was used.</li>
@@ -619,35 +642,17 @@
             </ul>
           </div>
           <div>
-            <h4>Analysis Center</h4>
+            <h4>Observing programs</h4>
             <ul>
-              <li><b>Dashboard</b>: one row per AC with a status per product (EOP, delivery, stations, baselines).</li>
-              <li><b>EOP</b>, <b>Scale</b>, <b>Sources</b>: offsets and scatter against C04, ITRF and ICRF3.</li>
-              <li><b>Operations</b>: delivery, weighting in the combination and latency.</li>
-              <li><b>Reports</b>: a one-page summary of one AC for the last 90 days; print or save as PDF.</li>
-              <li><b>Alerts</b>: problems that last for at least a week.</li>
-            </ul>
-          </div>
-          <div>
-            <h4>Correlator and first analysis</h4>
-            <ul>
-              <li><b>Correlator</b> and <b>First analysis</b> filters: restrict all pages to the sessions of one group.</li>
+              <li><b>Sessions</b> chips (R1, R4, VO) and, on the Intensives pages, <b>Programmes</b> chips (INT1, INT2, VGOS-A, …): choose the sessions to look at.</li>
+              <li><b>Dashboard</b>, "Session types" (Intensives: "Programmes"): the status per session type or programme.</li>
               <li><b>Operations</b>, "Observation efficiency": scheduled, correlated, recoverable and used observations per session type.</li>
-              <li>Small groups give few sessions. Choose a longer period (for example "Since 2020") if a page is empty.</li>
-            </ul>
-          </div>
-          <div>
-            <h4>Intensives</h4>
-            <ul>
-              <li><b>Dashboard</b> (Intensives): status of the UT1 solutions per AC, station and programme.</li>
-              <li><b>Operations</b>: delivery and latency per AC and programme.</li>
-              <li><b>UT1</b>: the UT1 series per AC and their statistics.</li>
-              <li>The session-type chips become programme chips on these pages.</li>
             </ul>
           </div>
         </div>
         <h3>Good to know</h3>
         <ul>
+          <li><b>Share what you see.</b> The address in the browser contains the page and all settings. Copy it to send exactly this view.</li>
           <li>The data are updated once a day; the time of the last update is shown below the title.</li>
           <li>The EOP statistics use the same definitions as ccivs.bkg.bund.de.</li>
           <li>This tool is open (the code is on GitHub), so contributions are welcome, and it can contain errors. Please report anything that looks wrong, together with the address

@@ -60,7 +60,10 @@ a { color: var(--series); }
 /* Header, tabs and filter bar stay on screen while scrolling (large screens only: on a phone they would fill it) */
 .sticky-top { background: var(--page); border-bottom: 1px solid var(--border); }
 .bar { padding: 8px 24px; max-width: 1400px; margin: 0 auto; }
-.bar .chips { margin: 8px 0 0; }
+.bar .chips { margin: 0; }
+/* Settings and Filter: two framed groups, like the tab groups */
+.fgroup { border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; margin: 0 0 6px; }
+.fgroup-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; min-width: 52px; }
 /* the session chips are flex items of the filter row themselves: they continue after the selectors and wrap
    onto the next line over the full width */
 .filters #f-types.flow { display: contents; }
@@ -83,8 +86,9 @@ h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .tab-group-label { font-size: 10px; font-weight: 600; color: var(--muted); padding: 0 2px; text-transform: uppercase; letter-spacing: .03em; }
 .chip.zero { opacity: 0.5; }
 .chip.nil { display: none; }
-.help h3 { margin: 18px 0 6px; font-size: 15px; }
-.help h4 { margin: 0 0 4px; font-size: 14px; }
+.help h2 { font-size: 22px; margin: 0 0 10px; }
+.help h3 { margin: 22px 0 6px; font-size: 18px; }
+.help h4 { margin: 0 0 4px; font-size: 16px; }
 .help ul { margin: 4px 0 0; padding-left: 20px; }
 .help li { margin: 3px 0; max-width: 90ch; }
 .help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 28px; margin-top: 8px; }
