@@ -661,6 +661,11 @@
         if (sol && !trfErrorBy[sol.id]) { loadTrf(sol); loadingTrf = true; }
       }
     }
+    // Stations / Baselines / Scale: an AC without a SINEX solution in the period (and session types) has nothing to show
+    const sv = ["sta", "bl", "scale"].includes(view), Tt = trfBy[f.itrf];
+    const has = new Set();
+    if (sv && Tt) for (const s of Tt.pos) if (s.i.some((i) => Tt.sessions.mjd[i] >= f.from && Tt.sessions.mjd[i] < f.to && ty.has(Tt.sessions.type0 ? Tt.sessions.type0[i] : Tt.sessions.type[i]))) has.add(s.ac);
+    $("f-acs").querySelectorAll("label").forEach((l) => l.classList.toggle("nil", sv && !!Tt && !has.has(l.querySelector("input").value)));
     cnt.hidden = view === "report" || !U.size;
     if (U.size) {
       let n = 0, all = 0;
