@@ -1073,6 +1073,13 @@
 
   function bandPlot(div, panels, w, h) {
     const x0 = w.periodFrom;  // the plots show the selected period (the earlier scatter only scales them)
+    const box = typeof div === "string" ? document.getElementById(div) : div;
+    box.querySelectorAll(".plot-empty").forEach((e) => e.remove());
+    if (!Number.isFinite(w.now) || !Number.isFinite(x0) || panels.every((p) => !p.pts.length)) {  // no session in the selection
+      Plotly.purge(div);
+      box.insertAdjacentHTML("beforeend", '<p class="note plot-empty">No sessions in the selection.</p>');
+      return;
+    }
     const n = panels.length, traces = [], shapes = [], annotations = [], legend = new Set(), ranges = [];
     const good = h.css("--good"), warn = h.css("--warn"), bad = h.css("--bad");
     const rgba = (hex, a) => { const m = hex.match(/^#?(..)(..)(..)$/); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : hex; };

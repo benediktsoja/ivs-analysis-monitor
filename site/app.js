@@ -222,11 +222,13 @@
     };
     // Session filter: correlator and first-analysis AC from the master schedule (sfilter.js)
     SF.init([ops && ops.master, eopi && eopi.master]);
-    const SFV = "dash eop ops sta scale bl src idash int iops";
     const pick = (s) => (s ? s.split(",") : null);
     const wantC = pick(state.corr), wantH = pick(state.hand);
-    for (const c of SF.corr) chip($("f-corr"), c, c, wantC ? wantC.includes(c) : true, "small", SFV);
-    for (const a of SF.hand) chip($("f-hand"), a, a, wantH ? wantH.includes(a) : true, "small", SFV);
+    // a chip only appears on the pages whose sessions have that correlator / first-analysis AC
+    const SFV24 = "dash eop ops sta scale bl src", SFVI = "idash int iops";
+    const sfViews = (kind, v) => [SF.area["24h"][kind].has(v) ? SFV24 : "", SF.area.int[kind].has(v) ? SFVI : ""].join(" ").trim();
+    for (const c of SF.corr) chip($("f-corr"), c, c, wantC ? wantC.includes(c) : true, "small", sfViews("corr", c));
+    for (const a of SF.hand) chip($("f-hand"), a, a, wantH ? wantH.includes(a) : true, "small", sfViews("hand", a));
     $("f-corr").hidden = $("f-hand").hidden = !SF.corr.length;
     allNone($("f-acs"));
     allNone($("f-types"));
@@ -307,7 +309,7 @@
     }
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
-      types: shown("f-types"), acs: shown("f-acs"), corr: shown("f-corr"), hand: shown("f-hand"), clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
+      types: shown("f-types"), acs: shown("f-acs"), corr: checked("f-corr"), hand: checked("f-hand"), area: INT_VIEWS.has(view) ? "int" : "24h", clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
       comp: $("f-comp").value, itrf: $("f-itrf").value,
     };
     const hs = {
@@ -611,7 +613,7 @@
   // Report and the long-term evolution are not filtered.
   let sfSig = null;
   function applySessionFilter(f) {
-    if (view === "report") Object.assign(f, { corr: SF.corr, hand: SF.hand });
+    if (view === "report") Object.assign(f, { corr: SF.corr, hand: SF.hand, area: "24h" });
     const on = SF.active(f);
     const tables = [data && data.sessions, ops && ops.sessions, ops && ops.master, eopi && eopi.sessions, eopi && eopi.master];
     for (const t of Object.values(trfBy)) tables.push(t && t.sessions);
