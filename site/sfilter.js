@@ -4,23 +4,28 @@
 // every table, plot and status without the pages knowing about this filter. The real type stays in `type0`.
 (function (root) {
   const UNK = "?";
-  const SF = { UNK, corr: [], hand: [], info: new Map(), area: { "24h": { corr: new Set(), hand: new Set() }, int: { corr: new Set(), hand: new Set() } } };
+  const SF = { UNK, corr: [], hand: [], sta: [], stations: new Map(), info: new Map(), area: { "24h": { corr: new Set(), hand: new Set() }, int: { corr: new Set(), hand: new Set() } } };
 
   // masters: tables {code, correlator, analysis}; the values by frequency (largest first)
   SF.init = function (masters, sessions) {  // [24h master, Intensive master], [24h sessions, Intensive sessions]
-    const cc = new Map(), hh = new Map();
+    const cc = new Map(), hh = new Map(), stAll = new Set();
     masters.forEach((M, k) => {
       if (!M || !M.code) return;
       const A = SF.area[k === 0 ? "24h" : "int"];
       M.code.forEach((code, i) => {
         const c = (M.correlator && M.correlator[i]) || "", a = (M.analysis && M.analysis[i]) || "";
         SF.info.set(code, [c, a]);
+        // stations taking part: the scheduled ones that were not removed (two-letter codes of the master schedule)
+        const st = new Set(String((M.stations && M.stations[i]) || "").toLowerCase().split(/\s+/).filter(Boolean));
+        SF.stations.set(code, st);
+        for (const x of st) stAll.add(x);
         if (c) { cc.set(c, (cc.get(c) || 0) + 1); A.corr.add(c); }
         if (a) { hh.set(a, (hh.get(a) || 0) + 1); A.hand.add(a); }
       });
     });
     const order = (m) => [...m.keys()].sort();  // alphabetical
     SF.corr = order(cc); SF.hand = order(hh);
+    SF.sta = [...stAll].sort();  // two-letter codes; the page labels them with the station names
     // sessions without a master entry (new, or not yet in the schedule) form their own "?" group
     (sessions || []).forEach((S, k) => {
       if (!S || !S.code) return;
@@ -37,7 +42,9 @@
 
   // selection {corr: [...], hand: [...]}; the filter is off when every known value is selected
   // only the values that occur in the current area (24h sessions or Intensives, f.area) count
-  SF.active = (f) => {
+  // one station selected (f.sta, a two-letter code; "" = all): only the sessions it took part in
+  SF.active = (f) => !!f && (!!f.sta || SF.activeChips(f));
+  SF.activeChips = (f) => {
     if (!f || !Array.isArray(f.corr) || !Array.isArray(f.hand)) return false;
     const A = SF.area[f.area] || { corr: new Set(SF.corr), hand: new Set(SF.hand) };
     return [...A.corr].some((c) => !f.corr.includes(c)) || [...A.hand].some((a) => !f.hand.includes(a));
@@ -45,6 +52,7 @@
 
   SF.keep = (code, f) => {
     const [c, a] = SF.info.get(code) || ["", ""];
+    if (f.sta && !(SF.stations.get(code) || new Set()).has(f.sta)) return false;
     return f.corr.includes(c || UNK) && f.hand.includes(a || UNK);
   };
 

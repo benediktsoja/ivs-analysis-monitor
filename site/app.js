@@ -77,7 +77,7 @@
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    $("f-acs").hidden = $("f-types").hidden = $("f-corr").hidden = $("f-hand").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
+    $("f-acs").hidden = $("f-types").hidden = $("f-corr").hidden = $("f-hand").hidden = $("f-sta").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
     document.body.classList.toggle("is-report", view === "report");
     document.body.classList.toggle("is-alerts", view === "alerts");
     fitSticky();
@@ -230,6 +230,14 @@
     for (const c of SF.corr) chip($("f-corr"), c, c === SF.UNK ? "unknown" : c, wantC ? wantC.includes(c) : true, "small", sfViews("corr", c));
     for (const a of SF.hand) chip($("f-hand"), a, a === SF.UNK ? "unknown" : a, wantH ? wantH.includes(a) : true, "small", sfViews("hand", a));
     $("f-corr").hidden = $("f-hand").hidden = !SF.corr.length;
+    // Station: one selected station, all sessions it took part in (names from ops.json)
+    const staNames = (ops && ops.station_names) || {};
+    const sel1 = $("f-sta-sel");
+    for (const c of SF.sta.map((x) => [x, (staNames[x] || x.toUpperCase())]).sort((p, q) => (p[1] < q[1] ? -1 : 1)))
+      sel1.append(Object.assign(document.createElement("option"), { value: c[0], textContent: c[1] }));
+    if (state.sta && SF.sta.includes(state.sta)) sel1.value = state.sta;
+    sel1.addEventListener("change", render);
+    $("f-sta").hidden = !SF.sta.length;
     allNone($("f-acs"));
     allNone($("f-types"));
     allNone($("f-corr"));
@@ -281,6 +289,7 @@
     for (const [key, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
       if (state[key] !== undefined) { const v = state[key].split(","); $(id).querySelectorAll("input").forEach((i) => (i.checked = v.includes(i.value))); }
     }
+    if (state.sta !== undefined && [...$("f-sta-sel").options].some((o) => o.value === state.sta)) $("f-sta-sel").value = state.sta;
     if (state.acs) {
       const a = state.acs.split(",");
       $("f-acs").querySelectorAll("input").forEach((i) => (i.checked = a.includes(i.value)));
@@ -309,7 +318,7 @@
     }
     const f = {
       param: $("f-param").value, ref: $("f-ref").value, range,
-      types: shown("f-types"), acs: shown("f-acs"), corr: checked("f-corr"), hand: checked("f-hand"), area: INT_VIEWS.has(view) ? "int" : "24h", clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
+      types: shown("f-types"), acs: shown("f-acs"), corr: checked("f-corr"), hand: checked("f-hand"), sta: $("f-sta-sel").value, area: INT_VIEWS.has(view) ? "int" : "24h", clip: $("f-clip").checked, robust: $("f-robust").checked, from, to,
       comp: $("f-comp").value, itrf: $("f-itrf").value,
     };
     const hs = {
@@ -318,7 +327,8 @@
       itrf: f.itrf,
     };
     // the session filter is only in the link while it is active
-    if (SF.active(f)) { hs.corr = checked("f-corr").join(","); hs.hand = checked("f-hand").join(","); }
+    if (SF.activeChips(f)) { hs.corr = checked("f-corr").join(","); hs.hand = checked("f-hand").join(","); }
+    if (f.sta) hs.sta = f.sta;
     writeHash(hs);
     return f;
   }
@@ -613,12 +623,12 @@
   // Report and the long-term evolution are not filtered.
   let sfSig = null;
   function applySessionFilter(f) {
-    if (view === "report") Object.assign(f, { corr: SF.corr, hand: SF.hand, area: "24h" });
+    if (view === "report") Object.assign(f, { corr: SF.corr, hand: SF.hand, sta: "", area: "24h" });
     const on = SF.active(f);
     const tables = [data && data.sessions, ops && ops.sessions, ops && ops.master, eopi && eopi.sessions, eopi && eopi.master];
     for (const t of Object.values(trfBy)) tables.push(t && t.sessions);
     for (const t of tables) SF.apply(t, f);
-    const sig = on ? f.corr.join() + "|" + f.hand.join() : "";
+    const sig = on ? f.corr.join() + "|" + f.hand.join() + "|" + f.sta : "";
     if (sig !== sfSig) {  // derived caches hold results for the previous selection
       sfSig = sig;
       window.IvsDash.resetCache();
@@ -661,10 +671,10 @@
         const [c, a] = SF.info.get(code) || ["", ""];
         if (!ty.has(u.type)) continue;
         per.corr.set(c || SF.UNK, (per.corr.get(c || SF.UNK) || 0) + 1); per.hand.set(a || SF.UNK, (per.hand.get(a || SF.UNK) || 0) + 1);
-        if (u.ok && f.corr.includes(c || SF.UNK) && f.hand.includes(a || SF.UNK)) n++;
+        if (u.ok && SF.keep(code, f)) n++;
       }
       cnt.textContent = `${n} of ${all} sessions selected` + (loadingTrf ? " … (loading station data)" : "");
-      cnt.title = "Sessions in the period that match the session types, correlator and first-analysis filters and have a result from at least one selected Analysis Center";
+      cnt.title = "Sessions in the period that match the session types, correlator, first-analysis and station filters and have a result from at least one selected Analysis Center";
       // chips without sessions of the selected types in the period are hidden (they change nothing; all / none leaves them alone)
       for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
         $(id).querySelectorAll("label").forEach((l) => {

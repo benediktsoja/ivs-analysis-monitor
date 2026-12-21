@@ -305,3 +305,6 @@ session code to them; a session that fails the filter gets the type `~` in every
 selected (then `corr` / `hand` are in the link); sessions without a known value are excluded while it is active.
 Derived caches (`dash.js` coverage, `trf._cov`) are reset when the selection changes. Not filtered: Report, Alerts and
 the long-term evolution (server-side aggregates).
+
+The **Station** selector (one station, default All) restricts every page to the sessions the station took part in (master
+schedule: scheduled and not removed). It is part of the same session filter (`f.sta`, link parameter `sta`).
