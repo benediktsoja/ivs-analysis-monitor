@@ -43,7 +43,7 @@
 
   // ---- URL state -----------------------------------------------------------
   function readHash() {
-    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops|src|report|alerts)(?:\?(.*))?$/);
+    const m = location.hash.match(/^#(dash|eop|ops|sta|scale|frame|bl|int|idash|iops|src|report|alerts|help)(?:\?(.*))?$/);
     if (m) view = m[1] === "frame" ? "scale" : m[1];  // "frame" was the old name of the Scale tab
     const st = Object.fromEntries(new URLSearchParams(m ? m[2] || "" : "").entries());
     if (st.ac && window.IvsReport) window.IvsReport.setAc(st.ac);  // Report tab: the AC is part of the link
@@ -79,7 +79,7 @@
     });
     $("f-acs").hidden = $("f-types").hidden = $("f-corr").hidden = $("f-hand").hidden = $("f-sta").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
     document.body.classList.toggle("is-report", view === "report");
-    document.body.classList.toggle("is-alerts", view === "alerts");
+    document.body.classList.toggle("is-alerts", view === "alerts" || view === "help");
     fitSticky();
   }
   // The pinned header only stays pinned while it leaves room for the page (the Intensives ribbon with many
@@ -691,6 +691,7 @@
     document.querySelectorAll(".render-error").forEach((p) => p.remove());
     // the page's controls (which are active / hidden) first: the filters read the visible chips
     showView();
+    if (view === "help") return;  // static page
     if (view === "alerts") { window.IvsAlerts.render(); return; }  // not a data view: no period / reference / filters
     syncRange();
     setRefOptions(INT_VIEWS.has(view) ? "int" : "eop", wantRef, view === "dash" || view === "idash"); wantRef = null;

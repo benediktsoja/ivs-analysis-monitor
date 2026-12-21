@@ -43,6 +43,9 @@
       <span class="tab-group" role="group" aria-label="Reports">
         <a class="tab" href="#report">Reports</a>
       </span>
+      <span class="tab-group" role="group" aria-label="Help">
+        <a class="tab" href="#help">How to use</a>
+      </span>
     </nav>
     <button type="button" id="theme" class="theme-btn" title="Colour theme" aria-label="Colour theme">◐</button>
     </div>
@@ -585,6 +588,73 @@
       </section>
     </div>
     <div data-view="alerts" hidden><div id="alerts-root"></div></div>
+    <div data-view="help" hidden>
+      <section class="card help">
+        <h2>How to use the monitor</h2>
+        <p>The monitor compares the products of the IVS Analysis Centers (ACs) and the IVS combination, for the 24-hour sessions
+          and for the Intensives. Everything is computed in your browser from the data that are updated daily.</p>
+        <h3>The basics</h3>
+        <ul>
+          <li><b>One period for all pages.</b> The bar at the top sets the period, and switching tabs never changes it. The filters
+            below it (session types, correlator, station, first analysis, Analysis Centers) apply to all pages as well.</li>
+          <li><b>Filters narrow the sessions.</b> "Station" keeps the sessions in which that station took part; "Correlator" and
+            "First analysis" (the AC that does the first analysis) use the IVS master schedule. The number of selected sessions is shown
+            at the top right of the bar.</li>
+          <li><b>Colours compare a product with its own past.</b> Green, yellow and red on the Dashboard say whether the recent
+            results changed compared with the two years before, not how good they are compared with others. Hover a cell for the numbers.</li>
+          <li><b>Share what you see.</b> The address in the browser contains the page and all settings. Copy it to send exactly this view.</li>
+          <li><b>IVS and ACo.</b> IVS is the official combined solution. ACo is an independent check combination of the AC series,
+            made here; it is not an IVS product. Underlined ACs are operational.</li>
+        </ul>
+        <h3>Where to look, by role</h3>
+        <div class="help-grid">
+          <div>
+            <h4>Network station</h4>
+            <ul>
+              <li><b>Station</b> filter: choose your station in the bar, then all pages use only the sessions it took part in.</li>
+              <li><b>Stations</b> tab: position repeatability per station and AC (sortable: find your station and compare it with the others), and station time series.</li>
+              <li><b>Baselines</b> tab: repeatability of baseline lengths and baseline time series.</li>
+              <li><b>Operations</b>, "Stations: participation and data yield": per station, how often it was removed from the schedule, missed, not correlated or fully rejected, and the share of its scheduled observations that was used.</li>
+              <li><b>Dashboard</b>, "Stations": the status of the stations in the IVS combined solution.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Analysis Center</h4>
+            <ul>
+              <li><b>Dashboard</b>: one row per AC with a status per product (EOP, delivery, stations, baselines).</li>
+              <li><b>EOP</b>, <b>Scale</b>, <b>Sources</b>: offsets and scatter against C04, ITRF and ICRF3.</li>
+              <li><b>Operations</b>: delivery, weighting in the combination and latency.</li>
+              <li><b>Reports</b>: a one-page summary of one AC for the last 90 days; print or save as PDF.</li>
+              <li><b>Alerts</b>: problems that last for at least a week.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Correlator and first analysis</h4>
+            <ul>
+              <li><b>Correlator</b> and <b>First analysis</b> filters: restrict all pages to the sessions of one group.</li>
+              <li><b>Operations</b>, "Observation efficiency": scheduled, correlated, recoverable and used observations per session type.</li>
+              <li>Small groups give few sessions. Choose a longer period (for example "Since 2020") if a page is empty.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Intensives</h4>
+            <ul>
+              <li><b>Dashboard</b> (Intensives): status of the UT1 solutions per AC, station and programme.</li>
+              <li><b>Operations</b>: delivery and latency per AC and programme.</li>
+              <li><b>UT1</b>: the UT1 series per AC and their statistics.</li>
+              <li>The session-type chips become programme chips on these pages.</li>
+            </ul>
+          </div>
+        </div>
+        <h3>Good to know</h3>
+        <ul>
+          <li>The data are updated once a day; the time of the last update is shown below the title.</li>
+          <li>The EOP statistics use the same definitions as ccivs.bkg.bund.de.</li>
+          <li>This tool is open (the code is on GitHub), so contributions are welcome, and it can contain errors. Please report anything that looks wrong, together with the address
+            of the view.</li>
+        </ul>
+      </section>
+    </div>
   </main>
 
   <footer>Data:
