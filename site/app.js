@@ -182,11 +182,11 @@
     const allTypes = [...new Set([...data.session_types, ...(ops ? ops.session_types : [])])];
     const intTypes = eopi ? eopi.session_types : [];
     // A list names the types of the group(s) it mentions (24h types, or Intensive programmes); the other group
-    // starts as without a list (all 24h types; Intensive programmes INT1 and INT2: the others are many and small).
+    // starts as without a list (all 24h types; all Intensive programmes).
     const types = state.types ? state.types.split(",") : [];
     const named24 = types.some((t) => allTypes.includes(t)), namedInt = types.some((t) => intTypes.includes(t));
     for (const t of allTypes) chip($("f-types"), t, t, named24 ? types.includes(t) : true, "small", V24);
-    for (const t of intTypes) chip($("f-types"), t, t, namedInt ? types.includes(t) : t === "INT1" || t === "INT2", "small", VINT);
+    for (const t of intTypes) chip($("f-types"), t, t, namedInt ? types.includes(t) : true, "small", VINT);
 
     for (const src of [data, ops, eopi]) if (src) window.IvsStats.setRoles(src.acs);
     const allAcs = [...data.acs];

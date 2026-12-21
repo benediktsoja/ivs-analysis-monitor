@@ -200,7 +200,7 @@ async function snapshot(browser, base, state, dateIso, opts, files) {
     const ids24 = Object.keys(TABLES).filter((k) => TABLES[k] === "dash");
     cells.push(...(await page.evaluate(readTablesScript(), ids24)));
     if (opts.int) {
-      await page.evaluate((r) => { location.hash = "#idash?range=" + r; }, opts.range);
+      await page.evaluate((r) => { location.hash = "#idash?types=INT1,INT2&range=" + r; }, opts.range);
       await page.waitForFunction(() => document.querySelector("#idash-acs tbody tr"), null, { timeout: 60000 }).catch(() => errs.push("timeout: idash-acs"));
       await page.waitForTimeout(500);
       cells.push(...(await page.evaluate(readTablesScript(), Object.keys(TABLES).filter((k) => TABLES[k] === "idash"))));

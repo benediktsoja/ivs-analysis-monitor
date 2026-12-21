@@ -308,3 +308,7 @@ the long-term evolution (server-side aggregates).
 
 The **Station** selector (one station, default All) restricts every page to the sessions the station took part in (master
 schedule: scheduled and not removed). It is part of the same session filter (`f.sta`, link parameter `sta`).
+
+Defaults: every filter starts with everything selected (all session types and Intensive programmes, all correlators, first-analysis ACs and
+Analysis Centers, station All). The backtest and the alerts snapshots open the Intensive dashboard with the programmes INT1 and INT2
+(`#idash?types=INT1,INT2`), the set the Intensive thresholds were calibrated on, so the alert history does not depend on the site default.
