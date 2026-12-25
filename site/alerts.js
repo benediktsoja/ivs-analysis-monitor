@@ -6,7 +6,7 @@
   const MIN_DAYS = 7, RESOLVED_DAYS = 60, TIMELINE_WEEKS = 26;
   const TABLES = {
     "dash-acs": ["24h", "Analysis Center", "#dash"], "dash-sta": ["24h", "Station", "#dash"], "dash-types": ["24h", "Session type", "#dash"],
-    "idash-acs": ["Intensives", "Analysis Center", "#idash"], "idash-sta": ["Intensives", "Station", "#idash"], "idash-prog": ["Intensives", "Session type", "#idash"],
+    "idash-acs": ["Intensives", "Analysis Center", "#idash?types=INT1,INT2"], "idash-sta": ["Intensives", "Station", "#idash?types=INT1,INT2"], "idash-prog": ["Intensives", "Session type", "#idash?types=INT1,INT2"],
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const day = (iso) => Date.parse(iso + "T00:00:00Z") / 86400e3;

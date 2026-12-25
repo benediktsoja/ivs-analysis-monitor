@@ -77,7 +77,9 @@
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    $("f-acs").hidden = $("f-types").hidden = $("f-corr").hidden = $("f-hand").hidden = $("f-sta").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
+    $("f-acs").hidden = $("f-types").hidden = view === "report";  // the Report tab has its own AC selector and fixed filters
+    $("f-corr").hidden = $("f-hand").hidden = view === "report" || !SF.corr.length;  // no master schedule: nothing to choose
+    $("f-sta").hidden = view === "report" || !SF.sta.length;
     document.body.classList.toggle("is-report", view === "report");
     document.body.classList.toggle("is-alerts", view === "alerts" || view === "help");
     fitSticky();
@@ -223,13 +225,14 @@
     // Session filter: correlator and first-analysis AC from the master schedule (sfilter.js)
     SF.init([ops && ops.master, eopi && eopi.master], [data && data.sessions, eopi && eopi.sessions]);
     const pick = (s) => (s ? s.split(",") : null);
-    const wantC = pick(state.corr), wantH = pick(state.hand);
+    // links name the values that are switched off (xcorr, xhand), so a value that is new since the link was made stays on;
+    // older links with the selected values (corr, hand) still work
+    const wantC = pick(state.corr), wantH = pick(state.hand), offC = pick(state.xcorr) || [], offH = pick(state.xhand) || [];
     // a chip only appears on the pages whose sessions have that correlator / first-analysis AC
     const SFV24 = "dash eop ops sta scale bl src", SFVI = "idash int iops";
     const sfViews = (kind, v) => [SF.area["24h"][kind].has(v) ? SFV24 : "", SF.area.int[kind].has(v) ? SFVI : ""].join(" ").trim();
-    for (const c of SF.corr) chip($("f-corr"), c, c === SF.UNK ? "unknown" : c, wantC ? wantC.includes(c) : true, "small", sfViews("corr", c));
-    for (const a of SF.hand) chip($("f-hand"), a, a === SF.UNK ? "unknown" : a, wantH ? wantH.includes(a) : true, "small", sfViews("hand", a));
-    $("f-corr").hidden = $("f-hand").hidden = !SF.corr.length;
+    for (const c of SF.corr) chip($("f-corr"), c, c === SF.UNK ? "unknown" : c, wantC ? wantC.includes(c) : !offC.includes(c), "small", sfViews("corr", c));
+    for (const a of SF.hand) chip($("f-hand"), a, a === SF.UNK ? "unknown" : a, wantH ? wantH.includes(a) : !offH.includes(a), "small", sfViews("hand", a));
     // Station: one selected station, all sessions it took part in (names from ops.json)
     const staNames = (ops && ops.station_names) || {};
     const sel1 = $("f-sta-sel");
@@ -237,7 +240,6 @@
       sel1.append(Object.assign(document.createElement("option"), { value: c[0], textContent: c[1] }));
     if (state.sta && SF.sta.includes(state.sta)) sel1.value = state.sta;
     sel1.addEventListener("change", render);
-    $("f-sta").hidden = !SF.sta.length;
     allNone($("f-acs"));
     allNone($("f-types"));
     allNone($("f-corr"));
@@ -287,7 +289,8 @@
       });
     }
     for (const [key, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
-      if (state[key] !== undefined) { const v = state[key].split(","); $(id).querySelectorAll("input").forEach((i) => (i.checked = v.includes(i.value))); }
+      if (state["x" + key] !== undefined) { const v = state["x" + key].split(","); $(id).querySelectorAll("input").forEach((i) => (i.checked = !v.includes(i.value))); }
+      else if (state[key] !== undefined) { const v = state[key].split(","); $(id).querySelectorAll("input").forEach((i) => (i.checked = v.includes(i.value))); }
     }
     if (state.sta !== undefined && [...$("f-sta-sel").options].some((o) => o.value === state.sta)) $("f-sta-sel").value = state.sta;
     if (state.acs) {
@@ -327,7 +330,8 @@
       itrf: f.itrf,
     };
     // the session filter is only in the link while it is active
-    if (SF.activeChips(f)) { hs.corr = checked("f-corr").join(","); hs.hand = checked("f-hand").join(","); }
+    const off = (id) => [...$(id).querySelectorAll("input:not(:checked)")].map((i) => i.value).join(",");
+    if (SF.activeChips(f)) { hs.xcorr = off("f-corr"); hs.xhand = off("f-hand"); }
     if (f.sta) hs.sta = f.sta;
     writeHash(hs);
     return f;
@@ -624,16 +628,6 @@
   let sfSig = null;
   function applySessionFilter(f) {
     if (view === "report") Object.assign(f, { corr: SF.corr, hand: SF.hand, sta: "", area: "24h" });
-    const on = SF.active(f);
-    const tables = [data && data.sessions, ops && ops.sessions, ops && ops.master, eopi && eopi.sessions, eopi && eopi.master];
-    for (const t of Object.values(trfBy)) tables.push(t && t.sessions);
-    for (const t of tables) SF.apply(t, f);
-    const sig = on ? f.corr.join() + "|" + f.hand.join() + "|" + f.sta : "";
-    if (sig !== sfSig) {  // derived caches hold results for the previous selection
-      sfSig = sig;
-      window.IvsDash.resetCache();
-      for (const t of Object.values(trfBy)) if (t) delete t._cov;
-    }
     // Number of sessions in the selection: period, session types, correlator, first analysis and the selected ACs
     // (a session counts when at least one selected AC has a result for it). The sessions of one area come from
     // several tables (EOP results, protocols, SINEX positions), which do not hold exactly the same sessions: the
@@ -667,28 +661,46 @@
     if (sv && Tt) for (const s of Tt.pos) if (s.i.some((i) => Tt.sessions.mjd[i] >= f.from && Tt.sessions.mjd[i] < f.to && ty.has(Tt.sessions.type0 ? Tt.sessions.type0[i] : Tt.sessions.type[i]))) has.add(s.ac);
     $("f-acs").querySelectorAll("label").forEach((l) => l.classList.toggle("nil", sv && !!Tt && !has.has(l.querySelector("input").value)));
     cnt.hidden = view === "report" || !U.size;
+    // sessions of the period and selected types per correlator / first-analysis AC (independent of the session filter)
+    let all = 0;
+    const per = { corr: new Map(), hand: new Map() };
     if (U.size) {
-      let n = 0, all = 0;
-      const per = { corr: new Map(), hand: new Map() };
       for (const [code, u] of U) {
         if (!(u.mjd >= f.from && u.mjd < f.to)) continue;
         all++;
         const [c, a] = SF.info.get(code) || ["", ""];
         if (!ty.has(u.type)) continue;
         per.corr.set(c || SF.UNK, (per.corr.get(c || SF.UNK) || 0) + 1); per.hand.set(a || SF.UNK, (per.hand.get(a || SF.UNK) || 0) + 1);
-        if (u.ok && SF.keep(code, f)) n++;
       }
-      cnt.textContent = `${n} of ${all} sessions selected` + (loadingTrf ? " … (loading station data)" : "");
-      cnt.title = "Sessions in the period that match the session types, correlator, first-analysis and station filters and have a result from at least one selected Analysis Center";
-      // chips without sessions of the selected types in the period are hidden (they change nothing; all / none leaves them alone)
+      // chips without sessions of the selected types in the period are hidden (they change nothing); a hidden chip
+      // counts as selected, so that it cannot keep the filter active or exclude anything without being visible
       for (const [kind, id] of [["corr", "f-corr"], ["hand", "f-hand"]]) {
+        const extra = [];
         $(id).querySelectorAll("label").forEach((l) => {
           const inp = l.querySelector("input"), k = per[kind].get(inp.value) || 0;
           l.classList.toggle("zero", !k);
           l.classList.toggle("nil", !k);
           l.title = k ? `${k} sessions of the selected types in the period` : "No sessions of the selected types in the period";
+          if (!k && !f[kind].includes(inp.value)) extra.push(inp.value);
         });
+        if (extra.length) f[kind] = [...f[kind], ...extra];
       }
+    }
+    const on = SF.active(f);
+    const tables = [data && data.sessions, ops && ops.sessions, ops && ops.master, eopi && eopi.sessions, eopi && eopi.master];
+    for (const t of Object.values(trfBy)) tables.push(t && t.sessions);
+    for (const t of tables) SF.apply(t, f);
+    const sig = on ? f.corr.join() + "|" + f.hand.join() + "|" + f.sta : "";
+    if (sig !== sfSig) {  // derived caches hold results for the previous selection
+      sfSig = sig;
+      window.IvsDash.resetCache();
+      for (const t of Object.values(trfBy)) if (t) delete t._cov;
+    }
+    if (U.size) {
+      let n = 0;
+      for (const [code, u] of U) if (u.mjd >= f.from && u.mjd < f.to && ty.has(u.type) && u.ok && SF.keep(code, f)) n++;
+      cnt.textContent = `${n} of ${all} sessions selected` + (loadingTrf ? " … (loading station data)" : "");
+      cnt.title = "Sessions in the period that match the session types, correlator, first-analysis and station filters and have a result from at least one selected Analysis Center";
     }
   }
 

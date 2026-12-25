@@ -302,7 +302,9 @@ The ribbon has two chip groups, **Correlator** and **First analysis** (the AC th
 schedule column Analysis). Both values come from `master` in `ops.json` / `eopi.json`. `site/sfilter.js` maps each
 session code to them; a session that fails the filter gets the type `~` in every session table (the real type stays in
 `type0`), so all pages and statistics drop it without page-specific code. The filter is active when not every chip is
-selected (then `corr` / `hand` are in the link); sessions without a known value are excluded while it is active.
+selected (then the switched-off values are in the link as `xcorr` / `xhand`; older links with `corr` / `hand` listing the selected values still work). Sessions without a
+known value form an "unknown" chip, selected by default; they are excluded only when it is switched off. A chip without sessions of the selected types in the
+period is hidden and counts as selected, so it never keeps the filter active.
 Derived caches (`dash.js` coverage, `trf._cov`) are reset when the selection changes. Not filtered: Report, Alerts and
 the long-term evolution (server-side aggregates).
 
@@ -311,4 +313,5 @@ schedule: scheduled and not removed). It is part of the same session filter (`f.
 
 Defaults: every filter starts with everything selected (all session types and Intensive programmes, all correlators, first-analysis ACs and
 Analysis Centers, station All). The backtest and the alerts snapshots open the Intensive dashboard with the programmes INT1 and INT2
-(`#idash?types=INT1,INT2`), the set the Intensive thresholds were calibrated on, so the alert history does not depend on the site default.
+(`#idash?types=INT1,INT2`), the set the Intensive thresholds were calibrated on, so the alert history does not depend on the site default. The Intensive alert links open `#idash?types=INT1,INT2` for the same reason.
+The thresholds have not been calibrated for the pool of all Intensive programmes.
